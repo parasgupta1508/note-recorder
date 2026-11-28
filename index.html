@@ -173,7 +173,7 @@
           </div>
         </div>
         <div class="visual" id="pzVis"><div data-chrome-fs="pz"></div>
-          <div id="pzStaff" class="staffbox"></div><div id="pzEngBox" class="engbox" hidden><div id="pzEng"></div><div id="pzEngCur" class="engcur"></div></div><div id="pzEngMsg" class="hint2" role="status"></div><div id="pzTab" class="tabbox" hidden></div><div id="pzNeck" class="neckbox"></div><div id="pzRoll" class="rollbox" hidden></div>
+          <div id="pzStaff" class="staffbox"></div><div id="pzEngBox" class="engbox" hidden><div id="pzEng" class="eng"></div><div id="pzEngCur" class="engcur"></div></div><div id="pzEngMsg" class="hint2" role="status"></div><div id="pzTab" class="tabbox" hidden></div><div id="pzNeck" class="neckbox"></div><div id="pzRoll" class="rollbox" hidden></div>
         </div>
         <div class="pl-bar"><i id="pzProgFill"></i></div>
         <!-- the result of the run, the first thing seen when a pass ends -->
@@ -221,7 +221,7 @@
           <span id="scTime" class="pl-time">0:00 / 0:00</span>
           <button id="scResBtn" class="sec" type="button" aria-expanded="false" aria-controls="scResult" title="Show or hide the result of the last run" disabled>Result</button>
           <button id="scCardBtn" class="sec" aria-expanded="false" aria-controls="scCardPanel" title="Show the note scorecard and the weak spots">Scorecard</button>
-          <div class="vis-bar" data-chrome="sc" data-show="Scale notes"></div>
+          <div class="vis-bar" data-chrome="sc" data-show="Scale notes" data-eng="1"></div>
         </div>
         <!-- the settings drop down over the display instead of taking room from it -->
         <div id="scSetPop" class="pl-pop" hidden>
@@ -251,7 +251,7 @@
         </div>
         <!-- the four displays, drawn by js/app/scale-visual.js; the note chips below stay for screen readers -->
         <div class="visual" id="scVis"><div data-chrome-fs="sc"></div>
-          <div id="scStaff" class="staffbox"></div><div id="scTab" class="tabbox" hidden></div><div id="scNeck" class="neckbox"></div><div id="scRoll" class="rollbox" hidden></div>
+          <div id="scStaff" class="staffbox"></div><div id="scEngBox" class="engbox" hidden><div id="scEng" class="eng"></div><div id="scEngCur" class="engcur"></div></div><div id="scEngMsg" class="hint2" role="status"></div><div id="scTab" class="tabbox" hidden></div><div id="scNeck" class="neckbox"></div><div id="scRoll" class="rollbox" hidden></div>
         </div>
         <div class="pl-bar"><i id="scProgFill"></i></div>
         <!-- the result of the run, the first thing seen when a scale ends -->
@@ -563,6 +563,7 @@
 <script src="js/core/piece.js"></script>
 <script src="js/core/piece-practice.js"></script>
 <script src="js/core/piece-visual.js"></script>
+<script src="js/core/scale-xml.js"></script>
 <script src="js/core/library.js"></script>
 <script src="js/core/compare.js"></script>
 <script src="js/core/schema.js"></script>

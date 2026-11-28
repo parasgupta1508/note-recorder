@@ -11,11 +11,11 @@
 
 const SV = { key: '', nodes: [], where: [], rows: [], geo: [], hints: [], places: [], neckDot: null, raf: 0, curRow: -1, W: 0, view: 'staff', hw: null, hwNodes: [], hwCur: 0, hwKey: '', neckKey: '' };
 const SV_LG = 10, SV_ST = SV_LG / 2, SV_SP = 54, SV_PPB = 72;   // staff line gap, pixels per step, space per note, pixels per beat in Tab and Roll
-const SV_NECK_KEY = 'tuner-scneck';
+const SV_NECK_KEY = 'tuner-scneck', SV_ENG_KEY = 'tuner-sceng';
 const SV_VIEWS = ['staff', 'tab', 'board', 'roll'], SV_VIEW_KEY = 'tuner-scview';
 const svSharp = n => n.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
 const svFont = '"Noto Music","Segoe UI Symbol","Apple Symbols",serif';
-try { SV.showNeck = localStorage.getItem(SV_NECK_KEY) === '1'; } catch {}
+try { SV.showNeck = localStorage.getItem(SV_NECK_KEY) === '1'; SV.eng = localStorage.getItem(SV_ENG_KEY) === '1'; } catch {}
 try { const v = localStorage.getItem(SV_VIEW_KEY); if (SV_VIEWS.includes(v)) SV.view = v; } catch {}
 
 const svIsFretted = inst => ruleFor(inst).fingering === 'fretted', svIsBowed = inst => ruleFor(inst).fingering === 'bowed';
@@ -48,17 +48,29 @@ function svBuildStaff(W) {
   const hints = SV.hints, slurs = visSlurs(tl), glyph = typeof clefGlyphs === 'function' && clefGlyphs();
   let y = 6, out = '', pre = '';   // pre: clef, key and time signature, drawn in their own layer that stays put while the notes scroll
   SV.geo = []; SV.where = new Array(tl.length); SV.rows = rows;
+  // A piano is written on a grand staff: treble for middle C and above, bass below it (the same drawing as Piece practice). Everything else: one treble staff.
+  const grand = inst === 'chromatic', TREB = 28, bassLedgers = step => { const l = []; for (let e = 16; e >= step; e -= 2) l.push(e); return l; };   // 28 = C4; the bass staff's lines are G2 (18) to A3 (26)
   rows.forEach((row, r) => {
-    const ext = visRowExtent(row), top = y + 46 + SV_ST * (ext.hi - VIS_TOP), yS = s => top + (VIS_TOP - s) * SV_ST, bottom = yS(VIS_BOTTOM), base = yS(Math.min(ext.lo, VIS_BOTTOM)), bowed = svIsBowed(inst), end = base + (bowed ? 66 : 40);
-    SV.geo.push({ top, bottom, y0: y, y1: end });
-    for (let k = 0; k < 5; k++) out += `<line class="sl" x1="4" x2="${SW - 4}" y1="${top + k * SV_LG}" y2="${top + k * SV_LG}"/>`;
-    for (let k = 0; k < 5; k++) pre += `<line class="sl" x1="4" x2="${left}" y1="${top + k * SV_LG}" y2="${top + k * SV_LG}"/>`;
-    pre += `<line class="sl" x1="4" x2="4" y1="${top}" y2="${bottom}"/>`;
+    const bowed = svIsBowed(inst), nT = grand ? row.notes.filter(n => n.step >= TREB) : row.notes, nB = grand ? row.notes.filter(n => n.step < TREB) : [];
+    const exT = { hi: Math.max(VIS_TOP, ...nT.map(n => n.step)), lo: Math.min(VIS_BOTTOM, ...nT.map(n => n.step)) };
+    const top = y + 46 + SV_ST * (exT.hi - VIS_TOP), yS = s => top + (VIS_TOP - s) * SV_ST, bottom = yS(VIS_BOTTOM);
+    let bYS = null, bBottom = bottom, base = yS(Math.min(exT.lo, VIS_BOTTOM));
+    if (grand) {
+      const exB = { hi: Math.max(26, ...nB.map(n => n.step)), lo: Math.min(18, ...nB.map(n => n.step)) }, bTop = base + 34 + SV_ST * (exB.hi - 26);   // room between the staves for middle C's ledger line
+      bYS = s => bTop + (26 - s) * SV_ST; bBottom = bYS(18); base = bYS(Math.min(exB.lo, 18));
+    }
+    const end = base + (bowed ? 66 : 40);
+    SV.geo.push({ top, bottom: bBottom, y0: y, y1: end });
+    const lines = (t, x2) => { let o = ''; for (let k = 0; k < 5; k++) o += `<line class="sl" x1="4" x2="${x2}" y1="${t + k * SV_LG}" y2="${t + k * SV_LG}"/>`; return o; };
+    out += lines(top, SW - 4); pre += lines(top, left);
+    if (grand) { out += lines(bYS(26), SW - 4); pre += lines(bYS(26), left); }
+    pre += `<line class="sl" x1="4" x2="4" y1="${top}" y2="${bBottom}"/>`;   // the line at the left joins both staves of a grand staff
     pre += glyph ? `<text class="clef" x="8" y="${yS(32) + 9}" font-family='${svFont}' font-size="${SV_LG * 5.4}">\u{1D11E}</text>` : `<text class="clef" x="10" y="${yS(32) + 11}" font-family="serif" font-size="38" font-style="italic" font-weight="700">G</text>`;
-    sig.marks.forEach((m, k) => { pre += `<text class="ks" x="${46 + k * 13}" y="${yS(m.step) + 8}" font-size="26" font-family='${svFont}'>${sig.kind === 'flat' ? '♭' : '♯'}</text>`; });
-    if (r === 0) { const bt = sigBeats(), ts = [bt, bt === 2 ? 2 : 4], tx = 50 + 13 * sig.n + 8; pre += `<text class="ts" x="${tx}" y="${yS(36) + 6}" text-anchor="middle" font-size="${SV_LG * 2.2}" font-weight="700">${ts[0] || 4}</text><text class="ts" x="${tx}" y="${yS(36) + 6 + SV_LG * 2}" text-anchor="middle" font-size="${SV_LG * 2.2}" font-weight="700">${ts[1] || 4}</text>`; }
+    if (grand) pre += glyph ? `<text class="clef" x="8" y="${bYS(24) + 3}" font-family='${svFont}' font-size="${SV_LG * 4.6}">\u{1D122}</text>` : `<text class="clef" x="10" y="${bYS(24) + 12}" font-family="serif" font-size="34" font-style="italic" font-weight="700">F</text>`;
+    sig.marks.forEach((m, k) => { const mk = sig.kind === 'flat' ? '♭' : '♯'; pre += `<text class="ks" x="${46 + k * 13}" y="${yS(m.step) + 8}" font-size="26" font-family='${svFont}'>${mk}</text>`; if (grand) pre += `<text class="ks" x="${46 + k * 13}" y="${bYS(m.step - 14) + 8}" font-size="26" font-family='${svFont}'>${mk}</text>`; });
+    if (r === 0) { const bt = sigBeats(), ts = [bt, bt === 2 ? 2 : 4], tx = 50 + 13 * sig.n + 8, tsAt = (fn, s0) => `<text class="ts" x="${tx}" y="${fn(s0) + 6}" text-anchor="middle" font-size="${SV_LG * 2.2}" font-weight="700">${ts[0] || 4}</text><text class="ts" x="${tx}" y="${fn(s0) + 6 + SV_LG * 2}" text-anchor="middle" font-size="${SV_LG * 2.2}" font-weight="700">${ts[1] || 4}</text>`; pre += tsAt(yS, 36); if (grand) pre += tsAt(bYS, 24); }
     if (row.label) out += `<text class="oct" x="${left}" y="${y + 20}" font-size="12" font-style="italic">${row.label}</text>`;
-    row.bars.forEach(x => { out += `<line class="bar" x1="${x}" x2="${x}" y1="${top}" y2="${bottom}"/>`; });
+    row.bars.forEach(x => { out += `<line class="bar" x1="${x}" x2="${x}" y1="${top}" y2="${bBottom}"/>`; });
     for (const g of slurs) {   // the part of a slur that falls in this row
       const a = Math.max(g.from, row.from), b = Math.min(g.to, row.to); if (b <= a) continue;
       const na = row.notes.find(n => n.i === a), nb = row.notes.find(n => n.i === b); if (!na || !nb) continue;
@@ -66,10 +78,10 @@ function svBuildStaff(W) {
       out += `<path class="slur" d="M${na.x} ${yy} Q${(na.x + nb.x) / 2} ${yy - 16} ${nb.x} ${yy}"/>`;
     }
     for (const n of row.notes) {
-      const cy = yS(n.step), up = n.step < 34, sx = up ? n.x + 6.4 : n.x - 6.4, sy = up ? cy - 33 : cy + 33;
+      const onB = grand && n.step < TREB, ys = onB ? bYS : yS, cy = ys(n.step), up = n.step < (onB ? 22 : 34), sx = up ? n.x + 6.4 : n.x - 6.4, sy = up ? cy - 33 : cy + 33;
       SV.where[n.i] = { r, x: n.x, y: cy };
       out += `<g class="nh${n.d === 'down' ? ' dn' : ''}" data-i="${n.i}"><circle class="halo" cx="${n.x}" cy="${cy}" r="14"/>`;
-      for (const l of n.ledgers) out += `<line class="led" x1="${n.x - 12}" x2="${n.x + 12}" y1="${yS(l)}" y2="${yS(l)}"/>`;
+      for (const l of onB ? bassLedgers(n.step) : n.ledgers) out += `<line class="led" x1="${n.x - 12}" x2="${n.x + 12}" y1="${ys(l)}" y2="${ys(l)}"/>`;
       if (n.acc) out += `<text class="acc" x="${n.x - 19}" y="${cy + 7}" font-size="22" font-family='${svFont}'>${{ '#': '♯', b: '♭', n: '♮' }[n.acc]}</text>`;
       out += `<line class="stem" x1="${sx}" y1="${cy}" x2="${sx}" y2="${sy}"/><ellipse class="head" cx="${n.x}" cy="${cy}" rx="7.4" ry="5.4" transform="rotate(-20 ${n.x} ${cy})"/></g>`;
       const f = hints[n.i] ? svFingerLabel(inst, hints[n.i], tl[n.i].midi, strings) : '';
@@ -182,7 +194,8 @@ function svPaint() {
   const grade = i => demo ? (i < idx ? 'ok' : 'pend') : (i < sc.pos && sc.grades[i] ? ({ 'In tune': 'ok', 'Close': 'close', 'Skipped': 'pend' }[sc.grades[i]] || 'bad') : 'pend');
   const cls = i => `${grade(i)}${i === idx ? ' cur' : ''}${sc.tl[i].direction === 'down' ? ' dn' : ''}`;
   SV.paintIdx = idx;
-  if (v === 'staff') SV.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
+  if (v === 'staff' && SV.eng) pgPaint('sc', idx, grade);   // the engraved staff (piece-engrave.js)
+  else if (v === 'staff') SV.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
   if (v === 'tab' || v === 'roll') SV.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`));
   if (v === 'roll') fallLight($('scRoll'), idx >= 0 && idx < sc.tl.length ? sc.tl[idx].midi : null);
   if (v === 'staff' || v === 'board') {
@@ -237,6 +250,7 @@ function svFrame() {
   if ((sc.running || demoIdx >= 0) && svCurIdx() !== SV.paintIdx) svPaint();   // the glow moves to the next note on the very frame the cursor reaches it
   if (sc.running || demoIdx >= 0) { const b = 60000 / sc.bpm; svProgress(demoIdx >= 0 ? (svPosF() || 0) * b : sc.mode === 'tempo' && sc.clock != null && typeof ctx !== 'undefined' && ctx ? (ctx.currentTime - svLat() - t0 - sc.clock) * 1000 : null); }
   const v = svEffective(sc.plan.inst), busy = sc.running || demoIdx >= 0;
+  if (v === 'staff' && SV.eng) { pgCursor('sc', svPosF()); if (busy) SV.raf = requestAnimationFrame(svFrame); return; }
   if (v === 'tab' || v === 'roll') {
     if (!SV.hw) return;
     const now = svNowMs();
@@ -265,13 +279,14 @@ function svRender() {
   $('scVisTitle').textContent = `${svSharp(p.tl[0].noteName.replace(/-?\d+$/, ''))} ${SCALE_DEFS[p.type].label} — ${p.span} ${p.span > 1 ? 'Octaves' : 'Octave'}`;
   { const bp = $('scBpm'); $('scSetBpm').textContent = (bp && bp.value ? bp.value : '') + ' BPM'; }
   $('scShowW').hidden = v !== 'board' || inst === 'chromatic';
-  $('scStaff').hidden = v !== 'staff'; $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
+  const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
   { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll';
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.type, p.pos, p.bow, sigBeats(), W, useFlats].join('|');
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
-  if (v === 'staff' && SV.staffKey !== base) { SV.staffKey = base; svBuildStaff(W); }
+  if (v === 'staff' && !eng && SV.staffKey !== base) { SV.staffKey = base; svBuildStaff(W); }
   const nk = base + '|' + v + '|' + $('scShow').value; if ((v === 'board' || (v === 'staff' && SV.showNeck)) && SV.neckKey !== nk) { SV.neckKey = nk; svBuildNeck(W, v === 'board'); }
   const hk = base + '|' + v + '|' + sc.bpm + '|' + fallOrient(); if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
+  if (eng) pgRender('sc', W, pgScaleSource());
   svPaint(); if (!sc.running && demoIdx < 0) svProgress(0);
   if (!SV.raf && (sc.running || demoIdx >= 0 || ((v === 'tab' || v === 'roll') && SV.hw))) SV.raf = requestAnimationFrame(svFrame);
   else if (v === 'staff' && !sc.running && demoIdx < 0 && SV.curEl) { SV.curEl.style.display = 'none'; SV.bandEl.style.display = 'none'; }
@@ -299,4 +314,13 @@ $('scCardBtn').onclick = () => { const p = $('scCardPanel'), open = p.hidden; p.
 
 $('scSig').addEventListener('change', () => { SV.key = ''; svRender(); });   // the barlines and the time signature follow the Beats choice
 
+$('scEngBtn').onclick = () => { SV.eng = !SV.eng; try { localStorage.setItem(SV_ENG_KEY, SV.eng ? '1' : '0'); } catch {} SV.key = ''; svRender(); };
 $('scNeckBtn').onclick = () => { SV.showNeck = !SV.showNeck; try { localStorage.setItem(SV_NECK_KEY, SV.showNeck ? '1' : '0'); } catch {} SV.neckKey = ''; svRender(); };   // the instrument under the notation is optional
+
+// What the engraved staff draws for a scale: the scale written out as MusicXML (js/core/scale-xml.js), one note per beat, matched to the drawn notes by order.
+function pgScaleSource() {
+  const p = sc.plan; if (!p) return null;
+  const flats = prefersFlats(p.pc, p.type, useFlats ? true : null), sig = visKeySig(p.pc, p.type, flats), inst = p.inst, lo = Math.max(...p.tl.map(n => n.midi));
+  const xml = scaleToMusicXml({ notes: p.tl.map(n => ({ name: n.noteName, midi: n.midi })), fifths: sig.kind === 'flat' ? -sig.n : sig.n, beats: sigBeats(), clef: inst === 'chromatic' && lo < 60 ? 'F' : 'G', octaveDown: inst === 'guitar', title: $('scVisTitle').textContent });
+  return { key: [p.tl.map(n => n.midi).join(), p.pc, p.type, sigBeats(), inst].join('|'), xml, tl: p.tl, from: 1, to: 1e6, last: 1e6, byOrder: true, scale: 75 };
+}

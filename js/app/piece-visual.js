@@ -173,7 +173,7 @@ function pwPaint() {
   const grade = i => demo ? (i < idx ? 'ok' : 'pend') : (i < PE.pos && PE.grades[i] ? (PW_GRADE[PE.grades[i]] || 'bad') : 'pend');   // colour = how it was played, glow = where the clock is
   const cls = i => `${grade(i)}${i === idx ? ' cur' : ''}`;
   PW.paintIdx = idx;
-  if (v === 'staff' && PW.eng) pgPaint(idx, grade);   // the engraved staff (piece-engrave.js)
+  if (v === 'staff' && PW.eng) pgPaint('pz', idx, grade);   // the engraved staff (piece-engrave.js)
   else if (v === 'staff') PW.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
   if (v === 'tab' || v === 'roll') PW.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`));
   if (v === 'roll') fallLight($('pzRoll'), idx >= 0 && idx < PE.tl.length ? PE.tl[idx].midi : null);
@@ -232,7 +232,7 @@ function pwFrame() {
     if (busy || Math.abs(PW.hwCur) > 1) PW.raf = requestAnimationFrame(pwFrame);
     return;
   }
-  if (v === 'staff' && PW.eng) { pgCursor(pwPosF()); if (busy) PW.raf = requestAnimationFrame(pwFrame); return; }
+  if (v === 'staff' && PW.eng) { pgCursor('pz', pwPosF()); if (busy) PW.raf = requestAnimationFrame(pwFrame); return; }
   const f = v === 'staff' ? pwPosF() : null, el = PW.curEl; if (!el || !PW.where.length) return;
   if (f == null) { el.style.display = 'none'; PW.bandEl.style.display = 'none'; return; }
   const fc = Math.max(0, f), i = Math.floor(fc), a = PW.where[i], b = PW.where[Math.min(PW.where.length - 1, i + 1)];
@@ -257,7 +257,7 @@ function pwRender() {
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.pos, p.bow, p.timeSig.join('/'), W, p.key].join('|');
   if (base !== PW.key) { PW.key = base; pwPlan(); PW.staffKey = PW.neckKey = PW.hwKey = ''; }
   if (v === 'staff' && !eng && PW.staffKey !== base) { PW.staffKey = base; pwBuildStaff(W); }
-  if (eng) pgRender(W);
+  if (eng) pgRender('pz', W, pgPieceSource());
   const nk = base + '|' + v + '|' + $('pzShow').value; if ((v === 'board' || (v === 'staff' && PW.showNeck)) && PW.neckKey !== nk) { PW.neckKey = nk; pwBuildNeck(W, v === 'board'); }
   const hk = base + '|' + v + '|' + PE.bpm + '|' + fallOrient(); if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
   pwPaint(); if (!PE.running && PE.demo < 0) pwProgress(0);

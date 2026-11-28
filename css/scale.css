@@ -202,3 +202,13 @@
 /* the finger line keeps its room when empty, so the display never changes size between views or runs */
 .sv-read:empty{visibility:hidden}
 .sv-read:empty::before{content:"\00a0"}
+
+/* the engraved staff (Verovio), shared by the Scale drills and Piece practice */
+.engbox[hidden],#pzEngMsg:empty,#scEngMsg:empty{display:none}
+.vis-bar [id$="EngBtn"]{min-height:36px;min-width:42px;padding:2px 10px;font-size:19px;line-height:1;flex:0 0 auto} .vis-bar [id$="EngBtn"][hidden]{display:none} .vis-bar [id$="EngBtn"].on{background:var(--acc)}
+.engbox{position:relative;max-height:440px;overflow:auto;border-radius:10px;background:#0d1429;color:#eef2ff;scrollbar-width:thin}
+.eng svg{display:block;width:100%;height:auto;color:#eef2ff;fill:currentColor}
+.engcur{position:absolute;display:none;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--sv-cy,#22d3ee);box-shadow:0 0 8px var(--sv-cy,#22d3ee);pointer-events:none;z-index:2}
+.eng g.note.pg-ok,.eng g.note.pg-ok *{fill:var(--ok);stroke:var(--ok)} .eng g.note.pg-close,.eng g.note.pg-close *{fill:var(--warn);stroke:var(--warn)} .eng g.note.pg-bad,.eng g.note.pg-bad *{fill:var(--bad);stroke:var(--bad)}
+.eng g.note.pg-cur,.eng g.note.pg-cur *{fill:#22d3ee;stroke:#22d3ee} .eng g.note.pg-cur.pg-ok *{fill:var(--ok);stroke:var(--ok)}
+.vis-bar [id$="EngBtn"][hidden]{display:none}
