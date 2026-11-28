@@ -148,3 +148,17 @@ function ppSourceId(title, partName, fromBar, toBar) {
   let h = 5381; const s = `${title}|${partName}|${fromBar}-${toBar}`; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
   return 'pc' + h.toString(36);
 }
+
+// ---- finding the player again after a restart ----------------------------------------------------------------------------------------------------------
+// seq: the written notes (midi, in order); heard: the last wrong notes the player sounded, oldest first; pos: the note the run is waiting for.
+// If what was heard is a run of notes BEHIND pos (the player went back to the start of a bar), returns the index it starts at (the nearest one), else -1.
+// maxBack: how far behind to look. At least 2 notes are needed, so one wrong note is never taken for a restart.
+function ppFindRestart(seq, heard, pos, maxBack = 64) {
+  const L = heard ? heard.length : 0; if (L < 2) return -1;
+  for (let j = pos - 1; j >= 0 && pos - j <= maxBack; j--) {
+    if (j + L > seq.length) continue;
+    let ok = true; for (let i = 0; i < L; i++) if (seq[j + i] !== heard[i]) { ok = false; break; }
+    if (ok) return j;
+  }
+  return -1;
+}

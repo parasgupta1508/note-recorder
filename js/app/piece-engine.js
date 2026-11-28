@@ -26,7 +26,7 @@ function peScoreRun(slots, opts) { const { e, ctx } = peCtx(0); return e.evaluat
 function peReset() {
   peFinalize(); clearTimeout(PE.runTimer); PE.runPass = 0; PE.pass = 1; PE.passes = []; PE.lastRun = null; peRenderResult();
   const p = ppPlan(); PE.plan = p; PE.tl = p.tl; PE.seq = p.tl.map(n => n.midi); PE.bpm = p.bpm; smpPreload(p.inst); smpPreload('piano');   // the piece's own recordings, and the piano that accompanies it
-  PE.pos = 0; PE.grades = []; PE.attempts = []; PE.wrong = 0; PE.running = false; PE.slots = []; PE.slotAt = {}; PE.clock = null; PE.waitFrames = []; PE.waitOk = 0; PE.needGap = false; PE.devHist = []; PE.hold = null;
+  PE.pos = 0; PE.grades = []; PE.attempts = []; PE.wrong = 0; PE.running = false; PE.slots = []; PE.slotAt = {}; PE.clock = null; PE.waitFrames = []; PE.waitOk = 0; PE.needGap = false; PE.devHist = []; PE.hold = null; PE.wrongRun = []; PE.restarts = {};
   PE.liveC = []; PE.silent = 99; peDet.cur = null; peDet.lastMidi = null; peClickStop(); if (typeof ppBackingStop === 'function') ppBackingStop();
   $('pzStart').textContent = 'Start practice'; peMsg('');
 }
@@ -156,10 +156,25 @@ function peEndPass(note) {
   peMsg(note ? `${note} — ${pct.toFixed(0)}% in tune` : `Piece complete — ${pct.toFixed(0)}% in tune`, 'ok'); peUi();
 }
 
+// The player went back and started a bar again (Tempo mode only): their last two wrong notes are a stretch of the written notes BEHIND the place the run was waiting at.
+// Take those wrong marks back, move the place there, and line the clock up with the player so the notes that follow are heard and timed again. The restart itself costs a little
+// (one retry on the first note, which the evaluation counts against continuity) and the result says how many times it happened.
+function peRestart() {
+  const run = PE.wrongRun; if (run.length < 2) return false;
+  const j = ppFindRestart(PE.seq, run.map(w => w.a.midi), PE.pos); if (j < 0) return false;
+  for (const w of run) { PE.wrong--; peSlot(w.ix).wrong--; const k = PE.attempts.indexOf(w.rec); if (k >= 0) PE.attempts.splice(k, 1); }
+  PE.wrongRun = []; peFinalize(); PE.hold = null;
+  const lagMs = systemLagMs(frameWinS, ctx && ctx.outputLatency, CAL.hwMs);
+  PE.clock = run[0].a.t - PE.tl[j].startMs / 1000 - lagMs / 1000;   // the timing of the notes after this follows the player, not the old click
+  PE.pos = j; PE.liveC = []; PE.silent = 99; peSlot(j).rt++; PE.restarts[PE.pass] = (PE.restarts[PE.pass] || 0) + 1;
+  peMsg(`Restarted from bar ${PE.tl[j].bar} — carrying on from there`, 'warn');
+  for (const w of run) peOnAttempt(w.a);
+  return true;
+}
 // ----- a note was played (the attempt detector heard a new note start) -----
 function peOnAttempt(a) {
   if (!PE.running || PE.demo >= 0 || PE.pos >= PE.seq.length) return;
-  a = Object.assign({}, a, { cents: peDev(a.cents, a.midi) }); const sh = peShift();   // the grader's deviation; sh = the player's overall offset to forgive
+  const a0 = a; a = Object.assign({}, a, { cents: peDev(a.cents, a.midi) }); const sh = peShift();   // the grader's deviation; sh = the player's overall offset to forgive
   if (PE.mode === 'wait') return peWaitAttempt(a);
   const seq = PE.seq, tl = PE.tl, exp = seq[PE.pos], T = peTol();
   const lagMs = systemLagMs(frameWinS, ctx && ctx.outputLatency, CAL.hwMs), terr = ix => PE.clock == null ? null : Math.round((a.t - PE.clock) * 1000 - tl[ix].startMs - lagMs);   // lagMs: the app's own delay, not the player's
@@ -168,7 +183,7 @@ function peOnAttempt(a) {
   // (In a piece the note after the next one can be the one just played, as in A B A: if the clock says the sound is nearer in time to that later note, it is that note, not a retry.)
   const kAhead = seq.indexOf(a.midi, PE.pos), laterNote = PE.clock != null && kAhead > PE.pos && kAhead <= PE.pos + 2 && PE.pos > 0 && Math.abs(terr(kAhead)) < Math.abs(terr(PE.pos - 1));
   if (PE.pos > 0 && a.midi === seq[PE.pos - 1] && a.midi !== exp && !laterNote) {
-    const p = PE.pos - 1, g = gradeCents(a.cents - sh, T), late = PE.grades[p] === 'Skipped'; if (!late) peSlot(p).rt++;   // a retry is a restart: the evaluation counts it against continuity
+    PE.wrongRun = []; const p = PE.pos - 1, g = gradeCents(a.cents - sh, T), late = PE.grades[p] === 'Skipped'; if (!late) peSlot(p).rt++;   // a retry is a restart: the evaluation counts it against continuity
     peFinalize(); PE.hold = peNewHold(a, T, p, late ? terr(p) : null); PE.grades[p] = g; PE.liveC = []; PE.silent = 99;
     peMsg(`${late ? 'Late: ' : 'Retry '}${midiName(a.midi)} ${peCents(a.cents - sh)} — ${g}`, peCls(g)); peUi(); return;
   }
@@ -176,7 +191,7 @@ function peOnAttempt(a) {
   let k = seq.indexOf(a.midi, PE.pos);
   if (k > PE.pos + ((PE.pos === 0 && PE.clock == null) ? seq.length : 2)) k = -1;
   if (k >= 0) {
-    const skipped = [];
+    PE.wrongRun = []; const skipped = [];
     for (let i = PE.pos; i < k; i++) { peMarkSkip(i, a.t); skipped.push(tl[i].noteName); }
     const g = gradeCents(a.cents - sh, T), e = terr(k);
     PE.attempts.push({ ...rec, index: k + 1, expected: tl[k].noteName, grade: g, timing_ms: e }); PE.grades[k] = g;
@@ -187,7 +202,9 @@ function peOnAttempt(a) {
     peMsg(fb, peCls(g)); peUi();
   } else {   // strict: a wrong note is flagged
     const g = (a.midi - exp) % 12 === 0 ? 'Wrong octave' : 'Wrong note';
-    PE.wrong++; PE.attempts.push({ ...rec, grade: g }); peSlot(PE.pos).wrong++;
+    const wrec = { ...rec, grade: g }; PE.wrong++; PE.attempts.push(wrec); peSlot(PE.pos).wrong++;
+    PE.wrongRun.push({ a: a0, rec: wrec, ix: PE.pos }); PE.wrongRun = PE.wrongRun.filter(w => a0.t - w.a.t < 4).slice(-2);   // the last two wrong notes within 4 s
+    if (PE.clock != null && peRestart()) return;
     peMsg(`Heard ${midiName(a.midi)} — expected ${tl[PE.pos].noteName} (${g.toLowerCase()})`, 'bad');
   }
 }
@@ -253,7 +270,7 @@ function peFlushRun() {
   clearTimeout(PE.runTimer); const pass = PE.runPass; PE.runPass = 0; if (!pass || !PE.plan) return;
   const all = PE.slots.filter(s => s.pass === pass), slots = all.filter(s => !tooShortSkipped(s, PE.tl[s.index] && PE.tl[s.index].durationMs)), left = all.length - slots.length; if (!slots.length) return;   // left: notes under 90 ms that were not heard, which no one could hear: not counted
   const p = PE.plan, ev = peScoreRun(slots, { beatMs: 60000 / PE.bpm, mode: PE.mode, wobbleCap: ruleFor(p.inst).wobble });
-  const rec = histRecord(ev, { t: Date.now(), player: typeof profile !== 'undefined' ? profile : '', inst: p.inst, type: 'piece', root: p.pc, span: 1, pos: p.pos, bow: p.bow, bpm: PE.bpm, mode: PE.mode, label: p.label, pass }); rec.sid = p.sid; rec.left = left; rec.notes = rec.notes.map((x, i) => ({ n: x.n, m: x.m, k: x.k ? 1 : 0, c: x.c, b: PE.tl[i] ? PE.tl[i].bar : 0 }));   // compact: only what the coach reads, and the bar
+  const rec = histRecord(ev, { t: Date.now(), player: typeof profile !== 'undefined' ? profile : '', inst: p.inst, type: 'piece', root: p.pc, span: 1, pos: p.pos, bow: p.bow, bpm: PE.bpm, mode: PE.mode, label: p.label, pass }); rec.sid = p.sid; rec.left = left; rec.restarts = PE.restarts[pass] || 0; rec.notes = rec.notes.map((x, i) => ({ n: x.n, m: x.m, k: x.k ? 1 : 0, c: x.c, b: PE.tl[i] ? PE.tl[i].bar : 0 }));   // compact: only what the coach reads, and the bar
   const prior = peRuns().filter(r => r.sid === p.sid && r.inst === rec.inst && (!rec.p || r.p === rec.p)), best = histIsBest(prior, rec);
   PE.lastRun = { rec, coach: coachReview(rec, prior, { best }), best, earlier: prior.slice(-5).map(r => r.total), weak: peWeakSpots(slots) }; peSaveRun(rec); PE.resOpen = true; peRenderResult(); peUi();
 }
@@ -277,6 +294,7 @@ function peRenderResult() {
     <div><span class="band ${PE_BAND[r.band]}">${r.band}</span>${L.best ? ' <span class="pbadge">★ Personal best</span>' : ''}
     <div class="mut res-sub">${peEsc(r.label)} · ${r.bpm} BPM · ${r.mode === 'wait' ? 'Wait for note' : 'Tempo-locked'} · pass ${r.pass}${r.eng ? ' · ' + (r.eng === 'strict' ? 'Strict' : 'Practical') + ' grading' : ''}</div>
     ${r.left ? `<div class="mut res-sub">${r.left} very short note${r.left > 1 ? 's' : ''} (under 120 ms, like a 32nd note at this tempo) ${r.left > 1 ? 'were' : 'was'} left out of the score: a pitch cannot be heard in them. Slow the tempo to practise them.</div>` : ''}
+    ${r.restarts ? `<div class="mut res-sub">You restarted ${r.restarts === 1 ? 'once' : r.restarts + ' times'} in this pass. The app found your place again and timed the notes after it, and each restart costs a little in the score: try to keep going through a slip.</div>` : ''}
     ${r.cov != null && r.cov < 0.6 ? `<div class="warn-t res-sub">The microphone heard only ${Math.round(r.cov * 100)}% of each note. Move it closer, quiet the room, or raise the input level: this score may be lower than your playing deserves.</div>` : ''}
     ${r.off != null && Math.abs(r.off) >= 8 ? `<div class="mut res-sub">You played ${Math.abs(r.off).toFixed(0)}¢ ${r.off > 0 ? 'sharp' : 'flat'} overall. Up to 12¢ of that is forgiven in the score${Math.abs(r.off) > 12 ? ' and the rest counts against you' : ''}, so check your tuning or your first note.</div>` : ''}
     ${L.earlier.length ? `<div class="mut res-sub">Earlier runs of this piece: ${L.earlier.join(' · ')}</div>` : ''}</div></div>

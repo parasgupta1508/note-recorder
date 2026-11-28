@@ -107,6 +107,16 @@ ck('tempo: the sharp F# reads about +25 cents',s[1].k==='h'&&Math.abs(s[1].c-25)
 ck('tempo: the late G reads about 150 ms late, the others are on time',typeof s[6].e==='number'&&Math.abs(s[6].e-150)<60&&Math.abs(s[0].e)<80);
 ck('tempo: skipping the Bb and playing the next A is the 6th note, not a retry of the 3rd (A B A)',s[5].k==='h'&&s[3].k==='h'&&s[3].e!==null);
 
+// ---- Tempo-locked restart: notes 1-4 on time, then the player goes back to note 1 and plays the whole piece again (1.5 s later than the click)
+peSetMode('tempo'); peReset(); PE.running=true; PE.clock=0; $('pzRepeat').checked=false; t=0;
+for(i=0;i<4;i++){ var d1=PE.tl[i].startMs/1000; if(d1>t) t=quiet(t,Math.round((d1-t)*60)); t=play(t,PE.seq[i],2,18) }
+t=quiet(t,Math.round(1.5*60));
+var t1=t; for(i=0;i<8;i++){ var d2=t1+PE.tl[i].startMs/1000; if(d2>t) t=quiet(t,Math.round((d2-t)*60)); t=play(t,PE.seq[i],2,18) }
+t=quiet(t,60);
+var rs=PE.slots.filter(function(x){return x.pass===1});
+ck('restart: it was seen once, with no wrong notes left on the record',PE.restarts[1]===1&&PE.wrong===0);
+ck('restart: all 8 notes are scored as played, on time against the player, and the first costs one retry',rs.length===8&&rs.every(function(x){return x.k==='h'&&Math.abs(x.e)<90})&&rs[0].rt===1);
+
 // ---- the result is a Trinity-style report, kept per piece
 PE.lastRun=null; peSetMode('wait'); peReset(); PE.running=true; t=0; for(i=0;i<8;i++){ t=play(t,PE.seq[i],1,20); t=quiet(t,12) } t=quiet(t,120);
 setTimeout(function(){ try{

@@ -39,7 +39,8 @@
 - [ ] Try it on a real violin, guitar and piano piece with the microphone (so far only synthetic frames and the structure of real GitHub files were checked). Check the staff, the fingerings and how Tempo-locked feels on a piece with fast notes.
 - [x] Repeats and 1st/2nd endings are unfolded by `parseMusicXml(text, { expandRepeats: true })` (`repeatOrder`, `node tests/repeats.js`) and Piece practice uses it (bar numbers are the played order). The engraved staff is off for such scores (it cuts by printed bar numbers; `pwEng()`); making it work on unfolded bars is still to do. Canon in D goes from 265 to 529 notes (27 to 51 bars), so it opens on the first 400 notes; consider a "Follow repeats" switch.
 - [ ] D.C. / D.S. / coda jumps and grace notes: the parser still skips them (`js/core/musicxml.js`).
-- [ ] Score follower for Piece practice that re-finds the player after a restarted bar (idea from scoreflection.com; Pieces only, not Scale drills).
+- [x] Restart recovery in Piece practice (Tempo mode): two wrong notes that repeat an earlier stretch are taken as a restart (`ppFindRestart`, `peRestart`); the place and the clock move there, the restart costs one retry on its first note and the result says how many. Pieces only. Not run yet against `--pieces` (real recordings): do that before relying on it. Wait mode needs nothing.
+- [ ] Follower extras: a restart in the middle of a repeat is matched to the nearest earlier copy only; D.C. / D.S. jumps are not followed.
 - [ ] Staff: beams, ties and slurs, a bass clef and a grand staff for piano, and spacing in proportion to note length (today every note gets the same width).
 - [ ] Violin hand position: `ppPositions` picks the lowest position that reaches each note and stays while it can; use the score's own fingering marks (`<fingering>`) when they exist.
 - [ ] Wait mode with accompaniment (today the other parts play in Tempo mode and "Hear piece" only).

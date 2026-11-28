@@ -103,3 +103,14 @@ ok(lib.ppPartXml("<score-partwise><part-list><part-group type='start' number='1'
   }
   console.log(fail ? `\n${fail} FAILED` : '\nall piece practice checks pass'); process.exit(fail ? 1 : 0);
 })();
+
+// ---- restart recovery (the player goes back and starts a bar again)
+{
+  const seq = [60, 62, 64, 65, 67, 69, 71, 72];
+  ok(lib.ppFindRestart(seq, [64, 65], 6) === 2, 'restart: two notes that repeat an earlier stretch are found');
+  ok(lib.ppFindRestart(seq, [64], 6) === -1, 'restart: one note is never a restart');
+  ok(lib.ppFindRestart(seq, [61, 63], 6) === -1, 'restart: notes that are not in the piece are just wrong');
+  ok(lib.ppFindRestart(seq, [67, 69], 4) === -1, 'restart: notes AHEAD of the place are not a restart');
+  ok(lib.ppFindRestart([60, 62, 60, 62, 64], [60, 62], 4) === 2, 'restart: the nearest earlier match wins');
+  { const s7 = Array.from({ length: 100 }, (_, i) => 40 + (i % 7)); ok(lib.ppFindRestart(s7, [40, 41], 90, 3) === -1 && lib.ppFindRestart(s7, [40, 41], 90, 10) === 84, 'restart: lookback is limited'); }
+}
