@@ -69,7 +69,7 @@ function parseMusicXml(text) {
     raw.push({ id: part.attrs.id, name: names[part.attrs.id] || part.attrs.id, notes, bars, staves, transposes: transpose !== 0, ...(instr[part.attrs.id] || { inst: '', program: 0 }) });
   }
   // quarter positions -> seconds through the tempo map (first mark wins at the same position; default 120)
-  tempoEv.sort((a, b) => a.q - b.q); const map = [{ q: 0, bpm: tempoEv.length && tempoEv[0].q === 0 ? tempoEv[0].bpm : 120 }];
+  tempoEv.sort((a, b) => a.q - b.q); const map = [{ q: 0, bpm: tempoEv.length ? tempoEv[0].bpm : 120 }];   // the first mark in the file sets the starting tempo even when it sits after bar 1's start
   for (const t of tempoEv) if (t.q > 0 && t.bpm !== map[map.length - 1].bpm) map.push(t);
   const secs = q => { let s = 0, lq = 0, bpm = map[0].bpm; for (const t of map) { if (t.q > q) break; s += (t.q - lq) * 60 / bpm; lq = t.q; bpm = t.bpm; } return s + (q - lq) * 60 / bpm; };
   const parts = raw.map(p => ({ id: p.id, name: p.name, inst: p.inst, program: p.program, staves: p.staves, bars: p.bars, transposes: p.transposes,
