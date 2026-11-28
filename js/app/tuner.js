@@ -153,6 +153,15 @@ function drawTMeter() {
     g.save(); if (tunedNow) { g.shadowColor = SC.ok; g.shadowBlur = 14; }
     g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(nx, my - 28); g.lineTo(nx, my + 28); g.stroke(); g.restore();
   }
+  // small dial (top right): a needle on a 120° arc, -50¢ to +50¢, with the in-tune zone in green
+  const R = 36, dx = W - R - 16, dy = R + 26, ang = c => (Math.max(-50, Math.min(50, c)) / 50) * (Math.PI / 3) - Math.PI / 2;
+  g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(dx, dy, R, ang(-50), ang(50)); g.stroke();
+  g.strokeStyle = idle ? 'rgba(52,211,153,.25)' : SC.ok; g.beginPath(); g.arc(dx, dy, R, ang(-T), ang(T)); g.stroke();
+  g.lineWidth = 1.5; g.strokeStyle = '#7a86a3';
+  for (const c of [-50, -25, 0, 25, 50]) { const q = ang(c); g.beginPath(); g.moveTo(dx + Math.cos(q) * (R + 6), dy + Math.sin(q) * (R + 6)); g.lineTo(dx + Math.cos(q) * (R + 12), dy + Math.sin(q) * (R + 12)); g.stroke(); }
+  const na = ang(idle ? 0 : tm.needle);
+  g.strokeStyle = idle ? '#7a86a3' : col; g.lineWidth = 3; g.beginPath(); g.moveTo(dx, dy); g.lineTo(dx + Math.cos(na) * (R - 4), dy + Math.sin(na) * (R - 4)); g.stroke();
+  g.fillStyle = idle ? '#7a86a3' : col; g.beginPath(); g.arc(dx, dy, 4, 0, Math.PI * 2); g.fill();
 }
 function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 $('retune').onclick = () => { resetTuner(); drawTMeter(); };
