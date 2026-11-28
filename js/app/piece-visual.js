@@ -147,9 +147,8 @@ function pwBuildTab(W) {
 function pwBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): a note starts on its own beat
   const p = PE.plan, tl = p.tl, beat = 60000 / PE.bpm;
-  const fr = fallBuild({ tl, bpm: PE.bpm, W, pre: 'pw', onsetMs: i => pwBeatAt(tl, i) * beat, beats: pwBeats(), name: pwNoteName, sharp: pwSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
-  PW.playY = fr.playY; PW.rollPpm = fr.ppm;
-  $('pzRoll').innerHTML = fr.svg; PW.hw = $('pzRoll').querySelector('#pwHw');
+  const fr = fallBuild({ tl, ppm: FL_PPB / beat, W, pre: 'pw', onsetMs: i => pwBeatAt(tl, i) * beat, grid: { stepMs: beat, count: pwBeats() }, name: pwNoteName, sharp: pwSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
+  PW.fall = fallMount($('pzRoll'), fr); PW.hw = $('pzRoll').querySelector('#pwHw');
   PW.hwNodes = [...$('pzRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
 
@@ -228,7 +227,7 @@ function pwFrame() {
   if (v === 'tab' || v === 'roll') {
     if (!PW.hw) return;
     const now = pwNowMs();
-    if (v === 'roll') PW.hw.setAttribute('transform', `translate(0 ${(PW.playY + now * PW.rollPpm).toFixed(1)})`);   // falling: later notes are higher, the note due now touches the keys
+    if (v === 'roll') fallScroll(PW.fall, now);   // the shared piano roll (falling-roll.js): the note due now touches the keys
     else PW.hw.setAttribute('transform', `translate(${(PW.playX - now * PW_PPB / (60000 / PE.bpm)).toFixed(1)} 0)`);
     if (busy || Math.abs(PW.hwCur) > 1) PW.raf = requestAnimationFrame(pwFrame);
     return;
@@ -260,13 +259,14 @@ function pwRender() {
   if (v === 'staff' && !eng && PW.staffKey !== base) { PW.staffKey = base; pwBuildStaff(W); }
   if (eng) pgRender(W);
   const nk = base + '|' + v + '|' + $('pzShow').value; if ((v === 'board' || (v === 'staff' && PW.showNeck)) && PW.neckKey !== nk) { PW.neckKey = nk; pwBuildNeck(W, v === 'board'); }
-  const hk = base + '|' + v + '|' + PE.bpm; if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
+  const hk = base + '|' + v + '|' + PE.bpm + '|' + fallOrient(); if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
   pwPaint(); if (!PE.running && PE.demo < 0) pwProgress(0);
   if (!PW.raf && (PE.running || PE.demo >= 0 || ((v === 'tab' || v === 'roll') && PW.hw))) PW.raf = requestAnimationFrame(pwFrame);
   else if (v === 'staff' && !PE.running && PE.demo < 0 && PW.curEl) { PW.curEl.style.display = 'none'; PW.bandEl.style.display = 'none'; }
 }
 document.querySelectorAll('#pzView button').forEach(b => b.onclick = () => { PW.view = b.dataset.v; try { localStorage.setItem(PW_VIEW_KEY, PW.view); } catch {} pwRender(); });
 $('pzShow').onchange = pwRender;
+document.addEventListener('fall-orient', () => { if (PE.plan && tab === 'piece') pwRender(); });   // the piano roll was flipped (horizontal / vertical)
 $('pzEngBtn').onclick = () => { PW.eng = !PW.eng; try { localStorage.setItem(PW_ENG_KEY, PW.eng ? '1' : '0'); } catch {} PW.key = ''; pwRender(); };
 $('pzNeckBtn').onclick = () => { PW.showNeck = !PW.showNeck; try { localStorage.setItem(PW_NECK_KEY, PW.showNeck ? '1' : '0'); } catch {} pwRender(); };
 if (window.ResizeObserver) new ResizeObserver(() => { if (tab === 'piece' && PE.plan) pwRender(); }).observe($('pzVis'));

@@ -155,9 +155,8 @@ function svBuildTab(W) {
 function svBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): one note per beat, so a note's start is its index times the beat
   const p = sc.plan, tl = p.tl, beat = 60000 / sc.bpm;
-  const fr = fallBuild({ tl, bpm: sc.bpm, W, pre: 'sv', onsetMs: i => i * beat, beats: tl.length, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
-  SV.playY = fr.playY; SV.rollPpm = fr.ppm;
-  $('scRoll').innerHTML = fr.svg; SV.hw = $('scRoll').querySelector('#svHw');
+  const fr = fallBuild({ tl, ppm: FL_PPB / beat, W, pre: 'sv', onsetMs: i => i * beat, grid: { stepMs: beat, count: tl.length }, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
+  SV.fall = fallMount($('scRoll'), fr); SV.hw = SV.fall.hw;
   SV.hwNodes = [...$('scRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
 
@@ -241,7 +240,7 @@ function svFrame() {
   if (v === 'tab' || v === 'roll') {
     if (!SV.hw) return;
     const now = svNowMs();
-    if (v === 'roll') SV.hw.setAttribute('transform', `translate(0 ${(SV.playY + now * SV.rollPpm).toFixed(1)})`);   // falling: later notes are higher, the note due now touches the keys
+    if (v === 'roll') fallScroll(SV.fall, now);   // the shared piano roll (falling-roll.js): the note due now touches the keys
     else SV.hw.setAttribute('transform', `translate(${(SV.playX - now * SV_PPB / (60000 / sc.bpm)).toFixed(1)} 0)`);
     if (busy || Math.abs(SV.hwCur) > 1) SV.raf = requestAnimationFrame(svFrame);
     return;
@@ -271,13 +270,14 @@ function svRender() {
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
   if (v === 'staff' && SV.staffKey !== base) { SV.staffKey = base; svBuildStaff(W); }
   const nk = base + '|' + v + '|' + $('scShow').value; if ((v === 'board' || (v === 'staff' && SV.showNeck)) && SV.neckKey !== nk) { SV.neckKey = nk; svBuildNeck(W, v === 'board'); }
-  const hk = base + '|' + v + '|' + sc.bpm; if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
+  const hk = base + '|' + v + '|' + sc.bpm + '|' + fallOrient(); if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
   svPaint(); if (!sc.running && demoIdx < 0) svProgress(0);
   if (!SV.raf && (sc.running || demoIdx >= 0 || ((v === 'tab' || v === 'roll') && SV.hw))) SV.raf = requestAnimationFrame(svFrame);
   else if (v === 'staff' && !sc.running && demoIdx < 0 && SV.curEl) { SV.curEl.style.display = 'none'; SV.bandEl.style.display = 'none'; }
 }
 document.querySelectorAll('#scView button').forEach(b => b.onclick = () => { SV.view = b.dataset.v; try { localStorage.setItem(SV_VIEW_KEY, SV.view); } catch {} svRender(); });
 $('scShow').onchange = () => svRender();
+document.addEventListener('fall-orient', () => { if (sc.plan) svRender(); });   // the piano roll was flipped (horizontal / vertical)
 if (typeof ResizeObserver !== 'undefined') { let rz = 0; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { const w = $('scVis').clientWidth || 0; if (Math.abs(w - SV.W) > 8) { SV.W = w; SV.key = ''; svRender(); } }, 120); }).observe($('scVis')); }
 
 // ---- full screen for the whole player card (the controls and the result stay usable); Esc leaves. Browsers without element full screen (iPhone) get a fixed overlay instead.

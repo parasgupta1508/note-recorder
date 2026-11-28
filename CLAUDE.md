@@ -102,7 +102,9 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 
 ## Piano roll (falling notes)
 
-- The Piano roll view of the Scale drills (`#scRoll`) and Piece practice (`#pzRoll`) is a Synthesia-style falling-notes display drawn by `js/app/falling-roll.js` (`fallBuild`, `fallLight`; styles in `css/falling.css`): notes fall onto a piano keyboard, the key of the sounding note lights, note names are on the bars and keys, piano parts split into two hand colours at middle C. The builder holds no state of either screen; each screen moves the returned group itself (`translate(0, playY + nowMs * ppm)`). Free record's Falling view (`drawFall` in `chart.js`) got the same look on its canvas (key-shaped lane headers, glossy and glowing bars). Tab is still horizontal.
+- There is ONE piano roll, `js/app/falling-roll.js` (`fallBuild`, `fallMount`, `fallScroll`, `fallLight`; styles in `css/falling.css`). The Scale drills (`#scRoll`), Piece practice (`#pzRoll`) and Free record's Falling view (`#fallBox`, `drawFall` in `chart.js`) all call it, so a change to the look or the geometry is made once. Do not write a second piano roll. A screen hands in its notes (`tl`, `onsetMs`, `ppm`, optional `color`/`cls`), mounts the SVG and moves it with `fallScroll(handle, nowMs)`; it holds no state of another screen.
+- Vertical (default): notes fall onto a keyboard at the bottom. Horizontal: the keyboard is at the left and the notes slide in from the right. One app-wide preference (`tuner-rolldir`, `fallOrient()`), flipped by the ⇄ button in the roll's corner; flipping fires `fall-orient` and each screen re-renders. `rec: true` (Free record while recording) puts the keyboard at the start side so the notes grow away from it.
+- Keys light for the sounding note, note names are on bars and keys, piano parts split into two hand colours at middle C. Tab is still its own horizontal view.
 
 ## Piece practice (its own main-menu screen)
 

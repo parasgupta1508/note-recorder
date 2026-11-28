@@ -204,138 +204,77 @@ function drawSheet() {
   syncCtl(view.vs, vsMax);
 }
 
-// ----- view 2: falling notes (one lane per note that was played; time runs top → bottom) -----
+// ----- view 2: falling notes. Drawn by the SHARED piano roll (falling-roll.js), the same builder the Scale drills and Piece practice use -----
+// Built again only when something that changes the picture changes (notes, size, zoom, colours, direction); every frame only moves the notes and lights the keys.
+const fb = $('fallBox'); let FR = { sig: '', h: null, nodes: [], act: '', all: [] };
 function drawFall() {
-  const K = uiK(), Wc = cv.clientWidth, BG = '#0c0f15', TXT = '#f1f4fb', MUT = '#c9d2e6', hdr = Math.round(32 * K);
-  const live = liveEvent(), all = live ? events.concat([live]) : events, len = recLen(), bpm = bpmVal();
+  const Wc = cv.clientWidth, live = liveEvent(), all = live ? events.concat([live]) : events, len = recLen(), bpm = bpmVal();
   const H = FS() ? Math.max(200, innerHeight - chromeH()) : Math.round(Math.min(760, Math.max(320, Math.min(Wc * 0.9, innerHeight * 0.62)))) ;
-  sizeCanvas(Wc, H); g2.fillStyle = BG; g2.fillRect(0, 0, Wc, H);
-  const now = recording ? len : pbPos(), fps = view.fps;
-  const nowY = hdr + (recording ? 20 : Math.round((H - hdr) * 0.4));       // while recording the newest notes sit at the top and drop away
-  const Y = t => nowY - (t - now) * fps;                                    // later = higher up, earlier = lower
-  // Only the lanes around the note being played are shown (default: that note and 4 either side), so the current notes are big and easy to read.
-  // Zoom out shows more lanes, zoom in fewer. The window only moves when the active note nears its edge, so lanes do not jump about.
-  const allUsed = [...new Set(all.map(e => e.midi))].sort((a, b) => a - b);
-  const span = Math.round(view.spanF), W2 = Math.min(allUsed.length, 2 * span + 1);
-  let actMidi = null, actStart = -1; for (const e of all) if (e.start <= now + 0.001 && e.start >= actStart) { actMidi = e.midi; actStart = e.start; }
-  if (view.fallMid == null || !allUsed.length) view.fallMid = actMidi != null ? actMidi : allUsed[0];
-  const idxNear = m => { let b = 0; allUsed.forEach((u, i) => { if (Math.abs(u - m) < Math.abs(allUsed[b] - m)) b = i; }); return b; };
-  let lo = 0;
-  if (allUsed.length) {
-    lo = Math.max(0, Math.min(allUsed.length - W2, idxNear(view.fallMid) - span));
-    if (actMidi != null && W2 < allUsed.length) {
-      const ai = allUsed.indexOf(actMidi), nearEdge = (ai < lo + 1 && lo > 0) || (ai > lo + W2 - 2 && lo + W2 < allUsed.length);
-      if (nearEdge || ai < lo || ai >= lo + W2) { view.fallMid = actMidi; lo = Math.max(0, Math.min(allUsed.length - W2, ai - span)); }
+  sizeCanvas(Wc, H);                                                        // the canvas only holds the space; the shared roll sits on top of it
+  const now = recording ? len : pbPos(), fps = view.fps, o = fallOrient(), tick = recording ? Math.floor(performance.now() / 90) : 0;
+  const sig = [events.length, events.length ? events[events.length - 1].start + events[events.length - 1].dur : 0, live ? 1 : 0, tick, Wc, H, fps | 0, o, recording ? 1 : 0, recSel, $('recColor').value, $('tol').value].join();
+  if (sig !== FR.sig) {
+    FR.sig = sig; FR.all = all;
+    if (!all.length) { fb.innerHTML = ''; FR.h = null; FR.nodes = []; }
+    else {
+      let step = 0.1; for (const s of [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120]) { step = s; if (s * fps >= 46) break; }
+      const b = fallBuild({ tl: all.map(e => ({ midi: e.midi, durationMs: e.dur, vib: e.vib })), ppm: fps / 1000, W: Wc, H, pre: 'rc', onsetMs: i => all[i].start * 1000, grid: { stepMs: step * 1000, count: Math.ceil((len + 1) / step) },
+        name: i => nm(all[i].note), sharp: s => s, hands: false, orient: o, rec: recording, tag: `Played notes: ${all.length}`, color: i => recColorOf(all[i]), cls: i => (i === recSel && !all[i].live ? 'sel' : '') + (all[i].live ? ' live' : '') });
+      FR.h = fallMount(fb, b); FR.nodes = [...fb.querySelectorAll('g.hn')]; FR.act = '';
     }
   }
-  const used = allUsed.slice(lo, lo + W2), n = Math.max(1, used.length), laneW = Wc / n;
-  const laneOf = new Map(used.map((m, i) => [m, i]));
-  lay = { rulerTop: 1e9, fall: { used, laneW, hdr, nowY, now, fps } };
-
-  // lanes + time grid
-  for (let i = 0; i < used.length; i++) {
-    if ([1, 3, 6, 8, 10].includes(((used[i] % 12) + 12) % 12)) { g2.fillStyle = 'rgba(0,0,0,.28)'; g2.fillRect(i * laneW, hdr, laneW, H - hdr); }   // black-key lanes are darker
-    else if (i % 2) { g2.fillStyle = 'rgba(255,255,255,.05)'; g2.fillRect(i * laneW, hdr, laneW, H - hdr); }
-    if (i) { g2.fillStyle = 'rgba(255,255,255,.12)'; g2.fillRect(Math.round(i * laneW), hdr, 1, H - hdr); }
+  if (FR.h) {
+    fallScroll(FR.h, now * 1000);
+    const on = []; FR.all.forEach((e, i) => { if (e.start <= now && e.start + e.dur / 1000 >= now - 0.001) on.push(i); });
+    const a = on.join(); if (a !== FR.act) { FR.act = a; FR.nodes.forEach((g, i) => g.classList.toggle('cur', on.includes(i))); fallLight(fb, on.map(i => FR.all[i].midi)); }
   }
-  let step = 0.1; for (const s of [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120]) { step = s; if (s * fps >= 46) break; }
-  const tTop = now + (nowY - hdr) / fps, tBot = now - (H - nowY) / fps;
-  g2.font = '600 12px system-ui,sans-serif'; g2.textAlign = 'left';
-  for (let t = Math.max(0, Math.ceil(tBot / step) * step); t <= tTop; t += step) {
-    const y = Math.round(Y(t)) + 0.5; if (y < hdr || y > H) continue;
-    g2.fillStyle = 'rgba(255,255,255,.12)'; g2.fillRect(0, y, Wc, 1);
-    g2.fillStyle = MUT; g2.fillText(fmtTick(t, step), 4, y - 3);
-  }
-
-  // notes
-  g2.save(); g2.beginPath(); g2.rect(0, hdr, Wc, H - hdr); g2.clip();
-  const bw = Math.min(laneW - 6, Math.round(110 * K)), act = new Set(); g2.textAlign = 'center';
-  for (let i = 0; i < all.length; i++) {
-    const e = all[i], lane = laneOf.get(e.midi), end = e.start + e.dur / 1000, yTop = Y(end), yBot = Y(e.start);
-    if (lane == null || yBot < hdr - 4 || yTop > H + 4) continue;
-    const h = Math.max(5, yBot - yTop), top = yBot - h, x = lane * laneW + (laneW - bw) / 2, past = end < now - 0.001;
-    const isAct = e.start <= now && end >= now - 0.001, sel = i === recSel && !e.live, col = recColorOf(e);
-    if (isAct) act.add(lane);
-    g2.globalAlpha = past ? 0.5 : 1; rrect(x, top, bw, h, Math.min(7, h / 2)); g2.fillStyle = col;
-    if (isAct) { g2.shadowColor = col; g2.shadowBlur = 16 * K; }                 // the sounding note glows
-    g2.fill(); g2.shadowBlur = 0;
-    { const gl = g2.createLinearGradient(x, 0, x + bw, 0); gl.addColorStop(0, 'rgba(255,255,255,.34)'); gl.addColorStop(.45, 'rgba(255,255,255,.05)'); gl.addColorStop(1, 'rgba(0,0,0,.2)'); rrect(x, top, bw, h, Math.min(7, h / 2)); g2.fillStyle = gl; g2.fill(); }   // gloss
-    rrect(x, top, bw, h, Math.min(7, h / 2));
-    if (isAct || sel) { g2.lineWidth = 2; g2.strokeStyle = '#fff'; g2.stroke(); } else { g2.lineWidth = 1; g2.strokeStyle = 'rgba(255,255,255,.28)'; g2.stroke(); }
-    if (e.vib && h > 22) {                                           // vibrato: a small wave down the bar (one note, not many)
-      const amp = Math.min(bw * 0.28, 2 + e.vib.width / 7), per = Math.max(7, fps / e.vib.rate), y0 = Math.max(top + 3, hdr); g2.beginPath();
-      for (let yy = y0; yy <= Math.min(top + h - 3, H); yy += 2) { const px = x + bw / 2 + Math.sin((yy - top) / per * 6.2832) * amp; yy === y0 ? g2.moveTo(px, yy) : g2.lineTo(px, yy); }
-      g2.strokeStyle = 'rgba(255,255,255,.75)'; g2.lineWidth = 1.6; g2.stroke();
-    }
-    g2.globalAlpha = past ? 0.85 : 1;
-    const fs = Math.max(Math.round(12 * K), Math.min(Math.round(22 * K), Math.round(bw * 0.3))), lab = (t, yy, f) => { g2.font = `700 ${f}px system-ui,sans-serif`; haloText(t, x + bw / 2, yy, '#ffffff', 'rgba(8,10,16,.85)'); };
-    if (h >= 34 && showDur) { lab(nm(e.note), top + h / 2 + 1, fs); lab(durText(e, bpm), top + h / 2 + fs + 2, Math.max(11, fs - 2)); }
-    else if (h >= 15) lab(nm(e.note), top + h / 2 + fs * 0.35, fs);
-    else if (h >= 10) lab(nm(e.note), top + h / 2 + 3, 11);
-    g2.globalAlpha = 1;
-  }
-  g2.restore();
-
-  // lane header: the note names, lit while that note sounds
-  g2.fillStyle = '#111620'; g2.fillRect(0, 0, Wc, hdr); g2.fillStyle = 'rgba(255,255,255,.08)'; g2.fillRect(0, hdr - 1, Wc, 1);
-  const hf = Math.max(Math.round(12 * K), Math.min(Math.round(20 * K), Math.round(laneW * 0.34)));
-  for (let i = 0; i < used.length; i++) {
-    const lit = act.has(i), cx = i * laneW + laneW / 2, c = $('recColor').value === 'note' ? `hsl(${(((used[i] % 12) + 12) % 12) * 30},85%,62%)` : '#6c8dff';
-    const blk = [1, 3, 6, 8, 10].includes(((used[i] % 12) + 12) % 12);           // each lane header is a piano key: white or black, lit while it sounds
-    rrect(i * laneW + 2, 3, laneW - 4, hdr - 7, 6); g2.fillStyle = lit ? c : blk ? '#222b42' : '#e9eef9'; if (lit) { g2.shadowColor = c; g2.shadowBlur = 12 * K; } g2.fill(); g2.shadowBlur = 0;
-    g2.font = `700 ${hf}px system-ui,sans-serif`; g2.fillStyle = lit ? '#05070b' : blk ? TXT : '#2b3350'; g2.fillText(nm(midiName(used[i])), cx, hdr / 2 + hf * 0.35, laneW - 6);
-  }
-
-  // the "now" line
-  const ncol = recording ? '#ef4444' : '#22d3ee';
-  g2.fillStyle = ncol; g2.shadowColor = ncol; g2.shadowBlur = 10 * K; g2.fillRect(0, nowY - 1, Wc, 2); g2.shadowBlur = 0;
-  g2.beginPath(); g2.moveTo(0, nowY - 6); g2.lineTo(8, nowY); g2.lineTo(0, nowY + 6); g2.fill();
+  lay = { rulerTop: 1e9 };
   syncCtl(now, len);
 }
 
 // ----- moving around the chart: drag, pinch, wheel, slider, buttons -----
 function zoomBy(f, cx) {
-  if (view.mode === 'fall') { view.fps = Math.max(25, Math.min(600, view.fps * f)); view.spanF = Math.max(2, Math.min(60, view.spanF / Math.pow(f, 1.2))); requestDraw(); return; }   // zoom out also shows more lanes
+  if (view.mode === 'fall') { view.fps = Math.max(25, Math.min(600, view.fps * f)); requestDraw(); return; }
   const Wc = cv.clientWidth, c = cx == null ? GUT + (Wc - GUT) / 2 : cx, t = view.vs + (c - GUT) / view.pps;
   view.pps = Math.max(4, Math.min(700, view.pps * f)); view.vs = t - (c - GUT) / view.pps; requestDraw();
 }
 const ptrs = new Map();
-cv.addEventListener('pointerdown', e => {
-  const r = cv.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now(), moved: false }; p.x0 = p.x; p.y0 = p.y;
-  ptrs.set(e.pointerId, p); try { cv.setPointerCapture(e.pointerId); } catch {}
-});
-cv.addEventListener('pointermove', e => {
-  const p = ptrs.get(e.pointerId); if (!p) return;
-  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  if (ptrs.size === 2) {
-    const o = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1], fl = view.mode === 'fall', d0 = Math.abs(fl ? p.y - o.y : p.x - o.x), d1 = Math.abs(fl ? y - o.y : x - o.x);
-    if (d0 > 20 && d1 > 20) zoomBy(d1 / d0, (x + o.x) / 2);
-    p.moved = o.moved = true;
-  } else if (ptrs.size === 1 && view.mode === 'fall') {
-    if (!recording && (Math.abs(y - p.y0) > 6 || p.moved)) { p.moved = true; if (pb.playing) pbStop(); pb.pos = Math.max(0, Math.min(recLen(), pb.pos + (y - p.y) / view.fps)); cv.classList.add('drag'); recUi(); requestDraw(); }
-  } else if (ptrs.size === 1) {
-    if (Math.abs(x - p.x0) > 6 || p.moved) { p.moved = true; view.follow = false; view.vs -= (x - p.x) / view.pps; cv.classList.add('drag'); requestDraw(); }
-  }
-  p.x = x; p.y = y;
-});
-function ptrEnd(e) {
-  const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); cv.classList.remove('drag');
-  if (p && !p.moved && ptrs.size === 0 && e.type === 'pointerup' && performance.now() - p.t < 700) tapChart(p.x, p.y);
+// The same gestures on the canvas (sheet) and on the shared roll (falling). In falling view the "along time" direction is y (vertical roll) or x (horizontal roll).
+function bindSurface(el) {
+  const along = (dx, dy) => fallOrient() === 'h' ? -dx : dy;               // dragging with the notes moves time forward
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest && e.target.closest('.flip')) return;
+    const r = el.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now(), moved: false, hit: e.target.closest ? e.target.closest('g.hn') : null }; p.x0 = p.x; p.y0 = p.y;
+    ptrs.set(e.pointerId, p); try { el.setPointerCapture(e.pointerId); } catch {}
+  });
+  el.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, fl = view.mode === 'fall', hz = fallOrient() === 'h';
+    if (ptrs.size === 2) {
+      const o = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1], d0 = Math.abs(fl ? (hz ? p.x - o.x : p.y - o.y) : p.x - o.x), d1 = Math.abs(fl ? (hz ? x - o.x : y - o.y) : x - o.x);
+      if (d0 > 20 && d1 > 20) zoomBy(d1 / d0, (x + o.x) / 2);
+      p.moved = o.moved = true;
+    } else if (ptrs.size === 1 && fl) {
+      if (!recording && (Math.abs(along(x - p.x0, y - p.y0)) > 6 || p.moved)) { p.moved = true; if (pb.playing) pbStop(); pb.pos = Math.max(0, Math.min(recLen(), pb.pos + along(x - p.x, y - p.y) / view.fps)); el.classList.add('drag'); recUi(); requestDraw(); }
+    } else if (ptrs.size === 1) {
+      if (Math.abs(x - p.x0) > 6 || p.moved) { p.moved = true; view.follow = false; view.vs -= (x - p.x) / view.pps; el.classList.add('drag'); requestDraw(); }
+    }
+    p.x = x; p.y = y;
+  });
+  const end = e => {
+    const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); el.classList.remove('drag');
+    if (p && !p.moved && ptrs.size === 0 && e.type === 'pointerup' && performance.now() - p.t < 700) { if (view.mode === 'fall') { const i = p.hit ? +p.hit.dataset.i : -1; selectNote(i >= 0 && i < events.length ? i : -1, true); } else tapChart(p.x, p.y); }
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - el.getBoundingClientRect().left); }
+    else if (view.mode === 'fall') { if (recording) return; e.preventDefault(); if (pb.playing) pbStop(); pb.pos = Math.max(0, Math.min(recLen(), pb.pos - e.deltaY / view.fps)); recUi(); requestDraw(); }
+    else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { e.preventDefault(); view.follow = false; view.vs += (e.deltaX || e.deltaY) / view.pps; requestDraw(); }
+  }, { passive: false });
 }
-cv.addEventListener('pointerup', ptrEnd); cv.addEventListener('pointercancel', ptrEnd);
-cv.addEventListener('wheel', e => {
-  if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - cv.getBoundingClientRect().left); }
-  else if (view.mode === 'fall') { if (recording) return; e.preventDefault(); if (pb.playing) pbStop(); pb.pos = Math.max(0, Math.min(recLen(), pb.pos - e.deltaY / view.fps)); recUi(); requestDraw(); }
-  else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { e.preventDefault(); view.follow = false; view.vs += (e.deltaX || e.deltaY) / view.pps; requestDraw(); }
-}, { passive: false });
+bindSurface(cv); bindSurface(fb);
+document.addEventListener('fall-orient', () => { FR.sig = ''; requestDraw(); });   // the piano roll was flipped (horizontal / vertical)
 function tapChart(x, y) {
-  const F = lay.fall;
-  if (F && view.mode === 'fall') {
-    if (y < F.hdr || !F.used.length) return;
-    const midi = F.used[Math.min(F.used.length - 1, Math.floor(x / F.laneW))], t = F.now + (F.nowY - y) / F.fps; let bi = -1, bd = 1e9;
-    events.forEach((e, i) => { if (e.midi !== midi) return; const d = t < e.start ? e.start - t : t > e.start + e.dur / 1000 ? t - e.start - e.dur / 1000 : 0; if (d * F.fps < 14 && d < bd) { bd = d; bi = i; } });
-    selectNote(bi, true); return;
-  }
   if (y >= lay.rulerTop - 4) { if (hasRec() && !recording) { view.follow = false; pbSeek(view.vs + (x - GUT) / view.pps); } return; }
   let bi = -1, bd = 1e9;
   events.forEach((e, i) => {
@@ -362,7 +301,7 @@ $('rows').addEventListener('click', e => {
 });
 $('rvStart').onclick = () => { view.follow = false; view.vs = 0; if (hasRec() && !recording) pbSeek(0); else requestDraw(); };
 $('rvIn').onclick = () => zoomBy(1.5); $('rvOut').onclick = () => zoomBy(1 / 1.5);
-$('rvFit').onclick = () => { if (view.mode === 'fall') { view.spanF = 60; if (hasRec()) { const A = cv.clientHeight - 32; view.fps = Math.max(25, Math.min(600, A / Math.max(1, recLen()))); pbSeek(recLen() * 0.6); } return; } view.follow = false; view.vs = 0; view.pps = Math.max(4, (cv.clientWidth - GUT - 24) / Math.max(2, recLen())); requestDraw(); };
+$('rvFit').onclick = () => { if (view.mode === 'fall') { view.spanF = 60; if (hasRec()) { const A = (fallOrient() === 'h' ? cv.clientWidth : cv.clientHeight) - 32; view.fps = Math.max(25, Math.min(600, A / Math.max(1, recLen()))); pbSeek(recLen() * 0.6); } return; } view.follow = false; view.vs = 0; view.pps = Math.max(4, (cv.clientWidth - GUT - 24) / Math.max(2, recLen())); requestDraw(); };
 $('rvLive').onclick = () => { view.follow = !view.follow; requestDraw(); };
 $('rvPos').oninput = () => { if (view.mode === 'fall') { if (!recording) pbSeek(+$('rvPos').value / 1000 * recLen()); return; } const Wc = cv.clientWidth, vsMax = Math.max(0, recLen() - (Wc - GUT) / view.pps * 0.2); view.follow = false; view.vs = +$('rvPos').value / 1000 * vsMax; requestDraw(); };
 window.addEventListener('resize', requestDraw);
@@ -381,7 +320,7 @@ function modeDesc() {
 }
 $('recMode').addEventListener('change', modeDesc); $('fmin').addEventListener('input', modeDesc); $('fmin').addEventListener('change', modeDesc); modeDesc();
 function setView(m) {
-  view.mode = m; $('tab-rec').dataset.view = m; cv.classList.toggle('fall', m === 'fall');
+  view.mode = m; $('tab-rec').dataset.view = m; cv.classList.toggle('fall', m === 'fall'); fb.hidden = m !== 'fall';
   for (const [id, k] of [['vwSheet', 'sheet'], ['vwFall', 'fall']]) { $(id).classList.toggle('on', m === k); $(id).setAttribute('aria-pressed', m === k); }
   if (recSel < 0) $('noteInfo').textContent = infoHint();
   try { localStorage.setItem('tuner-recview', m); } catch {}

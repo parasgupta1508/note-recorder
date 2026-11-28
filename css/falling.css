@@ -1,5 +1,7 @@
-/* Piano roll as falling notes (js/app/falling-roll.js), used by the Scale drills (#scRoll) and Piece practice (#pzRoll). */
-.rollbox{border-radius:12px;overflow:hidden;background:#080c16}
+/* Piano roll as falling notes (js/app/falling-roll.js), used by the Scale drills (#scRoll), Piece practice (#pzRoll) and Free record (#fallBox); vertical or horizontal. */
+.rollbox{position:relative;border-radius:12px;overflow:hidden;background:#080c16}
+#fallBox{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none} #fallBox[hidden]{display:none} #fallBox.drag{cursor:grabbing}   /* Free record: sits on the canvas that holds the space */
+.rollbox .flip{position:absolute;top:8px;right:8px;width:34px;height:34px;padding:0;border-radius:8px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px;line-height:1;opacity:.55;cursor:pointer;backdrop-filter:blur(2px)} .rollbox .flip:hover,.rollbox .flip:focus-visible{opacity:1;background:rgba(255,255,255,.22)}
 .rollbox svg{display:block;width:100%;height:auto}
 /* lanes */
 .rollbox .rr{fill:#0d1424;stroke:#18223a;stroke-width:.6} .rollbox .rr.blk{fill:#080d19;stroke:none} .rollbox .rr.c{stroke:#2a3a64;stroke-width:1}
@@ -9,15 +11,15 @@
 .rollbox .hn[data-h="r"] rect{fill:#2f9bff} .rollbox .hn[data-h="l"] rect{fill:#8b6cf0}
 .rollbox .hn.ok rect{fill:#22b07d;stroke:#7df2c2} .rollbox .hn.close rect{fill:#d9a21b;stroke:#ffe08a} .rollbox .hn.bad rect{fill:#d9534f;stroke:#ffb0ad}
 .rollbox .hn.dn:not(.ok):not(.close):not(.bad) rect{stroke:#ffffff80}
-.rollbox .hn .gl{pointer-events:none}
+.rollbox .hn .gl{pointer-events:none} .rollbox .hn .vb{fill:none;stroke:#ffffffc0;stroke-width:1.6;pointer-events:none} .rollbox .hn.sel rect{stroke:#fff;stroke-width:2.4}
 .rollbox .hn text{fill:#fff;font-weight:700;pointer-events:none;paint-order:stroke;stroke:#0006;stroke-width:2px;stroke-linejoin:round}
 .rollbox .hn.close text{fill:#2b1c00;stroke:none} .rollbox .hn.ok text{fill:#04281c;stroke:none}
-.rollbox .hn.cur rect{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 9px var(--sv-cy)) drop-shadow(0 0 3px #fff)}
+.rollbox .hn.cur rect{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 9px var(--sv-cy,#22d3ee)) drop-shadow(0 0 3px #fff)}
 .rollbox .hn.cur.pend rect{fill:#7fe9ff} .rollbox .hn.cur.pend text{fill:#06202a;stroke:none}
 /* hit line and keyboard */
-.rollbox .play{stroke:var(--sv-cy);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--sv-cy))} .rollbox .bloom{pointer-events:none}
+.rollbox .play{stroke:var(--sv-cy,#22d3ee);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--sv-cy,#22d3ee))} .rollbox .bloom{pointer-events:none}
 .rollbox .gk{fill:#f2f5fb;stroke:#9aa6c4;stroke-width:.8;transition:fill .06s}
 .rollbox .gk.blk{fill:#1a2136;stroke:#05070d;stroke-width:1}
-.rollbox .gk.on{fill:var(--sv-cy);filter:drop-shadow(0 0 6px var(--sv-cy))} .rollbox .gk.blk.on{fill:#0aa7c4}
+.rollbox .gk.on{fill:var(--sv-cy,#22d3ee);filter:drop-shadow(0 0 6px var(--sv-cy,#22d3ee))} .rollbox .gk.blk.on{fill:#0aa7c4}
 .rollbox .kn{fill:#2b3350;font-weight:700;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.rollbox .gk{transition:none}}
