@@ -13,8 +13,8 @@
 .rollbox .hn.ok rect{fill:#4ade80} .rollbox .hn.close rect{fill:#fb923c} .rollbox .hn.bad rect{fill:#f87171}
 .rollbox .hn rect.gl{stroke:none;filter:none} .rollbox .hn .gl{pointer-events:none} .rollbox .hn .vb{fill:none;stroke:#7a5a00b0;stroke-width:1.6;pointer-events:none} .rollbox .hn.sel rect{stroke:#fff;stroke-width:2.4}
 .rollbox .hn text,.rollbox .kn{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Varela Round",Nunito,"Trebuchet MS","Segoe UI",system-ui,sans-serif}
-.rollbox .hn text{fill:#fff;font-weight:800;pointer-events:none;paint-order:stroke;stroke:#8a6500;stroke-width:3px;stroke-linejoin:round}
-.rollbox .hn.ok text{stroke:#14532d} .rollbox .hn.close text{stroke:#7c2d12} .rollbox .hn.bad text{stroke:#7f1d1d} .rollbox .hn[data-h="l"] text{stroke:#1e4f80}
+.rollbox .hn text{fill:#1f1500;font-weight:800;pointer-events:none;stroke:none}   /* dark letters on the bright notes: white on yellow could not be read */
+
 .rollbox .hn.cur rect{stroke:#fff;stroke-width:1.4;filter:brightness(1.1) drop-shadow(0 0 7px #fff8)}
 /* hit line and keyboard */
 .rollbox .play{stroke:#f97316;stroke-width:3;stroke-linecap:butt} .rollbox .bloom{pointer-events:none;opacity:.45}

@@ -30,7 +30,7 @@ srv.listen(0, async () => {
       const frames = []; let on = true;
       const tick = () => { if (!on) return;
         const g = document.querySelector('#' + (view === 'tab' ? 'scTab' : 'scRoll') + ' g.hn.cur'), line = document.querySelector('#' + (view === 'tab' ? 'scTab' : 'scRoll') + ' line.play');
-        let x = null, px = null; if (g && line) { const r = g.querySelector('rect').getBoundingClientRect(), pr = line.getBoundingClientRect(); x = view === 'tab' ? r.left + r.width / 2 : r.bottom; px = view === 'tab' ? pr.left + pr.width / 2 : pr.top + pr.height / 2; }   // roll: a falling note's bottom edge meets the hit line
+        let x = null, px = null; if (g && line) { const r = g.querySelector('rect').getBoundingClientRect(), pr = line.getBoundingClientRect(); x = view === 'tab' ? r.left : r.bottom; px = view === 'tab' ? pr.left + pr.width / 2 : pr.top + pr.height / 2; }   // roll: a falling note's bottom edge meets the hit line
         const nodes = [...document.querySelectorAll('#' + (view === 'tab' ? 'scTab' : 'scRoll') + ' g.hn')].map(n => view === 'tab' ? n.querySelector('rect').getBoundingClientRect().left : n.querySelector('rect').getBoundingClientRect().bottom);
         frames.push({ t: c.currentTime, f: svPosF(), glow: g ? +g.dataset.i : -1, x, px, n0: nodes[0], n1: nodes[1] }); requestAnimationFrame(tick); };
       start(); tick(); await sleep(ms); on = false;

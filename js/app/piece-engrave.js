@@ -31,11 +31,11 @@ function pgPieceSource() {
 }
 async function pgRender(pre, W, src) {
   if (!src) return;
-  const st = pgS(pre), key = src.key + '|' + W; if (st.key === key) return; st.key = key; st.els = []; st.cls = []; st.mapped = 0;
+  const st = pgS(pre), key = src.key + '|' + W + '|' + plZoom(); if (st.key === key) return; st.key = key; st.els = []; st.cls = []; st.mapped = 0;
   const first = !PG.tk; pgMsg(pre, first ? 'Loading the engraving engine (about 2.4 MB, only the first time)…' : 'Drawing…');
   try {
     const tk = await pgLoad(); if (st.key !== key) return;
-    tk.setOptions(pgOpts(W, src.scale)); tk.loadData(src.xml);
+    tk.setOptions(pgOpts(W, (src.scale || 40) * plZoom())); tk.loadData(src.xml);
     if (src.from > 1 || src.to < src.last) { tk.select({ measureRange: `${src.from}-${src.to}` }); tk.redoLayout(); }
     const n = Math.min(tk.getPageCount(), 12); let svg = ''; for (let i = 1; i <= n; i++) svg += tk.renderToSVG(i);
     $(pre + 'Eng').innerHTML = svg;

@@ -43,7 +43,7 @@ function svBuildStaff(W) {
   const p = sc.plan, tl = p.tl, inst = p.inst, strings = stringsOf(inst), flats = prefersFlats(p.pc, p.type, useFlats ? true : null);
   const sig = visKeySig(p.pc, p.type, flats), left = 62 + 14 * sig.n, n = tl.length;
   // one row, never squeezed: at least 54px per note (wider when the screen has room, so nothing is left empty); a longer scale scrolls sideways and the cursor keeps itself centred
-  const sp = Math.min(84, Math.max(SV_SP, (W - left - 14) / n)), full = left + n * sp + 14, SW = Math.max(W, Math.ceil(full)); SV.sw = SW;
+  const zm = plZoom(), sp = Math.min(84 * zm, Math.max(SV_SP * zm, (W - left - 14) / n)), full = left + n * sp + 14, SW = Math.max(W, Math.ceil(full)); SV.sw = SW;
   const rows = visLayout(tl, { perRow: n, beatsPerBar: sigBeats(), octaveShift: inst === 'guitar' ? 1 : 0, sig, left, spacing: sp, noShift: true });
   const hints = SV.hints, slurs = visSlurs(tl), glyph = typeof clefGlyphs === 'function' && clefGlyphs();
   let y = 6, out = '', pre = '';   // pre: clef, key and time signature, drawn in their own layer that stays put while the notes scroll
@@ -149,25 +149,17 @@ function svHighwayFrame(W, H, dyn, stat, tag, clipX, pill) {
   return { playX, svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tag}"><defs>${defs}</defs>${stat}<g clip-path="url(#hwc${pill ? 'T' : 'R'})"><g id="svHw">${dyn}</g></g><rect class="playglow" x="${playX - 14}" y="0" width="28" height="${H}" rx="6"/><line class="play" x1="${playX}" x2="${playX}" y1="${pill ? 20 : 8}" y2="${H - 2}"/>${mark}</svg>` };
 }
 function svBuildTab(W) {
-  const p = sc.plan, tl = p.tl, inst = p.inst, strings = stringsOf(inst), rowsN = strings.length, rh = 38, H = 32 + rowsN * rh + 16, yRow = r => 30 + r * rh + rh / 2, bowed = svIsBowed(inst);
-  let stat = '', dyn = '';
-  for (let r = 0; r < rowsN; r++) { stat += `<line class="tl" x1="34" x2="${W}" y1="${yRow(r)}" y2="${yRow(r)}"/>`; }
-  for (let i = 0; i < tl.length; i++) dyn += `<line class="bt" x1="${i * SV_PPB}" x2="${i * SV_PPB}" y1="22" y2="${H - 16}"/>`;
-  tl.forEach((n, i) => {
-    const q = SV.places[i], x = i * SV_PPB; if (!q) return;
-    const lab = bowed ? q.finger : String(q.offset);
-    dyn += `<g class="hn" data-i="${i}"><rect x="${x - 15}" y="${yRow(q.row) - 13}" width="30" height="26" rx="8"/><text x="${x}" y="${yRow(q.row) + 5.5}" text-anchor="middle" font-size="15" font-weight="700">${lab}</text>` +
-      `<text class="cap" x="${x}" y="${H - 3}" text-anchor="middle" font-size="11">${svNoteName(i)}</text></g>`;
-  });
-  for (let r = 0; r < rowsN; r++) stat += `<circle class="snc" cx="16" cy="${yRow(r)}" r="12"/><text class="sn" x="16" y="${yRow(r) + 4.5}" text-anchor="middle" font-size="12" font-weight="700">${svSharp(midiName(strings[strings.length - 1 - r]).replace(/-?\d+$/, ''))}</text>`;
-  const fr = svHighwayFrame(W, H, dyn, stat, `Tab: ${tl.length} notes`, 34, true); SV.playX = fr.playX;
-  $('scTab').innerHTML = fr.svg; SV.hw = $('scTab').querySelector('#svHw');   // look inside this view: Tab and Piano roll both have a #svHw
+  const p = sc.plan, tl = p.tl, inst = p.inst, strings = stringsOf(inst), bowed = svIsBowed(inst), ppb = SV_PPB * plZoom(), vertical = plTabDir() === 'v';
+  SV.ppb = ppb; SV.tabV = vertical;
+  const fr = tabBuild({ pre: 'sv', W, ppb, vertical, n: tl.length, rows: strings.length, beatOf: i => i, dq: () => 1, rowOf: i => SV.places[i] ? SV.places[i].row : -1,
+    label: i => bowed ? SV.places[i].finger : String(SV.places[i].offset), name: svNoteName, rowName: r => svSharp(midiName(strings[strings.length - 1 - r]).replace(/-?\d+$/, '')), beats: tl.length, per: sigBeats(), firstBar: 1, tag: `Tab: ${tl.length} notes` });
+  SV.playX = fr.play; $('scTab').innerHTML = fr.svg + tabFlipBtn(vertical); SV.hw = $('scTab').querySelector('#svHw');   // look inside this view: Tab and Piano roll both have a #svHw
   SV.hwNodes = [...$('scTab').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
 function svBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): one note per beat, so a note's start is its index times the beat
   const p = sc.plan, tl = p.tl, beat = 60000 / sc.bpm;
-  const fr = fallBuild({ tl, ppm: FL_PPB / beat, W, pre: 'sv', onsetMs: i => i * beat, grid: { stepMs: beat, count: tl.length }, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
+  const fr = fallBuild({ tl, ppm: FL_PPB / beat * plZoom(), W, pre: 'sv', onsetMs: i => i * beat, grid: { stepMs: beat, count: tl.length }, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
   SV.fall = fallMount($('scRoll'), fr); SV.hw = SV.fall.hw;
   SV.hwNodes = [...$('scRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
@@ -255,7 +247,7 @@ function svFrame() {
     if (!SV.hw) return;
     const now = svNowMs();
     if (v === 'roll') fallScroll(SV.fall, now);   // the shared piano roll (falling-roll.js): the note due now touches the keys
-    else SV.hw.setAttribute('transform', `translate(${(SV.playX - now * SV_PPB / (60000 / sc.bpm)).toFixed(1)} 0)`);
+    else tabScroll(SV.hw, SV.tabV, SV.playX, now / (60000 / sc.bpm) * SV.ppb);
     if (busy || Math.abs(SV.hwCur) > 1) SV.raf = requestAnimationFrame(svFrame);
     return;
   }
@@ -280,12 +272,12 @@ function svRender() {
   { const bp = $('scBpm'); $('scSetBpm').textContent = (bp && bp.value ? bp.value : '') + ' BPM'; }
   $('scShowW').hidden = v !== 'board' || inst === 'chromatic';
   const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scCurBtn').hidden = v !== 'staff'; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
-  { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll';
-  const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.type, p.pos, p.bow, sigBeats(), W, useFlats].join('|');
+  { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll'; $('scNeck').style.zoom = plZoom();
+  const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.type, p.pos, p.bow, sigBeats(), W, useFlats, plZoom()].join('|');
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
   if (v === 'staff' && !eng && SV.staffKey !== base) { SV.staffKey = base; svBuildStaff(W); }
   const nk = base + '|' + v + '|' + $('scShow').value; if ((v === 'board' || (v === 'staff' && SV.showNeck)) && SV.neckKey !== nk) { SV.neckKey = nk; svBuildNeck(W, v === 'board'); }
-  const hk = base + '|' + v + '|' + sc.bpm + '|' + fallOrient(); if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
+  const hk = base + '|' + v + '|' + sc.bpm + '|' + fallOrient() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
   if (eng) pgRender('sc', W, pgScaleSource());
   svPaint(); if (!sc.running && demoIdx < 0) svProgress(0);
   if (!SV.raf && (sc.running || demoIdx >= 0 || ((v === 'tab' || v === 'roll') && SV.hw))) SV.raf = requestAnimationFrame(svFrame);
@@ -293,7 +285,7 @@ function svRender() {
 }
 document.querySelectorAll('#scView button').forEach(b => b.onclick = () => { SV.view = b.dataset.v; try { localStorage.setItem(SV_VIEW_KEY, SV.view); } catch {} svRender(); });
 $('scShow').onchange = () => svRender();
-document.addEventListener('fall-orient', () => { if (sc.plan) svRender(); });   // the piano roll was flipped (horizontal / vertical)
+document.addEventListener('fall-orient', () => { if (sc.plan) svRender(); }); document.addEventListener('pl-zoom', () => { if (sc.plan) svRender(); }); document.addEventListener('tab-orient', () => { if (sc.plan) svRender(); });   // the piano roll was flipped (horizontal / vertical)
 if (typeof ResizeObserver !== 'undefined') { let rz = 0; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { const w = $('scVis').clientWidth || 0; if (Math.abs(w - SV.W) > 8) { SV.W = w; SV.key = ''; svRender(); } }, 120); }).observe($('scVis')); }
 
 // ---- full screen for the whole player card (the controls and the result stay usable); Esc leaves. Browsers without element full screen (iPhone) get a fixed overlay instead.
