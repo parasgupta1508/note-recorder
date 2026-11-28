@@ -37,7 +37,9 @@
 ## Piece practice follow-ups
 
 - [ ] Try it on a real violin, guitar and piano piece with the microphone (so far only synthetic frames and the structure of real GitHub files were checked). Check the staff, the fingerings and how Tempo-locked feels on a piece with fast notes.
-- [ ] Expand repeats (`<repeat>`, endings) and keep grace notes: the parser skips both (`js/core/musicxml.js`).
+- [x] Repeats and 1st/2nd endings are unfolded by `parseMusicXml(text, { expandRepeats: true })` (`repeatOrder`, tested by `node tests/repeats.js`). Not yet used by Piece practice: bar numbers then differ from the engraved staff's, so wire it in only after checking the Verovio mapping and the bar-range picker in a browser.
+- [ ] D.C. / D.S. / coda jumps and grace notes: the parser still skips them (`js/core/musicxml.js`).
+- [ ] Score follower for Piece practice that re-finds the player after a restarted bar (idea from scoreflection.com; Pieces only, not Scale drills).
 - [ ] Staff: beams, ties and slurs, a bass clef and a grand staff for piano, and spacing in proportion to note length (today every note gets the same width).
 - [ ] Violin hand position: `ppPositions` picks the lowest position that reaches each note and stays while it can; use the score's own fingering marks (`<fingering>`) when they exist.
 - [ ] Wait mode with accompaniment (today the other parts play in Tempo mode and "Hear piece" only).
