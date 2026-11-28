@@ -22,6 +22,7 @@ s = xml(meas(1, 'C', FWD + '|') + meas(2, 'D') + meas(3, 'E', E1S + '|' + E1E) +
 x = lib.parseMusicXml(s, { expandRepeats: true });
 ok(names(x) === 'CDECDFG', 'first and second ending: C D E C D F G');
 
+ok(x.hasRepeats && x.expanded && lib.parseMusicXml(s, {}).hasRepeats && !lib.parseMusicXml(s, {}).expanded, 'hasRepeats is reported even when not expanded');
 // a score with no repeats is untouched
 s = xml(meas(1, 'C') + meas(2, 'D'));
 ok(names(lib.parseMusicXml(s, { expandRepeats: true })) === 'CD', 'no repeats: unchanged');

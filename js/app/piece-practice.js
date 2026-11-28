@@ -69,6 +69,8 @@ async function ppInflate(u8) {
   }
   const out = new Uint8Array(total); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
 }
+// Follow repeats: one preference (default on); the switch is under Options and only shows for a score that has repeats.
+function ppFollowRep() { try { return localStorage.getItem('tuner-follow-repeats') !== '0'; } catch { return true; } }
 // bytes of a .musicxml / .xml / .mxl -> opened. name: the file name (for its type, and as the title when the score has none).
 async function ppOpenBytes(bytes, name, src, cats) {
   ppBusy(`Reading ${name}…`);
@@ -78,7 +80,7 @@ async function ppOpenBytes(bytes, name, src, cats) {
     if (det.kind === 'midi') throw new Error('That is a MIDI file. Piece practice reads MusicXML (.musicxml, .xml or .mxl).');
     if (det.kind !== 'musicxml' && det.kind !== 'mxl') throw new Error(`Piece practice reads MusicXML (.musicxml, .xml or .mxl), not ${det.label === 'unknown file' ? 'this kind of file' : det.label}.`);
     const text = det.kind === 'mxl' || (bytes[0] === 0x50 && bytes[1] === 0x4b) ? await mxlToXml(bytes, ppInflate) : ppDecode(bytes);
-    ppLoadParsed(parseMusicXml(text, { expandRepeats: true }), name, src, text, cats); ppBusy(''); return true;
+    ppLoadParsed(parseMusicXml(text, { expandRepeats: ppFollowRep() }), name, src, text, cats); ppBusy(''); return true;
   } catch (e) { ppBusy(e && e.message ? e.message : String(e), true); return false; }
 }
 async function ppOpenFile(file) { if (!file) return; if (file.size > PP_MAX_FILE) { ppBusy('This file is larger than 25 MB.', true); return; } return ppOpenBytes(new Uint8Array(await file.arrayBuffer()), file.name, 'file'); }
@@ -118,6 +120,7 @@ function ppRender() {
     $('ppBadge').className = 'pl-chip' + (solo && s.exact ? ' lock' : '');
     $('ppBadge').title = solo && s.exact ? 'Detected instrument: the score has one instrument, so the app set the scoring for it' : s.exact ? 'Chosen from the score\'s part list' : 'This instrument is not one the drills know, so the piano scoring (no vibrato allowance) is used. You can change the instrument above.';
     $('ppFrom').value = p.from; $('ppTo').value = p.to; $('ppFrom').max = $('ppTo').max = PP.last; $('ppOf').textContent = `of ${PP.last}`;
+    $('ppRepW').hidden = !(PP.parsed && PP.parsed.hasRepeats); $('ppRep').checked = ppFollowRep();
     $('ppLine').value = PP.line; $('ppOct').value = PP.oct; $('ppLineW').hidden = !s.polyphonic;
     $('ppInfo').innerHTML = `${ppEsc(kn)} · ${ts} · ♩ = ${Math.round(x.bpm)} in the score · ${p.tl.length} notes in bars ${p.from}–${p.to}` + (p.warnings.length ? '<br>' + p.warnings.map(w => `<span class="warn-t">${ppEsc(w)}</span>`).join(' ') : '');
     $('ppOptSum').textContent = `Options · ${kn} · ${ts} · bars ${p.from}–${p.to} · ${p.tl.length} notes` + (p.warnings.length ? ' · ⚠' : '');
@@ -141,6 +144,7 @@ function ppRange() {
 }
 $('ppFrom').onchange = $('ppTo').onchange = ppRange;
 $('ppLine').onchange = () => { PP.line = $('ppLine').value; const r = ppDefaultRange(PP.parsed.parts[PP.idx], PP.line); if (PP.to > r.to && PP.from === 1) PP.to = r.to; ppChanged(); };
+$('ppRep').onchange = () => { try { localStorage.setItem('tuner-follow-repeats', $('ppRep').checked ? '1' : '0'); } catch {} if (PP.parsed && PP.xml) { try { ppLoadParsed(parseMusicXml(PP.xml, { expandRepeats: $('ppRep').checked }), PP.title, PP.src, PP.xml, PP.cats); } catch (e) { ppBusy(e && e.message ? e.message : String(e), true); } } };
 $('ppOct').onchange = () => { PP.oct = $('ppOct').value; ppChanged(); };
 $('pzInst').onchange = () => { ppFillControls(); ppChanged(); };
 ['pzBow', 'pzPos', 'pzSig'].forEach(id => $(id).onchange = ppChanged);
