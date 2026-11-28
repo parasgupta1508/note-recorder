@@ -213,4 +213,4 @@
 .eng g.note.pg-cur,.eng g.note.pg-cur *{fill:#22d3ee;stroke:#22d3ee} .eng g.note.pg-cur.pg-ok *{fill:var(--ok);stroke:var(--ok)}
 .vis-bar [id$="EngBtn"][hidden]{display:none}
 .vis-bar [id$="CurBtn"]{min-height:36px;min-width:42px;padding:2px 10px;font-size:19px;line-height:1;flex:0 0 auto} .vis-bar [id$="CurBtn"][hidden]{display:none} .vis-bar [id$="CurBtn"].on{background:var(--acc)}
-.nocursor .staffbox .cur,.nocursor .staffbox .bandhl,.nocursor .engcur{display:none !important}   /* the cursor icon is off */
+.nocursor .staffbox line.cur,.nocursor .staffbox .bandhl,.nocursor .engcur{display:none !important}   /* the cursor icon is off */
