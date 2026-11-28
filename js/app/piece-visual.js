@@ -173,7 +173,7 @@ function pwPaint() {
   const grade = i => demo ? (i < idx ? 'ok' : 'pend') : (i < PE.pos && PE.grades[i] ? (PW_GRADE[PE.grades[i]] || 'bad') : 'pend');   // colour = how it was played, glow = where the clock is
   const cls = i => `${grade(i)}${i === idx ? ' cur' : ''}`;
   PW.paintIdx = idx;
-  if (v === 'staff' && PW.eng) pgPaint('pz', idx, grade);   // the engraved staff (piece-engrave.js)
+  if (v === 'staff' && pwEng()) pgPaint('pz', idx, grade);   // the engraved staff (piece-engrave.js)
   else if (v === 'staff') PW.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
   if (v === 'tab' || v === 'roll') PW.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`));
   if (v === 'roll') fallLight($('pzRoll'), idx >= 0 && idx < PE.tl.length ? PE.tl[idx].midi : null);
@@ -232,7 +232,7 @@ function pwFrame() {
     if (busy || Math.abs(PW.hwCur) > 1) PW.raf = requestAnimationFrame(pwFrame);
     return;
   }
-  if (v === 'staff' && PW.eng) { pgCursor('pz', pwPosF()); if (busy) PW.raf = requestAnimationFrame(pwFrame); return; }
+  if (v === 'staff' && pwEng()) { pgCursor('pz', pwPosF()); if (busy) PW.raf = requestAnimationFrame(pwFrame); return; }
   const f = v === 'staff' ? pwPosF() : null, el = PW.curEl; if (!el || !PW.where.length) return;
   if (f == null) { el.style.display = 'none'; PW.bandEl.style.display = 'none'; return; }
   const fc = Math.max(0, f), i = Math.floor(fc), a = PW.where[i], b = PW.where[Math.min(PW.where.length - 1, i + 1)];
@@ -251,7 +251,7 @@ function pwRender() {
   document.querySelectorAll('#pzView button').forEach(b => { const ok = b.dataset.v !== 'tab' || pwTabOk(inst), on = b.dataset.v === v; b.hidden = !ok; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); const narrow = vis.clientWidth < 440; if (b.dataset.v === 'board') b.textContent = inst === 'chromatic' ? 'Keys' : narrow ? 'Neck' : pwBowed(inst) ? 'Fingerboard' : 'Fretboard'; if (b.dataset.v === 'roll') b.textContent = narrow ? 'Roll' : 'Piano roll'; });
   $('pzVisTitle').textContent = p.title;
   $('pzShowW').hidden = v !== 'board' || inst === 'chromatic';
-  const eng = v === 'staff' && PW.eng; $('pzStaff').hidden = v !== 'staff' || eng; $('pzEngBox').hidden = !eng; $('pzEngBtn').hidden = v !== 'staff'; $('pzCurBtn').hidden = v !== 'staff'; $('pzEngBtn').classList.toggle('on', !!PW.eng); $('pzEngBtn').setAttribute('aria-pressed', String(!!PW.eng));
+  const eng = v === 'staff' && pwEng(); $('pzStaff').hidden = v !== 'staff' || eng; $('pzEngBox').hidden = !eng; $('pzEngBtn').hidden = v !== 'staff' || !!(PP.parsed && PP.parsed.expanded); $('pzCurBtn').hidden = v !== 'staff'; $('pzEngBtn').classList.toggle('on', !!PW.eng); $('pzEngBtn').setAttribute('aria-pressed', String(!!PW.eng));
   $('pzTab').hidden = v !== 'tab'; $('pzNeck').hidden = !(v === 'board' || (v === 'staff' && PW.showNeck));
   { const nb = $('pzNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!PW.showNeck); nb.setAttribute('aria-pressed', PW.showNeck ? 'true' : 'false'); } $('pzRoll').hidden = v !== 'roll'; $('pzNeck').style.zoom = plZoom();
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.pos, p.bow, p.timeSig.join('/'), W, p.key, plZoom()].join('|');
@@ -268,6 +268,8 @@ document.addEventListener('pl-zoom', () => { if (PE.plan && tab === 'piece') pwR
 document.querySelectorAll('#pzView button').forEach(b => b.onclick = () => { PW.view = b.dataset.v; try { localStorage.setItem(PW_VIEW_KEY, PW.view); } catch {} pwRender(); });
 $('pzShow').onchange = pwRender;
 document.addEventListener('fall-orient', () => { if (PE.plan && tab === 'piece') pwRender(); });   // the piano roll was flipped (horizontal / vertical)
+// The engraved staff cuts the score by its printed bar numbers; a score unfolded for its repeats has different ones, so it uses the simple staff.
+function pwEng() { return PW.eng && !(PP.parsed && PP.parsed.expanded); }
 $('pzEngBtn').onclick = () => { PW.eng = !PW.eng; try { localStorage.setItem(PW_ENG_KEY, PW.eng ? '1' : '0'); } catch {} PW.key = ''; pwRender(); };
 $('pzNeckBtn').onclick = () => { PW.showNeck = !PW.showNeck; try { localStorage.setItem(PW_NECK_KEY, PW.showNeck ? '1' : '0'); } catch {} pwRender(); };
 if (window.ResizeObserver) new ResizeObserver(() => { if (tab === 'piece' && PE.plan) pwRender(); }).observe($('pzVis'));

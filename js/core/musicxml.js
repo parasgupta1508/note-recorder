@@ -45,7 +45,7 @@ function parseMusicXml(text, opts) {
   }
   const title = xText(xKid(score, 'work') || { kids: [] }, 'work-title') || xText(score, 'movement-title') || '';
   const tempoEv = []; let timeSig = null, keySig = null;                       // tempo marks as { q: quarter position, bpm }
-  const raw = []; let partNo = 0, playOrder = [];
+  const raw = []; let partNo = 0, playOrder = [], expanded = false;
   for (const part of xKids(score, 'part')) {
     const minfo = [], first = partNo++ === 0; let curEnd = null;
     let div = 1, cur = 0, transpose = 0, measureNo = 0, staves = 1; const notes = [], open = new Map(), bars = [];   // positions are in divisions; bars: the quarter position where each measure starts
@@ -91,7 +91,7 @@ function parseMusicXml(text, opts) {
       mi.end = cur / div; mi.n1 = notes.length; mi.t1 = tempoEv.length; mi.ending = curEnd; if (endStop) curEnd = null; minfo.push(mi);
     }
     if (opts.expandRepeats && minfo.some(m => m.fwd || m.bwd || m.ending)) {
-      if (first) playOrder = repeatOrder(minfo);
+      if (first) playOrder = repeatOrder(minfo); expanded = true;
       const out = [], nb = [], tev = []; let off = 0; const order = playOrder.filter(i => i < minfo.length);
       order.forEach((mx, k) => { const m = minfo[mx]; nb.push(off);
         for (let j = m.n0; j < m.n1; j++) { const n = notes[j]; out.push({ ...n, q: n.q - m.start + off, q2: n.q2 - m.start + off, bar: k + 1 }); }
@@ -109,7 +109,7 @@ function parseMusicXml(text, opts) {
   const parts = raw.map(p => ({ id: p.id, name: p.name, inst: p.inst, program: p.program, staves: p.staves, bars: p.bars, transposes: p.transposes,
     notes: p.notes.filter(n => n.midi >= 0 && n.midi <= 127).map(n => ({ midi: n.midi, start: secs(n.q), dur: (secs(n.q2) - secs(n.q)) * 1000, q: n.q, dq: n.q2 - n.q, bar: n.bar, ...(n.name ? { name: n.name } : {}) })).sort((a, b) => a.start - b.start || a.midi - b.midi) })).filter(p => p.notes.length);
   if (!parts.length) throw new Error('No notes were found in this score.');
-  return { title, parts, bpm: map[0].bpm, timeSig: timeSig || [4, 4], key: keySig || { fifths: 0, minor: false } };
+  return { title, expanded, parts, bpm: map[0].bpm, timeSig: timeSig || [4, 4], key: keySig || { fifths: 0, minor: false } };
 }
 
 // ---- .mxl is a zip. zipEntries lists the files; the caller inflates them (DecompressionStream in the browser, zlib in Node).
