@@ -114,3 +114,15 @@ ok(lib.ppPartXml("<score-partwise><part-list><part-group type='start' number='1'
   ok(lib.ppFindRestart([60, 62, 60, 62, 64], [60, 62], 4) === 2, 'restart: the nearest earlier match wins');
   { const s7 = Array.from({ length: 100 }, (_, i) => 40 + (i % 7)); ok(lib.ppFindRestart(s7, [40, 41], 90, 3) === -1 && lib.ppFindRestart(s7, [40, 41], 90, 10) === 84, 'restart: lookback is limited'); }
 }
+
+// ---- a habit is not a drift
+{
+  const mk = (name, e) => ({ name, e });
+  const run = [mk('A4', 5), mk('B4', 0), mk('A4', 90), mk('C5', -3), mk('A4', 100), mk('B4', 4), mk('A4', 95), mk('C5', 2)];
+  const h = lib.ppHabits(run);
+  ok(h.length === 1 && h[0].name === 'A4' && h[0].dir === 'late' && h[0].n === 4, 'habit: a note that is late each time is named (A4, late)');
+  ok(lib.ppHabits(run.map(s => ({ name: s.name, e: s.e + 200 }))).length === 1, 'habit: a steady lag of the whole run is not a habit of one note');
+  ok(lib.ppHabits([mk('A4', 90), mk('A4', 100)]).length === 0, 'habit: two plays are not enough');
+  ok(lib.ppHabits([mk('A4', null), mk('A4', null), mk('A4', null)]).length === 0, 'habit: notes with no timing are ignored');
+  ok(lib.ppHabits([mk('A4', -90), mk('B4', 0), mk('A4', -100), mk('B4', 0), mk('A4', -95), mk('B4', 3)])[0].dir === 'early', 'habit: early is named too');
+}

@@ -116,3 +116,4 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 
 
 - Merge `js/app/scale-visual.js` and `js/app/piece-visual.js` into one renderer (neck, tab, roll, readout, highway are near-identical; the staff differs: grand staff, note lengths, hand positions). The command bar and display chrome are already shared (`player-chrome.js`). Guard it with `smoke-piece.js` and a screenshot of both screens.
+- [x] Piece practice result: octave slips named, notes cut short or held too long (bowed notes), "not played" caveat, and a per-note timing habit (`ppHabits`). Pieces only: the shared coach and the Scale drills are unchanged. Still to do for the Scale drills if wanted.

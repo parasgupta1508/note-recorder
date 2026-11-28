@@ -117,6 +117,15 @@ var rs=PE.slots.filter(function(x){return x.pass===1});
 ck('restart: it was seen once, with no wrong notes left on the record',PE.restarts[1]===1&&PE.wrong===0);
 ck('restart: all 8 notes are scored as played, on time against the player, and the first costs one retry',rs.length===8&&rs.every(function(x){return x.k==='h'&&Math.abs(x.e)<90})&&rs[0].rt===1);
 
+// ---- the words of "Notes to work on": octave slips, notes cut short or held too long, a note that was not heard
+peSetMode('tempo'); peReset();
+var fk=function(i,o){return Object.assign({index:i,name:'N'+i,k:'h',c:0,m:0,wrong:0,rt:0,r:1},o)};
+var ws=peWeakSpots([fk(0,{k:'s',oct:1}),fk(1,{wrong:1,oct:1}),fk(2,{r:0.4}),fk(3,{r:1.5}),fk(4,{k:'s'}),fk(5)]);
+var wt=function(i){var x=ws.filter(function(w){return w.name==='N'+i});return x.length?x[0].text:''};
+ck('weak spots: an octave slip is named',/wrong octave/.test(wt(0))&&/wrong octave/.test(wt(1)));
+ck('weak spots: a note cut short and a note held too long are named',/too short/.test(wt(2))&&/too long/.test(wt(3)));
+ck('weak spots: a note that was not heard says so, and a good note is not listed',wt(4)==='not played'&&ws.some(function(w){return w.np})&&ws.length===5);
+
 // ---- the result is a Trinity-style report, kept per piece
 PE.lastRun=null; peSetMode('wait'); peReset(); PE.running=true; t=0; for(i=0;i<8;i++){ t=play(t,PE.seq[i],1,20); t=quiet(t,12) } t=quiet(t,120);
 setTimeout(function(){ try{

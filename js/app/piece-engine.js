@@ -202,7 +202,7 @@ function peOnAttempt(a) {
     peMsg(fb, peCls(g)); peUi();
   } else {   // strict: a wrong note is flagged
     const g = (a.midi - exp) % 12 === 0 ? 'Wrong octave' : 'Wrong note';
-    const wrec = { ...rec, grade: g }; PE.wrong++; PE.attempts.push(wrec); peSlot(PE.pos).wrong++;
+    const wrec = { ...rec, grade: g }; PE.wrong++; PE.attempts.push(wrec); peSlot(PE.pos).wrong++; if (g === 'Wrong octave') peSlot(PE.pos).oct = (peSlot(PE.pos).oct || 0) + 1;
     PE.wrongRun.push({ a: a0, rec: wrec, ix: PE.pos }); PE.wrongRun = PE.wrongRun.filter(w => a0.t - w.a.t < 4).slice(-2);   // the last two wrong notes within 4 s
     if (PE.clock != null && peRestart()) return;
     peMsg(`Heard ${midiName(a.midi)} — expected ${tl[PE.pos].noteName} (${g.toLowerCase()})`, 'bad');
@@ -272,15 +272,18 @@ function peFlushRun() {
   const p = PE.plan, ev = peScoreRun(slots, { beatMs: 60000 / PE.bpm, mode: PE.mode, wobbleCap: ruleFor(p.inst).wobble });
   const rec = histRecord(ev, { t: Date.now(), player: typeof profile !== 'undefined' ? profile : '', inst: p.inst, type: 'piece', root: p.pc, span: 1, pos: p.pos, bow: p.bow, bpm: PE.bpm, mode: PE.mode, label: p.label, pass }); rec.sid = p.sid; rec.left = left; rec.restarts = PE.restarts[pass] || 0; rec.notes = rec.notes.map((x, i) => ({ n: x.n, m: x.m, k: x.k ? 1 : 0, c: x.c, b: PE.tl[i] ? PE.tl[i].bar : 0 }));   // compact: only what the coach reads, and the bar
   const prior = peRuns().filter(r => r.sid === p.sid && r.inst === rec.inst && (!rec.p || r.p === rec.p)), best = histIsBest(prior, rec);
-  PE.lastRun = { rec, coach: coachReview(rec, prior, { best }), best, earlier: prior.slice(-5).map(r => r.total), weak: peWeakSpots(slots) }; peSaveRun(rec); PE.resOpen = true; peRenderResult(); peUi();
+  PE.lastRun = { rec, coach: coachReview(rec, prior, { best }), best, earlier: prior.slice(-5).map(r => r.total), weak: peWeakSpots(slots), habits: ppHabits(slots) }; peSaveRun(rec); PE.resOpen = true; peRenderResult(); peUi();
 }
 // The notes to work on: skipped, wrong or far from the pitch, with their bar (a piece has bars, a scale does not).
 function peWeakSpots(slots) {
   const T = peTol(), bad = slots.map(s => {
     const bar = PE.tl[s.index] ? PE.tl[s.index].bar : 0, dev = s.k === 'h' ? (typeof s.m === 'number' ? s.m : s.c) : null;
-    if (s.k !== 'h') return { bar, name: s.name, w: 100, text: 'not played' };
-    if (s.wrong) return { bar, name: s.name, w: 60 + s.wrong, text: 'a wrong note was played first' };
-    return Math.abs(dev) > T ? { bar, name: s.name, w: Math.abs(dev), text: `${Math.abs(dev).toFixed(0)}¢ ${dev > 0 ? 'sharp' : 'flat'}` } : null;
+    if (s.k !== 'h') return { bar, name: s.name, w: 100, text: s.oct ? 'not played: the right note was heard in the wrong octave' : 'not played', np: !s.oct };
+    if (s.wrong) return { bar, name: s.name, w: 60 + s.wrong, text: s.oct ? 'the right note was played first, but in the wrong octave' : 'a wrong note was played first' };
+    if (Math.abs(dev) > T) return { bar, name: s.name, w: Math.abs(dev), text: `${Math.abs(dev).toFixed(0)}¢ ${dev > 0 ? 'sharp' : 'flat'}` };
+    if (typeof s.r === 'number' && s.r < 0.6) return { bar, name: s.name, w: 30, text: 'too short: it was cut off before its written length' };   // r is measured on bowed notes only
+    if (typeof s.r === 'number' && s.r >= 1.45) return { bar, name: s.name, w: 30, text: 'held too long: it went on past its written length' };
+    return null;
   }).filter(Boolean).sort((a, b) => b.w - a.w).slice(0, 6);
   return bad;
 }
@@ -290,6 +293,8 @@ function peRenderResult() {
   if (!L) { el.innerHTML = ''; return; }
   const r = L.rec, list = a => `<ul>${a.map(t => `<li>${peEsc(t)}</li>`).join('')}</ul>`;
   const weak = L.weak.length ? `<h4>Notes to work on</h4><ul>${L.weak.map(w => `<li><b>Bar ${w.bar} · ${peEsc(w.name.replace('b', '♭').replace('#', '♯'))}</b> — ${peEsc(w.text)}</li>`).join('')}</ul>` : '';
+  const habits = (L.habits || []).length ? `<h4>A habit</h4><ul>${L.habits.map(h => `<li><b>${peEsc(h.name.replace('b', '♭').replace('#', '♯'))}</b> — ${h.dir} by about ${h.ms} ms each time (${h.n} times), compared with the rest of your playing. That is a habit in this note, not the tempo drifting.</li>`).join('')}</ul>` : '';
+  const unheard = L.weak.some(w => w.np) ? '<div class="mut res-sub">"Not played" means the microphone did not hear it. A very quiet or very short note may simply not have been picked up, so check the microphone and the room before you doubt your playing.</div>' : '';
   el.innerHTML = `<div class="res-head"><div class="res-score"><b>${r.total}</b><small>/100</small></div>
     <div><span class="band ${PE_BAND[r.band]}">${r.band}</span>${L.best ? ' <span class="pbadge">★ Personal best</span>' : ''}
     <div class="mut res-sub">${peEsc(r.label)} · ${r.bpm} BPM · ${r.mode === 'wait' ? 'Wait for note' : 'Tempo-locked'} · pass ${r.pass}${r.eng ? ' · ' + (r.eng === 'strict' ? 'Strict' : 'Practical') + ' grading' : ''}</div>
@@ -299,7 +304,7 @@ function peRenderResult() {
     ${r.off != null && Math.abs(r.off) >= 8 ? `<div class="mut res-sub">You played ${Math.abs(r.off).toFixed(0)}¢ ${r.off > 0 ? 'sharp' : 'flat'} overall. Up to 12¢ of that is forgiven in the score${Math.abs(r.off) > 12 ? ' and the rest counts against you' : ''}, so check your tuning or your first note.</div>` : ''}
     ${L.earlier.length ? `<div class="mut res-sub">Earlier runs of this piece: ${L.earlier.join(' · ')}</div>` : ''}</div></div>
     <div class="res-bars">${peBar('Pitch &amp; intonation', 50, r.pitch)}${peBar('Fluency &amp; pulse', 30, r.fluency)}${peBar('Tone &amp; steadiness', 20, r.tone)}</div>
-    ${weak}<h4>What you're doing well</h4>${list(L.coach.strengths)}<h4>What to improve</h4>${list(L.coach.focus)}`;
+    ${weak}${unheard}${habits}<h4>What you're doing well</h4>${list(L.coach.strengths)}<h4>What to improve</h4>${list(L.coach.focus)}`;
 }
 
 // ----- the controls -----

@@ -162,3 +162,22 @@ function ppFindRestart(seq, heard, pos, maxBack = 64) {
   }
   return -1;
 }
+
+// ---- a habit is not a drift ----------------------------------------------------------------------------------------------------------------------------
+// slots: the run's notes ({ name, e: timing error in ms or null }). A note name that was played 3 or more times and was EARLY (or LATE) by 60 ms or more, compared with the
+// player's usual timing in this run, three times in four, is a habit ("you rush the A"), as opposed to the whole tempo sliding, which the coach reports on its own.
+function ppHabits(slots, o) {
+  const minN = (o && o.minPlays) || 3, minMs = (o && o.minMs) || 60, med = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const timed = (slots || []).filter(s => s && typeof s.e === 'number' && s.name); if (timed.length < minN) return [];
+  const by = {}; for (const s of timed) (by[s.name] = by[s.name] || []).push(s.e);
+  const out = [];
+  for (const name in by) {
+    if (by[name].length < minN) continue;
+    const rest = timed.filter(s => s.name !== name).map(s => s.e); if (rest.length < minN) continue;
+    const base = med(rest), d = by[name].map(x => x - base);   // against how the player played the OTHER notes, so a habit cannot hide in its own average
+    const late = d.filter(x => x >= minMs).length, early = d.filter(x => x <= -minMs).length, need = Math.ceil(d.length * 0.75);
+    if (late >= need) out.push({ name, dir: 'late', ms: Math.round(med(d)), n: d.length });
+    else if (early >= need) out.push({ name, dir: 'early', ms: Math.round(-med(d)), n: d.length });
+  }
+  return out.sort((a, b) => b.n - a.n || b.ms - a.ms).slice(0, 2);
+}
