@@ -120,6 +120,8 @@ function drawTMeter() {
   const INK = '#f4f6fb', MUT = '#c9d2e6', T = tol(), idle = tm.idle, FONT = 'system-ui,-apple-system,"Segoe UI",sans-serif';
   const a = idle ? 0 : Math.abs(tm.disp), inTune = !idle && a <= T, tunedNow = !idle && tm.confirmed;
   const col = idle ? MUT : inTune ? SC.ok : INK, cx = W / 2;
+  tIcon = null;
+  if (inst === 'chromatic' && tWheel) { drawTWheel(g, W, H, FONT, INK, MUT); return; }
   // note name
   const y0 = H * 0.38;
   g.textAlign = 'center';
@@ -153,6 +155,8 @@ function drawTMeter() {
     g.save(); if (tunedNow) { g.shadowColor = SC.ok; g.shadowBlur = 14; }
     g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(nx, my - 28); g.lineTo(nx, my + 28); g.stroke(); g.restore();
   }
+  // Chromatic: only a subtle icon here, which switches to the note wheel
+  if (inst === 'chromatic') { tIconDraw(g, W, false); return; }
   // small dial (top right): a needle on a 120° arc, -50¢ to +50¢, with the in-tune zone in green
   const R = 36, dx = W - R - 16, dy = R + 26, ang = c => (Math.max(-50, Math.min(50, c)) / 50) * (Math.PI / 3) - Math.PI / 2;
   g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(dx, dy, R, ang(-50), ang(50)); g.stroke();
@@ -164,6 +168,47 @@ function drawTMeter() {
   g.fillStyle = idle ? '#7a86a3' : col; g.beginPath(); g.arc(dx, dy, 4, 0, Math.PI * 2); g.fill();
 }
 function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// ---- Chromatic note wheel: 12 notes round a ring (C at the top), the playing note lit, a marker showing the exact pitch
+let tWheel = false, tIcon = null;
+try { tWheel = localStorage.getItem('tuner-wheel') === '1'; } catch (e) {}
+function tIconDraw(g, W, wheelOn) {         // small, quiet switch at the top right: shows the view you would switch TO
+  const x = W - 30, y = 30, r = 13; tIcon = { x, y, r: 22 };
+  g.save(); g.strokeStyle = '#7a86a3'; g.fillStyle = '#7a86a3'; g.lineWidth = 1.4; g.globalAlpha = .85;
+  if (!wheelOn) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); for (let i = 0; i < 12; i++) { const q = i * Math.PI / 6 - Math.PI / 2; g.beginPath(); g.arc(x + Math.cos(q) * r, y + Math.sin(q) * r, i === 0 ? 2.2 : 1.4, 0, Math.PI * 2); g.fill(); } }
+  else { g.beginPath(); g.moveTo(x - r, y + 5); g.lineTo(x + r, y + 5); g.stroke(); for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(x + i * 6, y + 5); g.lineTo(x + i * 6, y + (i ? 1 : -3)); g.stroke(); } g.beginPath(); g.moveTo(x + 3, y + 5); g.lineTo(x + 6, y - 9); g.stroke(); }
+  g.restore();
+}
+function drawTWheel(g, W, H, FONT, INK, MUT) {
+  const idle = tm.idle, T = tol(), cx = W / 2, cy = H / 2 + 4, Rr = Math.max(60, Math.min(H / 2 - 24, W / 2 - 34));
+  const active = idle ? -1 : ((tm.midi % 12) + 12) % 12, st = idle ? 'ok' : tState(tm.disp), live = st === 'ok' ? SC.ok : st === 'warn' ? SC.warn : SC.bad;
+  const pt = (i, rad) => { const q = i * Math.PI / 6 - Math.PI / 2; return [cx + Math.cos(q) * rad, cy + Math.sin(q) * rad]; };
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.10)'; g.beginPath(); g.arc(cx, cy, Rr, 0, Math.PI * 2); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < 12; i++) {
+    const name = nm(midiName(60 + i)).replace(/-?\d+$/, ''), on = i === active, [x, y] = pt(i, Rr);
+    g.fillStyle = on ? live : '#161c28'; g.strokeStyle = on ? live : 'rgba(255,255,255,.18)'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(x, y, on ? 17 : 14, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.font = (on ? '700 ' : '500 ') + (name.length > 1 ? 12 : 14) + 'px ' + FONT; g.fillStyle = on ? '#0b0f17' : MUT; g.fillText(name, x, y + 1);
+  }
+  if (!idle) {                                                    // exact pitch: a marker on the ring, half way to the next note at 50¢
+    const p = (tm.midi % 12 + Math.max(-50, Math.min(50, tm.needle)) / 100 + 12) % 12, [mx, my] = pt(p, Rr - 26);
+    g.fillStyle = live; g.beginPath(); g.arc(mx, my, 5, 0, Math.PI * 2); g.fill();
+  }
+  const a = idle ? 0 : Math.abs(tm.disp), tunedNow = !idle && tm.confirmed;
+  g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+  g.font = '500 44px ' + FONT; g.fillStyle = idle ? '#7a86a3' : tunedNow ? SC.ok : INK; g.fillText(idle ? '–' : tm.letter + tm.oct, cx, cy + 6);
+  g.font = '500 18px ' + FONT; g.fillStyle = idle ? MUT : live;
+  g.fillText(idle ? 'Play a note' : tunedNow ? 'In tune' : a <= T ? '0¢' : `${tm.disp > 0 ? '+' : '−'}${a.toFixed(0)}¢`, cx, cy + 32);
+  if (!idle && tm.hz) { g.font = '400 13px ' + FONT; g.fillStyle = MUT; g.fillText(tm.hz.toFixed(1) + ' Hz', cx, cy + 52); }
+  tIconDraw(g, W, true);
+}
+tcv.addEventListener('click', e => {
+  if (inst !== 'chromatic' || !tIcon) return;
+  const b = tcv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  if (Math.hypot(x - tIcon.x, y - tIcon.y) > tIcon.r) return;
+  tWheel = !tWheel; try { localStorage.setItem('tuner-wheel', tWheel ? '1' : '0'); } catch (err) {}
+  drawTMeter();
+});
 $('retune').onclick = () => { resetTuner(); drawTMeter(); };
 updateAuto();
 window.addEventListener('resize', drawTMeter);
