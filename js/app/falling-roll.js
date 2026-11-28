@@ -2,10 +2,10 @@
 // (Scale drills #scRoll, Piece practice #pzRoll, Free record's Falling view #fallBox), so a change here changes all of them.
 // It holds no state of any screen: a screen hands in its notes, builds, mounts, and moves the notes with fallScroll().
 //   vertical (default)   time runs top to bottom, the keyboard is at the bottom and the notes fall onto it
-//   horizontal           the keyboard is at the left and the notes slide onto it from the right (high notes at the top)
+//   horizontal           the keyboard is at the left and the notes slide onto it from the right (low notes at the top, high at the bottom)
 //   rec: true            for a live recording: the keyboard is at the start side (top / right) and the notes grow away from it
 // The direction is one preference for the whole app (tuner-rolldir). Flipping it fires 'fall-orient'; each screen re-renders.
-const FL_PPB = 64;                                   // pixels per beat in the drills
+const FL_PPB = 84;                                   // pixels per beat in the drills
 const FL_DIR_KEY = 'tuner-rolldir';
 let FL_ORIENT = 'v'; try { if (localStorage.getItem(FL_DIR_KEY) === 'h') FL_ORIENT = 'h'; } catch {}
 const fallOrient = () => FL_ORIENT;
@@ -32,8 +32,8 @@ function fallBuild(o) {
   const hit = horiz ? (rec ? Lt : Kk) : (rec ? Kk : Lt), areaStart = horiz ? (rec ? 0 : Kk) : (rec ? Kk : 0);
   const hitAtStart = horiz ? rec : !rec;                              // is the hit line at the start edge of the keyboard?
   const lane0 = m => flBlack(m) ? wIdx[m] * kw - bw / 2 : wIdx[m] * kw, laneS = m => flBlack(m) ? bw : kw;   // across: start and size
-  const abs = (b, bs, a0, al) => horiz ? { x: a0, y: A - b - bs, w: al, h: bs } : { x: b, y: a0, w: bs, h: al };   // a rectangle in page coordinates
-  const grp = (b, bs, d0, d1) => horiz ? { x: d0, y: A - b - bs, w: d1 - d0, h: bs } : { x: b, y: -d1, w: bs, h: d1 - d0 };   // in the moving group (origin = hit line)
+  const abs = (b, bs, a0, al) => horiz ? { x: a0, y: b, w: al, h: bs } : { x: b, y: a0, w: bs, h: al };   // a rectangle in page coordinates
+  const grp = (b, bs, d0, d1) => horiz ? { x: d0, y: b, w: d1 - d0, h: bs } : { x: b, y: -d1, w: bs, h: d1 - d0 };   // in the moving group (origin = hit line)
   const R = (r, c, extra) => `<rect${c ? ` class="${c}"` : ''}${extra || ''} x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}"`;
   const splitOk = o.hands && Math.min(...tl.map(n => n.midi)) < 60 && Math.max(...tl.map(n => n.midi)) >= 60;
   const gl = horiz ? 'x1="0" y1="0" x2="0" y2="1"' : 'x1="0" y1="0" x2="1" y2="0"';
@@ -50,17 +50,17 @@ function fallBuild(o) {
   for (let b = 0; b <= gn; b++) { const d = b * g.stepMs * ppm, c = 'bt' + (b % 4 === 0 ? ' bar' : ''); dyn += horiz ? `<line class="${c}" x1="${d.toFixed(1)}" x2="${d.toFixed(1)}" y1="0" y2="${A}"/>` : `<line class="${c}" x1="0" x2="${A}" y1="${(-d).toFixed(1)}" y2="${(-d).toFixed(1)}"/>`; }
   // the bars: a coloured body, a gloss, the note name at the end that meets the keys, and a wave for vibrato
   tl.forEach((nt, i) => {
-    const m = nt.midi, bs = laneS(m) - (flBlack(m) ? 2 : 4), b = lane0(m) + (laneS(m) - bs) / 2, d0 = o.onsetMs(i) * ppm, len = Math.max(12, nt.durationMs * ppm - 3);
-    const r = grp(b, bs, d0, d0 + len), rx = Math.min(7, bs / 2, len / 2), hand = splitOk ? (m < 60 ? 'l' : 'r') : '';
-    const nm = bs < 22 && !horiz ? o.sharp(o.name(i)).replace(/-?\d+$/, '') : o.sharp(o.name(i)), fs = Math.max(8, Math.min(13, bs * 0.5));
+    const m = nt.midi, bs = Math.max(8, Math.min(30, laneS(m) * (flBlack(m) ? 0.84 : 0.72))), b = lane0(m) + (laneS(m) - bs) / 2, d0 = o.onsetMs(i) * ppm, len = Math.max(16, nt.durationMs * ppm - 4);   // narrower than the key, never shorter than 16 px so a fast note is still seen
+    const r = grp(b, bs, d0, d0 + len), rx = Math.min(bs / 2.4, 8, len / 2), hand = splitOk ? (m < 60 ? 'l' : 'r') : '';
+    const nm = bs < 20 && !horiz ? o.sharp(o.name(i)).replace(/-?\d+$/, '') : o.sharp(o.name(i)), fs = Math.max(9, Math.min(13, bs * 0.46));
     const col = o.color ? ` style="fill:${o.color(i)}"` : '', ex = o.cls ? o.cls(i) : '';
     let s = `<g class="hn${ex ? ' ' + ex : ''}" data-i="${i}"${hand ? ` data-h="${hand}"` : ''}>` + R(r, '', col + ` rx="${rx}"`) + '/>' + R(r, 'gl', ` style="fill:url(#${pre}FlGloss)" rx="${rx}"`) + '/>';
     if (nt.vib && len > 22) {
       const amp = Math.min(bs * 0.28, 2 + nt.vib.width / 7), per = Math.max(7, ppm * 1000 / nt.vib.rate), c = b + bs / 2; let d = '';
-      for (let t = 3; t <= len - 3; t += 2) { const a = Math.sin(t / per * 6.2832) * amp, p = horiz ? [d0 + t, A - c + a] : [c + a, -(d0 + t)]; d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
+      for (let t = 3; t <= len - 3; t += 2) { const a = Math.sin(t / per * 6.2832) * amp, p = horiz ? [d0 + t, c + a] : [c + a, -(d0 + t)]; d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
       s += `<path class="vb" d="${d}"/>`;
     }
-    if (len >= 15 && bs >= 12) s += horiz ? `<text x="${(r.x + 6).toFixed(1)}" y="${(r.y + r.h / 2 + fs * 0.35).toFixed(1)}" font-size="${fs.toFixed(1)}">${nm}</text>` : `<text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.h - 5).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}">${nm}</text>`;
+    if (len >= 18 && bs >= 13) s += horiz ? `<text x="${(r.x + 6).toFixed(1)}" y="${(r.y + r.h / 2 + fs * 0.35).toFixed(1)}" font-size="${fs.toFixed(1)}">${nm}</text>` : `<text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.h - 5).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}">${nm}</text>`;
     dyn += s + '</g>';
   });
   // the keyboard
@@ -71,7 +71,7 @@ function fallBuild(o) {
       keys += R(abs(lane0(m) + 0.5, kw - 1, kbStart, Kk), 'gk', ` data-m="${m}" rx="4"`) + '/>';
       if (kw >= 17 || m % 12 === 0) {
         const t = o.sharp(flPcName(m)) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), fs = Math.max(8, Math.min(12, kw * 0.5)).toFixed(1);
-        keys += horiz ? `<text class="kn" x="${(hitAtStart ? kbStart + Kk - 6 : kbStart + 6).toFixed(1)}" y="${(A - lane0(m) - kw / 2 + 4).toFixed(1)}" text-anchor="${hitAtStart ? 'end' : 'start'}" font-size="${fs}">${t}</text>`
+        keys += horiz ? `<text class="kn" x="${(hitAtStart ? kbStart + Kk - 6 : kbStart + 6).toFixed(1)}" y="${(lane0(m) + kw / 2 + 4).toFixed(1)}" text-anchor="${hitAtStart ? 'end' : 'start'}" font-size="${fs}">${t}</text>`
           : `<text class="kn" x="${(lane0(m) + kw / 2).toFixed(1)}" y="${(hitAtStart ? kbStart + Kk - 7 : kbStart + 14).toFixed(1)}" text-anchor="middle" font-size="${fs}">${t}</text>`;
       }
     }

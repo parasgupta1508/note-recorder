@@ -7,15 +7,15 @@
 .rollbox .rr{fill:#0d1424;stroke:#18223a;stroke-width:.6} .rollbox .rr.blk{fill:#080d19;stroke:none} .rollbox .rr.c{stroke:#2a3a64;stroke-width:1}
 .rollbox .bt{stroke:#ffffff10;stroke-width:1} .rollbox .bt.bar{stroke:#ffffff26}
 /* bars: colour = how the note was played, bright outline = where the clock is; hand colour only while a note is still to come */
-.rollbox .hn rect{fill:#3b7bff;stroke:#ffffff55;stroke-width:1}
-.rollbox .hn[data-h="r"] rect{fill:#2f9bff} .rollbox .hn[data-h="l"] rect{fill:#8b6cf0}
-.rollbox .hn.ok rect{fill:#22b07d;stroke:#7df2c2} .rollbox .hn.close rect{fill:#d9a21b;stroke:#ffe08a} .rollbox .hn.bad rect{fill:#d9534f;stroke:#ffb0ad}
-.rollbox .hn.dn:not(.ok):not(.close):not(.bad) rect{stroke:#ffffff80}
+.rollbox .hn rect{fill:#8b5cf6;stroke:#0000004d;stroke-width:1}
+.rollbox .hn[data-h="r"] rect{fill:#38bdf8} .rollbox .hn[data-h="l"] rect{fill:#f472b6}
+.rollbox .hn.ok rect{fill:#22c55e} .rollbox .hn.close rect{fill:#f5a524} .rollbox .hn.bad rect{fill:#ef4444}
+.rollbox .hn rect.gl{stroke:none;filter:none}
 .rollbox .hn .gl{pointer-events:none} .rollbox .hn .vb{fill:none;stroke:#ffffffc0;stroke-width:1.6;pointer-events:none} .rollbox .hn.sel rect{stroke:#fff;stroke-width:2.4}
-.rollbox .hn text{fill:#fff;font-weight:700;pointer-events:none;paint-order:stroke;stroke:#0006;stroke-width:2px;stroke-linejoin:round}
-.rollbox .hn.close text{fill:#2b1c00;stroke:none} .rollbox .hn.ok text{fill:#04281c;stroke:none}
-.rollbox .hn.cur rect{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 9px var(--sv-cy,#22d3ee)) drop-shadow(0 0 3px #fff)}
-.rollbox .hn.cur.pend rect{fill:#7fe9ff} .rollbox .hn.cur.pend text{fill:#06202a;stroke:none}
+.rollbox .hn text,.rollbox .kn{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,-apple-system,sans-serif;letter-spacing:.2px}
+.rollbox .hn text{fill:#fff;font-weight:800;pointer-events:none;paint-order:stroke;stroke:#00000066;stroke-width:2.4px;stroke-linejoin:round}
+.rollbox .hn.cur rect{stroke:#ffffffcc;stroke-width:1.6;filter:brightness(1.18) drop-shadow(0 0 8px #fff)}
+.rollbox .hn.cur.pend rect{fill:#c4a8ff}
 /* hit line and keyboard */
 .rollbox .play{stroke:var(--sv-cy,#22d3ee);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--sv-cy,#22d3ee))} .rollbox .bloom{pointer-events:none}
 .rollbox .gk{fill:#f2f5fb;stroke:#9aa6c4;stroke-width:.8;transition:fill .06s}
