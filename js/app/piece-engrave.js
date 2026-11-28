@@ -85,7 +85,7 @@ function pgCursor(pre, f) {
   const bx = box.getBoundingClientRect(), ra = a.getBoundingClientRect(), sys = (a.closest('.system') || a).getBoundingClientRect();
   let x = ra.left + ra.width / 2;
   const b = st.els[i + 1]; if (b) { const rb = b.getBoundingClientRect(); if (Math.abs(rb.top - ra.top) < sys.height) x += (rb.left + rb.width / 2 - x) * (fc - i); }
-  cur.style.display = ''; cur.style.left = (x - bx.left + box.scrollLeft).toFixed(1) + 'px'; cur.style.top = (sys.top - bx.top + box.scrollTop).toFixed(1) + 'px'; cur.style.height = sys.height.toFixed(1) + 'px';
+  cur.style.display = 'block'; cur.style.left = (x - bx.left + box.scrollLeft).toFixed(1) + 'px'; cur.style.top = (sys.top - bx.top + box.scrollTop).toFixed(1) + 'px'; cur.style.height = sys.height.toFixed(1) + 'px';
   const top = sys.top - bx.top;   // keep the system in view
   if (top < 0 || top + sys.height > box.clientHeight) box.scrollTo({ top: box.scrollTop + top - 20, behavior: 'smooth' });
 }
