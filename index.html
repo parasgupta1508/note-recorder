@@ -228,9 +228,9 @@
             <button type="button" data-v="tab" aria-pressed="false" title="One line per string with the fret or finger number">Tab</button>
             <button type="button" data-v="board" aria-pressed="false" title="The neck or keys with the finger to place next">Fingerboard</button>
             <button type="button" data-v="roll" aria-pressed="false" title="Bars on a pitch grid scrolling to a playhead">Piano roll</button></div>
-            <label class="field" id="scShowW" hidden><span>Show</span><select id="scShow"><option value="scale">Scale notes</option><option value="all">All notes</option></select></label>
+            <label class="field" id="scShowW" hidden><select id="scShow" aria-label="Show scale notes or all notes" title="Show scale notes or all notes"><option value="scale">Scale notes</option><option value="all">All notes</option></select></label>
             <button id="scNeckBtn" class="sec" type="button" aria-pressed="false" aria-label="Show the instrument under the notation" title="Show or hide the instrument under the notation"></button>
-            <button id="scFs" class="sec" type="button" aria-label="Full screen" title="Full screen (Esc to leave)">⛶</button></div>
+            </div>
         </div>
         <!-- the settings drop down over the display instead of taking room from it -->
         <div id="scSetPop" class="pl-pop" hidden>
@@ -259,7 +259,7 @@
           </div>
         </div>
         <!-- the four displays, drawn by js/app/scale-visual.js; the note chips below stay for screen readers -->
-        <div class="visual" id="scVis">
+        <div class="visual" id="scVis"><button id="scFs" class="sec" type="button" aria-label="Full screen" title="Full screen (Esc to leave)">⛶</button>
           <div id="scStaff" class="staffbox"></div><div id="scTab" class="tabbox" hidden></div><div id="scNeck" class="neckbox"></div><div id="scRoll" class="rollbox" hidden></div>
         </div>
         <div class="pl-bar"><i id="scProgFill"></i></div>

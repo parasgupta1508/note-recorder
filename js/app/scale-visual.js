@@ -122,7 +122,7 @@ function svBuildNeck(W, big) {
   }
   dots.sort((a, b) => a.scale - b.scale).forEach(d => { out += `<circle class="dot${d.scale ? ' sc' : ''} f${/^\d$/.test(d.f) ? d.f : 'x'}" cx="${xDot(d.off)}" cy="${yRow(d.row)}" r="${big ? (d.scale ? 12 : 6) : (d.scale ? 8 : 4)}"/>` + (d.scale && d.f !== '' && (big || d.off === 0) ? `<text class="df" x="${xDot(d.off)}" y="${yRow(d.row) + (big ? 4.5 : 3.5)}" text-anchor="middle" font-size="${big ? 13 : 10}">${d.f}</text>` : ''); });
   out += `<g id="svDot" style="display:none"><circle class="ring" r="${big ? 19 : 14}"/><circle class="on" r="${big ? 14 : 10}"/><text class="dn2" text-anchor="middle" y="${big ? 5 : 4}" font-size="${big ? 14 : 12}"></text></g>`;
-  const legend = big && bowed ? `<div class="sv-leg"><i class="f0"></i>Open<i class="f1"></i>1st finger<i class="f2"></i>2nd finger<i class="f3"></i>3rd finger<i class="f4"></i>4th finger</div>` : '';
+  const legend = '';
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="${bowed ? 'Fingerboard' : 'Fretboard'}">${out}</svg>` + legend + (big ? '<div id="svRead" class="sv-read mut" aria-live="polite"></div>' : '');
   SV.neckDot = $('svDot'); SV.dotAt = places.map(q => q ? { x: xDot(q.offset), y: yRow(q.row), t: bowed ? q.finger : q.offset === 0 ? '0' : String(q.offset) } : null);
 }
@@ -163,7 +163,7 @@ function svBuildRoll(W) {
 // ================= state, colours, cursor =================
 function svReadout(idx) {
   const el = $('svRead'); if (!el) return;
-  if (idx < 0 || idx >= sc.tl.length) { el.textContent = sc.plan && sc.plan.inst === 'chromatic' ? 'Start practice to see the key to play.' : 'Start practice to see the finger to place.'; return; }
+  if (idx < 0 || idx >= sc.tl.length) { el.textContent = ''; return; }
   const n = sc.tl[idx], h = SV.hints[idx];
   el.innerHTML = `<b>${svNoteName(idx)}</b>${h ? '<span>' + h.text + '</span>' : ''}`;
 }
