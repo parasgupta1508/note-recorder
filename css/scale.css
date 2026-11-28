@@ -214,3 +214,6 @@
 .vis-bar [id$="EngBtn"][hidden]{display:none}
 .vis-bar [id$="CurBtn"]{min-height:36px;min-width:42px;padding:2px 10px;font-size:19px;line-height:1;flex:0 0 auto} .vis-bar [id$="CurBtn"][hidden]{display:none} .vis-bar [id$="CurBtn"].on{background:var(--acc)}
 .nocursor .staffbox line.cur,.nocursor .staffbox .bandhl,.nocursor .engcur{display:none !important}   /* the cursor icon is off */
+
+.tabtools{display:flex;align-items:center;gap:6px;margin:2px 0 4px;font-size:12px} .tabtools[hidden]{display:none} .tabtools button{min-height:28px;min-width:34px;padding:0 8px;font-size:16px}
+.tabbox .bt.bar{stroke:#ffffff40;stroke-width:1.6} .tabbox .bn{fill:var(--sv-dim)}

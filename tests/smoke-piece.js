@@ -47,7 +47,7 @@ ck('the staff has the key signature (2 sharps), bar lines from the score, an acc
 ck('half and whole notes are open heads (3 of 8: A half, G whole, D whole)',$('pzStaff').querySelectorAll('.nh .hole').length===3&&$('pzStaff').querySelectorAll('.nh').length===8);
 ck('the title shows the piece',$('pzVisTitle').textContent==='Etude'&&$('pzDemo').textContent==='▶ Hear piece');
 document.querySelector('#pzView button[data-v=tab]').click(); ck('Tab view: one box per note',!$('pzTab').hidden&&$('pzTab').querySelectorAll('g.hn').length===8);
-var hw1=$('pzTab').querySelector('#pwHw g.hn[data-i="4"] rect'); ck('Tab places notes by beat, not by number: the 5th note (after a rest) is 5 beats in',hw1&&Math.abs(+hw1.getAttribute('x')+15-5*72)<1);
+var hw1=$('pzTab').querySelector('#pwHw g.hn[data-i="4"] rect'); ck('Tab places notes by beat, not by number: the 5th note (after a rest) is 5 beats in',hw1&&Math.abs(+hw1.getAttribute('x')-5*PW.ppb)<1&&+hw1.getAttribute('width')>20);
 document.querySelector('#pzView button[data-v=roll]').click(); ck('Piano roll: note heights follow the lengths (half note is twice a quarter), falling onto a keyboard',$('pzRoll').querySelectorAll('g.hn').length===8&&$('pzRoll').querySelectorAll('.gk').length>=24&&(function(){var w=function(i){return +$('pzRoll').querySelector('g.hn[data-i="'+i+'"] rect').getAttribute('height')};return w(5)>1.8*w(4)})());
 document.querySelector('#pzView button[data-v=board]').click(); ck('Fingerboard view',!$('pzNeck').hidden&&$('pzNeck').querySelectorAll('circle.dot').length>0&&!!$('pwRead'));
 document.querySelector('#pzView button[data-v=staff]').click();

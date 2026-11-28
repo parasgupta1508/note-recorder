@@ -4,7 +4,7 @@
 // element ids (here pz...) and their own SVG ids (here pw...), so the two screens can never disturb each other. The geometry (js/core/visual.js) is shared.
 // Part of the app. Scripts in js/app load in the order listed in index.html and share one scope.
 
-const PW = { key: '', nodes: [], where: [], rows: [], geo: [], hints: [], places: [], neckDot: null, dotAt: [], raf: 0, curRow: -1, view: 'staff', showNeck: true, hw: null, hwNodes: [], hwCur: 0, hwKey: '', neckKey: '', staffKey: '', glide: null, glideT: 0, demoT0: null, playX: 84, sw: 0, paintIdx: -2 };
+const PW = { key: '', nodes: [], where: [], rows: [], geo: [], hints: [], places: [], neckDot: null, dotAt: [], raf: 0, curRow: -1, view: 'staff', showNeck: true, hw: null, hwNodes: [], hwCur: 0, hwKey: '', neckKey: '', staffKey: '', glide: null, glideT: 0, demoT0: null, playX: 84, sw: 0, paintIdx: -2, zoom: 1, ppb: 72 };
 const PW_LG = 10, PW_ST = PW_LG / 2, PW_SP = 54, PW_PPB = 72;   // staff line gap, pixels per step, space per note, pixels per beat in Tab and Roll
 const PW_VIEWS = ['staff', 'tab', 'board', 'roll'], PW_VIEW_KEY = 'tuner-pzview', PW_NECK_KEY = 'tuner-pzneck', PW_ENG_KEY = 'tuner-pzeng';
 const pwSharp = n => n.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
@@ -128,36 +128,33 @@ function pwHighwayFrame(W, H, dyn, stat, tag, clipX, pill) {
   const mark = pill ? `<rect class="pill" x="${playX - 26}" y="1" width="52" height="19" rx="9.5"/><text class="pilt" x="${playX}" y="14.5" text-anchor="middle" font-size="11" font-weight="700">NOW</text>` : `<path class="pmark" d="M${playX - 7} 1 h14 l-7 10z"/>`;
   return { playX, svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tag}"><defs>${defs}</defs>${stat}<g clip-path="url(#pwc${pill ? 'T' : 'R'})"><g id="pwHw">${dyn}</g></g><rect class="playglow" x="${playX - 14}" y="0" width="28" height="${H}" rx="6"/><line class="play" x1="${playX}" x2="${playX}" y1="${pill ? 20 : 8}" y2="${H - 2}"/>${mark}</svg>` };
 }
-// Tab scrolls at a speed that VARIES: normally PW_PPB pixels per beat, but where notes come fast (a run of 16ths, a trill) the beat is stretched so that neighbouring notes are never closer than
-// PW_MINGAP pixels. Each beat has its own pixels-per-beat; a stretch is eased in over the beats before it (each beat at least 1/1.3 of the next one's) so the scroll does not lurch.
-// PW.xAt(beat) is the x of any moment (fractional beats too); it replaces beat * PW_PPB for the notes, the beat lines and the scroll.
-const PW_MINGAP = 38, PW_PPB_MAX = 420;
-function pwBuildTimeMap(tl) {
-  const nb = Math.max(1, Math.ceil(pwBeats())) + 2, ppb = new Array(nb).fill(PW_PPB);
-  for (let i = 0; i + 1 < tl.length; i++) {
-    const a = pwBeatAt(tl, i), b = pwBeatAt(tl, i + 1), d = b - a; if (!(d > 1e-6)) continue;
-    const need = Math.min(PW_PPB_MAX, PW_MINGAP / d);
-    for (let k = Math.max(0, Math.floor(a)); k <= Math.min(nb - 1, Math.floor(b - 1e-9)); k++) if (need > ppb[k]) ppb[k] = need;
-  }
-  for (let pass = 0; pass < 3; pass++) { for (let k = 1; k < nb; k++) ppb[k] = Math.max(ppb[k], ppb[k - 1] / 1.3); for (let k = nb - 2; k >= 0; k--) ppb[k] = Math.max(ppb[k], ppb[k + 1] / 1.3); }
-  const xs = [0]; for (let k = 0; k < nb; k++) xs.push(xs[k] + ppb[k]);
-  PW.xAt = b => { if (b <= 0) return b * ppb[0]; const k = Math.min(nb - 1, Math.floor(b)); return xs[k] + (b - k) * ppb[k]; };
+// Tab: the scroll is STEADY (so the tempo can be seen: the same distance for every beat, the beat lines pass the NOW line at the click) and every note is a BAR whose length is its length in time,
+// from its start at the NOW line to the end of the note. Play it from the moment its left edge reaches the line until its right edge has passed. The distance for a beat is chosen once per piece so the
+// shortish notes of the piece are wide enough to read (PW_MINBAR px), and the + / - buttons above the view change it.
+const PW_MINBAR = 26, PW_PPB_MAX = 320;
+function pwTabPpb(tl) {
+  const d = tl.map(n => n.dq > 0 ? n.dq : 1).sort((x, y) => x - y), small = d.length ? d[Math.floor(d.length * 0.1)] : 1;   // a short note, not the very shortest (an ornament must not set the scale for the piece)
+  return Math.max(PW_PPB, Math.min(PW_PPB_MAX, PW_MINBAR / Math.max(0.0625, small))) * PW.zoom;
 }
 function pwBuildTab(W) {
   const p = PE.plan, tl = p.tl, inst = p.inst, strings = pwStrings(inst), rowsN = strings.length, rh = 38, H = 32 + rowsN * rh + 16, yRow = r => 30 + r * rh + rh / 2, bowed = pwBowed(inst);
-  let stat = '', dyn = ''; pwBuildTimeMap(tl);
+  const ppb = pwTabPpb(tl); PW.ppb = ppb; PW.xAt = b => b * ppb;
+  let stat = '', dyn = '';
   for (let r = 0; r < rowsN; r++) stat += `<line class="tl" x1="34" x2="${W}" y1="${yRow(r)}" y2="${yRow(r)}"/>`;
-  for (let b = 0; b < pwBeats(); b++) dyn += `<line class="bt" x1="${PW.xAt(b).toFixed(1)}" x2="${PW.xAt(b).toFixed(1)}" y1="22" y2="${H - 16}"/>`;
+  const per = Math.max(1, p.sig || 4);
+  for (let b = 0; b < pwBeats(); b++) { const x = (b * ppb).toFixed(1), bar = b % per === 0; dyn += `<line class="bt${bar ? ' bar' : ''}" x1="${x}" x2="${x}" y1="${bar ? 20 : 22}" y2="${H - 16}"/>` + (bar ? `<text class="bn" x="${(b * ppb + 4).toFixed(1)}" y="${H - 3}" font-size="10">${p.from + b / per}</text>` : ''); }
   tl.forEach((n, i) => {
-    const q = PW.places[i], x = +PW.xAt(pwBeatAt(tl, i)).toFixed(1); if (!q) return;
-    const lab = bowed ? q.finger : String(q.offset);
-    dyn += `<g class="hn" data-i="${i}"><rect x="${x - 15}" y="${yRow(q.row) - 13}" width="30" height="26" rx="8"/><text x="${x}" y="${yRow(q.row) + 5.5}" text-anchor="middle" font-size="15" font-weight="700">${lab}</text>` +
-      `<text class="cap" x="${x}" y="${H - 3}" text-anchor="middle" font-size="11">${pwNoteName(i)}</text></g>`;
+    const q = PW.places[i]; if (!q) return;
+    const x = +(pwBeatAt(tl, i) * ppb).toFixed(1), w = Math.max(12, (n.dq > 0 ? n.dq : 1) * ppb - 3), lab = bowed ? q.finger : String(q.offset), cy = yRow(q.row);
+    dyn += `<g class="hn" data-i="${i}"><rect x="${x}" y="${cy - 13}" width="${w.toFixed(1)}" height="26" rx="8"/>` +
+      `<text x="${x + (w >= 26 ? 13 : w / 2)}" y="${cy + 5.5}" text-anchor="middle" font-size="${w >= 20 ? 15 : 12}" font-weight="700">${lab}</text>` +
+      (w >= 30 ? `<text class="cap" x="${(x + w / 2).toFixed(1)}" y="${cy - 17}" text-anchor="middle" font-size="10">${pwNoteName(i)}</text>` : '') + '</g>';
   });
   for (let r = 0; r < rowsN; r++) stat += `<circle class="snc" cx="16" cy="${yRow(r)}" r="12"/><text class="sn" x="16" y="${yRow(r) + 4.5}" text-anchor="middle" font-size="12" font-weight="700">${pwSharp(midiName(strings[strings.length - 1 - r]).replace(/-?\d+$/, ''))}</text>`;
   const fr = pwHighwayFrame(W, H, dyn, stat, `Tab: ${tl.length} notes`, 34, true); PW.playX = fr.playX;
   $('pzTab').innerHTML = fr.svg; PW.hw = $('pzTab').querySelector('#pwHw');   // Tab and Piano roll each have a #pwHw: look inside this view
   PW.hwNodes = [...$('pzTab').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
+  const zv = $('pzTabZv'); if (zv) zv.textContent = Math.round(ppb) + ' px / beat';
 }
 function pwBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): a note starts on its own beat
@@ -274,11 +271,13 @@ function pwRender() {
   if (v === 'staff' && !eng && PW.staffKey !== base) { PW.staffKey = base; pwBuildStaff(W); }
   if (eng) pgRender('pz', W, pgPieceSource());
   const nk = base + '|' + v + '|' + $('pzShow').value; if ((v === 'board' || (v === 'staff' && PW.showNeck)) && PW.neckKey !== nk) { PW.neckKey = nk; pwBuildNeck(W, v === 'board'); }
-  const hk = base + '|' + v + '|' + PE.bpm + '|' + fallOrient(); if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
+  $('pzTabTools').hidden = v !== 'tab'; const hk = base + '|' + v + '|' + PE.bpm + '|' + fallOrient() + '|' + PW.zoom; if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
   pwPaint(); if (!PE.running && PE.demo < 0) pwProgress(0);
   if (!PW.raf && (PE.running || PE.demo >= 0 || ((v === 'tab' || v === 'roll') && PW.hw))) PW.raf = requestAnimationFrame(pwFrame);
   else if (v === 'staff' && !PE.running && PE.demo < 0 && PW.curEl) { PW.curEl.style.display = 'none'; PW.bandEl.style.display = 'none'; }
 }
+const pwZoom = k => { PW.zoom = Math.max(0.4, Math.min(4, PW.zoom * k)); pwRender(); };
+$('pzTabZm').onclick = () => pwZoom(1 / 1.25); $('pzTabZp').onclick = () => pwZoom(1.25);
 document.querySelectorAll('#pzView button').forEach(b => b.onclick = () => { PW.view = b.dataset.v; try { localStorage.setItem(PW_VIEW_KEY, PW.view); } catch {} pwRender(); });
 $('pzShow').onchange = pwRender;
 document.addEventListener('fall-orient', () => { if (PE.plan && tab === 'piece') pwRender(); });   // the piano roll was flipped (horizontal / vertical)
