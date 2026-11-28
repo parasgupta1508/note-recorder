@@ -26,7 +26,7 @@ function fallBuild(o) {
   // A = size across (the pitch axis), Kk = keyboard thickness, Lt = length of the falling area, along the time axis
   const A = horiz ? (o.H || flClamp(Math.round(W * 0.55), 240, Math.max(260, Math.min(460, Math.round((window.innerHeight || 800) * 0.55))))) : W, kw = A / nw, bw = kw * 0.62;
   const Kk = horiz ? flClamp(Math.round(W * 0.14), 56, 100) : flClamp(Math.round(kw * 3.3), 72, 150);
-  const Lt = horiz ? W - Kk : (o.H ? o.H - Kk : flClamp(Math.round(W * 0.85), 220, Math.max(240, Math.min(560, Math.round((window.innerHeight || 800) * 0.45)))));
+  const Lt = horiz ? W - Kk : (o.H ? o.H - Kk : flClamp(Math.round(W * 0.85), 220, Math.max(240, Math.min(760, Math.round((window.innerHeight || 800) - Kk - 190)))));
   const H = horiz ? A : Lt + Kk;
   const kbStart = horiz ? (rec ? Lt : 0) : (rec ? 0 : Lt);           // where the keyboard begins along the time axis
   const hit = horiz ? (rec ? Lt : Kk) : (rec ? Kk : Lt), areaStart = horiz ? (rec ? 0 : Kk) : (rec ? Kk : 0);

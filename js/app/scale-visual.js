@@ -263,6 +263,7 @@ function svRender() {
   // the buttons: Tab is offered only where there are strings; the keyboard is the Fingerboard of a piano
   document.querySelectorAll('#scView button').forEach(b => { const ok = b.dataset.v !== 'tab' || svTabOk(inst), on = b.dataset.v === v; b.hidden = !ok; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); const narrow = vis.clientWidth < 440; if (b.dataset.v === 'board') b.textContent = inst === 'chromatic' ? 'Keys' : narrow ? 'Neck' : svIsBowed(inst) ? 'Fingerboard' : 'Fretboard'; if (b.dataset.v === 'roll') b.textContent = narrow ? 'Roll' : 'Piano roll'; });
   $('scVisTitle').textContent = `${svSharp(p.tl[0].noteName.replace(/-?\d+$/, ''))} ${SCALE_DEFS[p.type].label} — ${p.span} ${p.span > 1 ? 'Octaves' : 'Octave'}`;
+  { const bp = $('scBpm'); $('scSetBpm').textContent = (bp && bp.value ? bp.value : '') + ' BPM'; }
   $('scShowW').hidden = v !== 'board' || inst === 'chromatic';
   $('scStaff').hidden = v !== 'staff'; $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
   { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll';
@@ -291,6 +292,16 @@ function svFull(on) {
 $('scFs').onclick = () => svFull();
 document.addEventListener('fullscreenchange', () => { SV.key = ''; svRender(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('scPlayer').classList.contains('fs')) svFull(false); });
+// the settings pop-up: opens from the bar, closes on a click elsewhere, Esc, or when a run starts, so it never covers the display
+{ const pop = $('scSetPop'), btn = $('scSetBtn'), bpmTxt = () => { $('scSetBpm').textContent = ($('scBpm').value || '') + ' BPM'; };
+  const shut = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.onclick = e => { e.stopPropagation(); const open = pop.hidden; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) shut(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) shut(); });
+  $('scStart').addEventListener('click', shut); $('scDemo').addEventListener('click', shut);
+  $('scBpm').addEventListener('input', bpmTxt); $('scBpm').addEventListener('change', bpmTxt);
+  ['bpmDn', 'bpmUp'].forEach(id => $(id).addEventListener('click', () => setTimeout(bpmTxt, 0)));
+}
 // the scorecard stays hidden until asked for, so the display has the screen
 $('scCardBtn').onclick = () => { const p = $('scCardPanel'), open = p.hidden; p.hidden = !open; $('scCardBtn').setAttribute('aria-expanded', String(open)); if (open) { renderCard(); renderSummary(); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
 

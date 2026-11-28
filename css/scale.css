@@ -160,3 +160,35 @@
 
 /* piano keys: names on the keys of the scale */
 .neckbox .kn{fill:#6b7799;font-weight:600} .neckbox .kn.sc{fill:#0b4a5e;font-weight:800} .neckbox .kn.blkn{fill:#e6fbff;font-weight:700}
+
+/* ---------- command bar: the display gets the room, the settings drop down over it ---------- */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#tab-scale{padding-top:0}
+#scPlayer{position:relative;padding:8px;gap:8px}
+.pl-cmd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.pl-cmd .pl-btns{flex-wrap:nowrap} .pl-cmd .pl-btns button{min-height:38px;padding:6px 14px}
+.pl-cmd>button{min-height:36px;padding:4px 12px;font-size:13.5px;white-space:nowrap}
+.pl-sp{flex:1 1 0;min-width:0}
+.pl-set{display:inline-flex;align-items:center;gap:8px;max-width:100%}
+.pl-set .pl-chip{background:none;border:0;padding:0;color:inherit;font-size:13.5px;font-weight:600} .pl-set .pl-chip::before{display:none}
+.pl-bpmtxt{color:var(--sv-dim);font-size:12.5px;font-variant-numeric:tabular-nums} .pl-bpmtxt:not(:empty)::before{content:"· "}
+.pl-set[aria-expanded=true]{background:var(--acc);color:#fff} .pl-set[aria-expanded=true] .pl-bpmtxt{color:#fff}
+.pl-cmd .vis-bar{display:flex;align-items:center;gap:6px;margin:0}
+.pl-cmd .vis-bar .seg{flex:0 0 auto;width:auto} .pl-cmd .vis-bar .seg button{flex:0 0 auto;padding:7px 12px}
+.pl-cmd .pl-time{padding:0 4px}
+.pl-pop{position:absolute;left:8px;top:54px;z-index:40;width:min(640px,calc(100% - 16px));background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:12px;box-shadow:0 18px 48px #000a}
+.pl-pop[hidden]{display:none}
+.pl-pop .pl-sel{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pl-modes{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pl-modes #scMode,.pl-modes #scGrade{display:inline-flex;width:auto;flex:0 0 auto;padding:2px;gap:2px;background:var(--raise);border-radius:10px}
+.pl-modes #scMode button,.pl-modes #scGrade button{flex:0 0 auto;font-size:12.5px;padding:5px 10px;min-height:30px;background:transparent;color:var(--sv-dim)} .pl-modes #scMode button.on,.pl-modes #scGrade button.on{background:var(--acc);color:#fff}
+.player .visual{padding:6px}
+.pl-bar{margin:0}
+@media (max-width:640px){.pl-pop .pl-sel{grid-template-columns:repeat(2,minmax(0,1fr))} .pl-cmd .pl-time{display:none}}
+/* full screen: the bar is one slim line, the display takes everything else */
+.player:fullscreen,.player.fs{display:flex;flex-direction:column;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));gap:6px;overflow:hidden}
+.player:fullscreen .visual,.player.fs .visual{flex:1 1 auto;min-height:0;overflow:auto}
+.player:fullscreen .pl-pop,.player.fs .pl-pop{display:grid}
+.player:fullscreen .pl-pop[hidden],.player.fs .pl-pop[hidden]{display:none}
+.player:fullscreen .pl-sel,.player.fs .pl-sel{display:grid}
+.player:fullscreen #scResult,.player.fs #scResult{max-height:40vh;overflow:auto}
