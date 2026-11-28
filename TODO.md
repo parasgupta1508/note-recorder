@@ -111,3 +111,5 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 - [ ] **Feedback for pieces is not yet checked as closely as for scales** (bars named, the coach's piece lines).
 - [ ] `docs/audits/LATEST_AUDIT.md` was written at c24463a: say "give me full report" to refresh it.
 
+
+- Merge `js/app/scale-visual.js` and `js/app/piece-visual.js` into one renderer (neck, tab, roll, readout, highway are near-identical; the staff differs: grand staff, note lengths, hand positions). The command bar and display chrome are already shared (`player-chrome.js`). Guard it with `smoke-piece.js` and a screenshot of both screens.

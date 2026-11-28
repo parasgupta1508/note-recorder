@@ -292,16 +292,8 @@ function svFull(on) {
 $('scFs').onclick = () => svFull();
 document.addEventListener('fullscreenchange', () => { SV.key = ''; svRender(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('scPlayer').classList.contains('fs')) svFull(false); });
-// the settings pop-up: opens from the bar, closes on a click elsewhere, Esc, or when a run starts, so it never covers the display
-{ const pop = $('scSetPop'), btn = $('scSetBtn'), bpmTxt = () => { $('scSetBpm').textContent = ($('scBpm').value || '') + ' BPM'; };
-  const shut = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-  btn.onclick = e => { e.stopPropagation(); const open = pop.hidden; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
-  document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) shut(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) shut(); });
-  $('scStart').addEventListener('click', shut); $('scDemo').addEventListener('click', shut);
-  $('scBpm').addEventListener('input', bpmTxt); $('scBpm').addEventListener('change', bpmTxt);
-  ['bpmDn', 'bpmUp'].forEach(id => $(id).addEventListener('click', () => setTimeout(bpmTxt, 0)));
-}
+// the settings pop-up is shared with Piece practice (js/app/player-chrome.js)
+plWirePopover({ btn: 'scSetBtn', pop: 'scSetPop', bpm: 'scBpm', bpmTxt: 'scSetBpm', bpmBtns: ['bpmDn', 'bpmUp'], shutOn: ['scStart', 'scDemo'] });
 // the scorecard stays hidden until asked for, so the display has the screen
 $('scCardBtn').onclick = () => { const p = $('scCardPanel'), open = p.hidden; p.hidden = !open; $('scCardBtn').setAttribute('aria-expanded', String(open)); if (open) { renderCard(); renderSummary(); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
 

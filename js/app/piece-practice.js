@@ -108,7 +108,7 @@ function ppRender() {
   const loaded = !!PP.parsed, chosen = ppActive();
   $('pzPlayer').classList.toggle('pp-pick', !chosen);
   $('pzDemo').disabled = $('pzStart').disabled = !chosen;
-  $('ppLoaded').hidden = !loaded;
+  $('ppLoaded').hidden = !loaded; $('ppLoadedOpts').hidden = !loaded;
   if (!loaded) return;
   const x = PP.parsed, solo = PP.sum.length === 1;
   $('ppTitle').textContent = PP.title;

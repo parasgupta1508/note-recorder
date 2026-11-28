@@ -278,3 +278,6 @@ function pwFull(on) {
 }
 $('pzFs').onclick = () => pwFull(!$('pzPlayer').classList.contains('fs'));
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('pzPlayer').classList.contains('fs')) pwFull(false); });
+
+// the settings pop-up is shared with the Scale drills (js/app/player-chrome.js)
+plWirePopover({ btn: 'pzSetBtn', pop: 'pzSetPop', bpm: 'pzBpm', bpmTxt: 'pzSetBpm', bpmBtns: ['pzBpmDn', 'pzBpmUp'], shutOn: ['pzStart', 'pzDemo'] });
