@@ -128,13 +128,28 @@ function pwHighwayFrame(W, H, dyn, stat, tag, clipX, pill) {
   const mark = pill ? `<rect class="pill" x="${playX - 26}" y="1" width="52" height="19" rx="9.5"/><text class="pilt" x="${playX}" y="14.5" text-anchor="middle" font-size="11" font-weight="700">NOW</text>` : `<path class="pmark" d="M${playX - 7} 1 h14 l-7 10z"/>`;
   return { playX, svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tag}"><defs>${defs}</defs>${stat}<g clip-path="url(#pwc${pill ? 'T' : 'R'})"><g id="pwHw">${dyn}</g></g><rect class="playglow" x="${playX - 14}" y="0" width="28" height="${H}" rx="6"/><line class="play" x1="${playX}" x2="${playX}" y1="${pill ? 20 : 8}" y2="${H - 2}"/>${mark}</svg>` };
 }
+// Tab scrolls at a speed that VARIES: normally PW_PPB pixels per beat, but where notes come fast (a run of 16ths, a trill) the beat is stretched so that neighbouring notes are never closer than
+// PW_MINGAP pixels. Each beat has its own pixels-per-beat; a stretch is eased in over the beats before it (each beat at least 1/1.3 of the next one's) so the scroll does not lurch.
+// PW.xAt(beat) is the x of any moment (fractional beats too); it replaces beat * PW_PPB for the notes, the beat lines and the scroll.
+const PW_MINGAP = 38, PW_PPB_MAX = 420;
+function pwBuildTimeMap(tl) {
+  const nb = Math.max(1, Math.ceil(pwBeats())) + 2, ppb = new Array(nb).fill(PW_PPB);
+  for (let i = 0; i + 1 < tl.length; i++) {
+    const a = pwBeatAt(tl, i), b = pwBeatAt(tl, i + 1), d = b - a; if (!(d > 1e-6)) continue;
+    const need = Math.min(PW_PPB_MAX, PW_MINGAP / d);
+    for (let k = Math.max(0, Math.floor(a)); k <= Math.min(nb - 1, Math.floor(b - 1e-9)); k++) if (need > ppb[k]) ppb[k] = need;
+  }
+  for (let pass = 0; pass < 3; pass++) { for (let k = 1; k < nb; k++) ppb[k] = Math.max(ppb[k], ppb[k - 1] / 1.3); for (let k = nb - 2; k >= 0; k--) ppb[k] = Math.max(ppb[k], ppb[k + 1] / 1.3); }
+  const xs = [0]; for (let k = 0; k < nb; k++) xs.push(xs[k] + ppb[k]);
+  PW.xAt = b => { if (b <= 0) return b * ppb[0]; const k = Math.min(nb - 1, Math.floor(b)); return xs[k] + (b - k) * ppb[k]; };
+}
 function pwBuildTab(W) {
   const p = PE.plan, tl = p.tl, inst = p.inst, strings = pwStrings(inst), rowsN = strings.length, rh = 38, H = 32 + rowsN * rh + 16, yRow = r => 30 + r * rh + rh / 2, bowed = pwBowed(inst);
-  let stat = '', dyn = '';
+  let stat = '', dyn = ''; pwBuildTimeMap(tl);
   for (let r = 0; r < rowsN; r++) stat += `<line class="tl" x1="34" x2="${W}" y1="${yRow(r)}" y2="${yRow(r)}"/>`;
-  for (let b = 0; b < pwBeats(); b++) dyn += `<line class="bt" x1="${b * PW_PPB}" x2="${b * PW_PPB}" y1="22" y2="${H - 16}"/>`;
+  for (let b = 0; b < pwBeats(); b++) dyn += `<line class="bt" x1="${PW.xAt(b).toFixed(1)}" x2="${PW.xAt(b).toFixed(1)}" y1="22" y2="${H - 16}"/>`;
   tl.forEach((n, i) => {
-    const q = PW.places[i], x = pwBeatAt(tl, i) * PW_PPB; if (!q) return;
+    const q = PW.places[i], x = +PW.xAt(pwBeatAt(tl, i)).toFixed(1); if (!q) return;
     const lab = bowed ? q.finger : String(q.offset);
     dyn += `<g class="hn" data-i="${i}"><rect x="${x - 15}" y="${yRow(q.row) - 13}" width="30" height="26" rx="8"/><text x="${x}" y="${yRow(q.row) + 5.5}" text-anchor="middle" font-size="15" font-weight="700">${lab}</text>` +
       `<text class="cap" x="${x}" y="${H - 3}" text-anchor="middle" font-size="11">${pwNoteName(i)}</text></g>`;
@@ -228,7 +243,7 @@ function pwFrame() {
     if (!PW.hw) return;
     const now = pwNowMs();
     if (v === 'roll') fallScroll(PW.fall, now);   // the shared piano roll (falling-roll.js): the note due now touches the keys
-    else PW.hw.setAttribute('transform', `translate(${(PW.playX - now * PW_PPB / (60000 / PE.bpm)).toFixed(1)} 0)`);
+    else PW.hw.setAttribute('transform', `translate(${(PW.playX - PW.xAt(now / (60000 / PE.bpm))).toFixed(1)} 0)`);
     if (busy || Math.abs(PW.hwCur) > 1) PW.raf = requestAnimationFrame(pwFrame);
     return;
   }
