@@ -251,7 +251,7 @@ function pwRender() {
   document.querySelectorAll('#pzView button').forEach(b => { const ok = b.dataset.v !== 'tab' || pwTabOk(inst), on = b.dataset.v === v; b.hidden = !ok; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); const narrow = vis.clientWidth < 440; if (b.dataset.v === 'board') b.textContent = inst === 'chromatic' ? 'Keys' : narrow ? 'Neck' : pwBowed(inst) ? 'Fingerboard' : 'Fretboard'; if (b.dataset.v === 'roll') b.textContent = narrow ? 'Roll' : 'Piano roll'; });
   $('pzVisTitle').textContent = p.title;
   $('pzShowW').hidden = v !== 'board' || inst === 'chromatic';
-  const eng = v === 'staff' && PW.eng; $('pzStaff').hidden = v !== 'staff' || eng; $('pzEngBox').hidden = !eng; $('pzEngBtn').hidden = v !== 'staff'; $('pzEngBtn').classList.toggle('on', !!PW.eng); $('pzEngBtn').setAttribute('aria-pressed', String(!!PW.eng));
+  const eng = v === 'staff' && PW.eng; $('pzStaff').hidden = v !== 'staff' || eng; $('pzEngBox').hidden = !eng; $('pzEngBtn').hidden = v !== 'staff'; $('pzCurBtn').hidden = v !== 'staff'; $('pzEngBtn').classList.toggle('on', !!PW.eng); $('pzEngBtn').setAttribute('aria-pressed', String(!!PW.eng));
   $('pzTab').hidden = v !== 'tab'; $('pzNeck').hidden = !(v === 'board' || (v === 'staff' && PW.showNeck));
   { const nb = $('pzNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!PW.showNeck); nb.setAttribute('aria-pressed', PW.showNeck ? 'true' : 'false'); } $('pzRoll').hidden = v !== 'roll';
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.pos, p.bow, p.timeSig.join('/'), W, p.key].join('|');

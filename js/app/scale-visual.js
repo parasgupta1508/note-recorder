@@ -279,7 +279,7 @@ function svRender() {
   $('scVisTitle').textContent = `${svSharp(p.tl[0].noteName.replace(/-?\d+$/, ''))} ${SCALE_DEFS[p.type].label} — ${p.span} ${p.span > 1 ? 'Octaves' : 'Octave'}`;
   { const bp = $('scBpm'); $('scSetBpm').textContent = (bp && bp.value ? bp.value : '') + ' BPM'; }
   $('scShowW').hidden = v !== 'board' || inst === 'chromatic';
-  const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
+  const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scCurBtn').hidden = v !== 'staff'; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
   { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll';
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.type, p.pos, p.bow, sigBeats(), W, useFlats].join('|');
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
