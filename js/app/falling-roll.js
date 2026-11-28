@@ -24,9 +24,9 @@ function fallBuild(o) {
   const wIdx = {}; let nw = 0;
   for (let m = lo; m <= hi; m++) { wIdx[m] = nw; if (!flBlack(m)) nw++; }
   // A = size across (the pitch axis), Kk = keyboard thickness, Lt = length of the falling area, along the time axis
-  const A = horiz ? (o.H || flClamp(Math.round(W * 0.55), 260, 460)) : W, kw = A / nw, bw = kw * 0.62;
-  const Kk = horiz ? flClamp(Math.round(W * 0.14), 56, 100) : flClamp(Math.round(kw * 4.4), 64, 120);
-  const Lt = horiz ? W - Kk : (o.H ? o.H - Kk : flClamp(Math.round(W * 0.85), 300, 520));
+  const A = horiz ? (o.H || flClamp(Math.round(W * 0.55), 240, Math.max(260, Math.min(460, Math.round((window.innerHeight || 800) * 0.55))))) : W, kw = A / nw, bw = kw * 0.62;
+  const Kk = horiz ? flClamp(Math.round(W * 0.14), 56, 100) : flClamp(Math.round(kw * 3.3), 72, 150);
+  const Lt = horiz ? W - Kk : (o.H ? o.H - Kk : flClamp(Math.round(W * 0.85), 220, Math.max(240, Math.min(560, Math.round((window.innerHeight || 800) * 0.45)))));
   const H = horiz ? A : Lt + Kk;
   const kbStart = horiz ? (rec ? Lt : 0) : (rec ? 0 : Lt);           // where the keyboard begins along the time axis
   const hit = horiz ? (rec ? Lt : Kk) : (rec ? Kk : Lt), areaStart = horiz ? (rec ? 0 : Kk) : (rec ? Kk : 0);
@@ -46,13 +46,14 @@ function fallBuild(o) {
   let stat = '', dyn = '';
   for (let m = lo; m <= hi; m++) if (!flBlack(m)) stat += R(abs(lane0(m), kw, areaStart, Lt), 'rr' + (m % 12 === 0 ? ' c' : '')) + '/>';
   for (let m = lo; m <= hi; m++) if (flBlack(m)) stat += R(abs(lane0(m), bw, areaStart, Lt), 'rr blk') + '/>';
+  for (let m = lo + 1; m <= hi; m++) if (!flBlack(m) && (m % 12 === 0 || m % 12 === 5)) { const q = lane0(m).toFixed(1); stat += horiz ? `<line class="oct" x1="${areaStart}" x2="${areaStart + Lt}" y1="${q}" y2="${q}"/>` : `<line class="oct" x1="${q}" x2="${q}" y1="${areaStart}" y2="${areaStart + Lt}"/>`; }
   const g = o.grid, gn = g.count + Math.ceil(Lt / Math.max(8, g.stepMs * ppm)) + 1;
   for (let b = 0; b <= gn; b++) { const d = b * g.stepMs * ppm, c = 'bt' + (b % 4 === 0 ? ' bar' : ''); dyn += horiz ? `<line class="${c}" x1="${d.toFixed(1)}" x2="${d.toFixed(1)}" y1="0" y2="${A}"/>` : `<line class="${c}" x1="0" x2="${A}" y1="${(-d).toFixed(1)}" y2="${(-d).toFixed(1)}"/>`; }
   // the bars: a coloured body, a gloss, the note name at the end that meets the keys, and a wave for vibrato
   tl.forEach((nt, i) => {
-    const m = nt.midi, bs = Math.max(8, Math.min(30, laneS(m) * (flBlack(m) ? 0.84 : 0.72))), b = lane0(m) + (laneS(m) - bs) / 2, d0 = o.onsetMs(i) * ppm, len = Math.max(16, nt.durationMs * ppm - 4);   // narrower than the key, never shorter than 16 px so a fast note is still seen
-    const r = grp(b, bs, d0, d0 + len), rx = Math.min(bs / 2.4, 8, len / 2), hand = splitOk ? (m < 60 ? 'l' : 'r') : '';
-    const nm = bs < 20 && !horiz ? o.sharp(o.name(i)).replace(/-?\d+$/, '') : o.sharp(o.name(i)), fs = Math.max(9, Math.min(13, bs * 0.46));
+    const m = nt.midi, bs = Math.max(8, laneS(m) - (flBlack(m) ? 3 : 5)), b = lane0(m) + (laneS(m) - bs) / 2, d0 = o.onsetMs(i) * ppm, len = Math.max(Math.min(36, Math.max(16, bs * 0.85)), nt.durationMs * ppm - 4);   // as wide as its key (a black key's note is narrower); a fast note is still a small chip you can read
+    const r = grp(b, bs, d0, d0 + len), rx = Math.min(bs * 0.2 + 2, 11, len / 2), hand = splitOk ? (m < 60 ? 'l' : 'r') : '';
+    const nm = bs < 30 && !horiz ? o.sharp(o.name(i)).replace(/-?\d+$/, '') : o.sharp(o.name(i)), fs = Math.max(9, Math.min(22, bs * 0.52, len - 6));
     const col = o.color ? ` style="fill:${o.color(i)}"` : '', ex = o.cls ? o.cls(i) : '';
     let s = `<g class="hn${ex ? ' ' + ex : ''}" data-i="${i}"${hand ? ` data-h="${hand}"` : ''}>` + R(r, '', col + ` rx="${rx}"`) + '/>' + R(r, 'gl', ` style="fill:url(#${pre}FlGloss)" rx="${rx}"`) + '/>';
     if (nt.vib && len > 22) {
@@ -69,8 +70,8 @@ function fallBuild(o) {
     if (flBlack(m)) blacks += R(abs(lane0(m), bw, hitAtStart ? kbStart : kbStart + Kk - bl2, bl2), 'gk blk', ` data-m="${m}" rx="3"`) + '/>';
     else {
       keys += R(abs(lane0(m) + 0.5, kw - 1, kbStart, Kk), 'gk', ` data-m="${m}" rx="4"`) + '/>';
-      if (kw >= 17 || m % 12 === 0) {
-        const t = o.sharp(flPcName(m)) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), fs = Math.max(8, Math.min(12, kw * 0.5)).toFixed(1);
+      if (kw >= 15 || m % 12 === 0) {
+        const t = o.sharp(flPcName(m)) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), fs = Math.max(9, Math.min(22, kw * 0.38)).toFixed(1);
         keys += horiz ? `<text class="kn" x="${(hitAtStart ? kbStart + Kk - 6 : kbStart + 6).toFixed(1)}" y="${(lane0(m) + kw / 2 + 4).toFixed(1)}" text-anchor="${hitAtStart ? 'end' : 'start'}" font-size="${fs}">${t}</text>`
           : `<text class="kn" x="${(lane0(m) + kw / 2).toFixed(1)}" y="${(hitAtStart ? kbStart + Kk - 7 : kbStart + 14).toFixed(1)}" text-anchor="middle" font-size="${fs}">${t}</text>`;
       }

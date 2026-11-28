@@ -3,23 +3,24 @@
 #fallBox{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none} #fallBox[hidden]{display:none} #fallBox.drag{cursor:grabbing}   /* Free record: sits on the canvas that holds the space */
 .rollbox .flip{position:absolute;top:8px;right:8px;width:34px;height:34px;padding:0;border-radius:8px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px;line-height:1;opacity:.55;cursor:pointer;backdrop-filter:blur(2px)} .rollbox .flip:hover,.rollbox .flip:focus-visible{opacity:1;background:rgba(255,255,255,.22)}
 .rollbox svg{display:block;width:100%;height:auto}
-/* lanes */
-.rollbox .rr{fill:#0d1424;stroke:#18223a;stroke-width:.6} .rollbox .rr.blk{fill:#080d19;stroke:none} .rollbox .rr.c{stroke:#2a3a64;stroke-width:1}
-.rollbox .bt{stroke:#ffffff10;stroke-width:1} .rollbox .bt.bar{stroke:#ffffff26}
-/* bars: colour = how the note was played, bright outline = where the clock is; hand colour only while a note is still to come */
-.rollbox .hn rect{fill:#8b5cf6;stroke:#0000004d;stroke-width:1}
-.rollbox .hn[data-h="r"] rect{fill:#38bdf8} .rollbox .hn[data-h="l"] rect{fill:#f472b6}
-.rollbox .hn.ok rect{fill:#22c55e} .rollbox .hn.close rect{fill:#f5a524} .rollbox .hn.bad rect{fill:#ef4444}
-.rollbox .hn rect.gl{stroke:none;filter:none}
-.rollbox .hn .gl{pointer-events:none} .rollbox .hn .vb{fill:none;stroke:#ffffffc0;stroke-width:1.6;pointer-events:none} .rollbox .hn.sel rect{stroke:#fff;stroke-width:2.4}
-.rollbox .hn text,.rollbox .kn{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,-apple-system,sans-serif;letter-spacing:.2px}
-.rollbox .hn text{fill:#fff;font-weight:800;pointer-events:none;paint-order:stroke;stroke:#00000066;stroke-width:2.4px;stroke-linejoin:round}
-.rollbox .hn.cur rect{stroke:#ffffffcc;stroke-width:1.6;filter:brightness(1.18) drop-shadow(0 0 8px #fff)}
-.rollbox .hn.cur.pend rect{fill:#c4a8ff}
+/* charcoal stage like a piano tutorial video: lanes are invisible, faint guide lines at C and F, beat lines barely there */
+.rollbox{background:#1a1e26}
+.rollbox .rr{fill:none;stroke:none} .rollbox .oct{stroke:#ffffff1c;stroke-width:1}
+.rollbox .bt{stroke:#ffffff08;stroke-width:1} .rollbox .bt.bar{stroke:#ffffff10}
+/* bars: pale yellow (right hand / any note), blue (left hand); graded colours once the note was heard */
+.rollbox .hn rect{fill:#ffe066;stroke:#00000033;stroke-width:1}
+.rollbox .hn[data-h="l"] rect{fill:#7cc4ff}
+.rollbox .hn.ok rect{fill:#4ade80} .rollbox .hn.close rect{fill:#fb923c} .rollbox .hn.bad rect{fill:#f87171}
+.rollbox .hn rect.gl{stroke:none;filter:none} .rollbox .hn .gl{pointer-events:none} .rollbox .hn .vb{fill:none;stroke:#7a5a00b0;stroke-width:1.6;pointer-events:none} .rollbox .hn.sel rect{stroke:#fff;stroke-width:2.4}
+.rollbox .hn text,.rollbox .kn{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Varela Round",Nunito,"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+.rollbox .hn text{fill:#fff;font-weight:800;pointer-events:none;paint-order:stroke;stroke:#8a6500;stroke-width:3px;stroke-linejoin:round}
+.rollbox .hn.ok text{stroke:#14532d} .rollbox .hn.close text{stroke:#7c2d12} .rollbox .hn.bad text{stroke:#7f1d1d} .rollbox .hn[data-h="l"] text{stroke:#1e4f80}
+.rollbox .hn.cur rect{stroke:#fff;stroke-width:1.4;filter:brightness(1.1) drop-shadow(0 0 7px #fff8)}
 /* hit line and keyboard */
-.rollbox .play{stroke:var(--sv-cy,#22d3ee);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--sv-cy,#22d3ee))} .rollbox .bloom{pointer-events:none}
-.rollbox .gk{fill:#f2f5fb;stroke:#9aa6c4;stroke-width:.8;transition:fill .06s}
-.rollbox .gk.blk{fill:#1a2136;stroke:#05070d;stroke-width:1}
-.rollbox .gk.on{fill:var(--sv-cy,#22d3ee);filter:drop-shadow(0 0 6px var(--sv-cy,#22d3ee))} .rollbox .gk.blk.on{fill:#0aa7c4}
-.rollbox .kn{fill:#2b3350;font-weight:700;pointer-events:none}
+.rollbox .play{stroke:#f97316;stroke-width:3;stroke-linecap:butt} .rollbox .bloom{pointer-events:none;opacity:.45}
+.rollbox .gk{fill:#fffdf8;stroke:#c9c4b8;stroke-width:.7;transition:fill .06s}
+.rollbox .gk.blk{fill:#15171c;stroke:#000;stroke-width:1}
+.rollbox .gk.on{fill:#ffe066;filter:none} .rollbox .gk.blk.on{fill:#d9a800}
+.rollbox .kn{fill:#2a2a2e;font-weight:800;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.rollbox .gk{transition:none}}
+.rollbox .hn .gl{opacity:.3}
