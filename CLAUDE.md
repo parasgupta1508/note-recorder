@@ -100,6 +100,10 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 - One run = one pass up and down. `endPass()` queues it; it is evaluated once the last note's hold has been scored (`finalizeHold`). A steady timing lag is reported but not punished (only unevenness is), so microphone or Bluetooth latency does not cost marks.
 - The rubric constants (6 cents full marks, 3 points per wrong note, wobble allowance per instrument in `js/core/instruments.js`) are this app's model, not an official Trinity mark scheme. Tune them against real recordings once gold clips exist.
 
+## Piano roll (falling notes)
+
+- The Piano roll view of the Scale drills (`#scRoll`) and Piece practice (`#pzRoll`) is a Synthesia-style falling-notes display drawn by `js/app/falling-roll.js` (`fallBuild`, `fallLight`; styles in `css/falling.css`): notes fall onto a piano keyboard, the key of the sounding note lights, note names are on the bars and keys, piano parts split into two hand colours at middle C. The builder holds no state of either screen; each screen moves the returned group itself (`translate(0, playY + nowMs * ppm)`). Free record's Falling view (`drawFall` in `chart.js`) got the same look on its canvas (key-shaped lane headers, glossy and glowing bars). Tab is still horizontal.
+
 ## Piece practice (its own main-menu screen)
 
 - The main menu is: Scale drills (the screen the app opens on), Pieces, Free record, Tuner, Progress, Settings (six; `piece.css` sets the grid, `app.css` still counts five). There is no Practice / home screen and no Piece practice item: Piece practice (`#tab-piece`) is reached from the Pieces screen (its Practise button or Open file) and keeps Pieces lit (`TAB_PARENT`); its "← Pieces" button goes back. Nothing inside the Scale drills screen was changed for any of this.

@@ -153,22 +153,10 @@ function svBuildTab(W) {
   SV.hwNodes = [...$('scTab').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
 function svBuildRoll(W) {
-  const p = sc.plan, tl = p.tl, lo = Math.min(...tl.map(n => n.midi)) - 1, hi = Math.max(...tl.map(n => n.midi)) + 1, n = hi - lo + 1, rh = Math.max(10, Math.min(20, Math.floor(300 / n))), top = 14, H = n * rh + top + 6, gut = 44;
-  const yOf = m => top + (hi - m) * rh, black = m => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
-  let stat = '', dyn = '', keys = '', bk = '';
-  for (let m = lo; m <= hi; m++) {
-    stat += `<rect class="rr${black(m) ? ' blk' : ''}" x="${gut}" y="${yOf(m)}" width="${W}" height="${rh}"/>`;
-    if (black(m)) bk += `<rect class="gk blk" x="0" y="${yOf(m) + 1}" width="${gut * 0.6}" height="${rh - 2}" rx="2"/>`;
-    else keys += `<rect class="gk" x="0" y="${yOf(m)}" width="${gut}" height="${rh}"/>` + (rh >= 11 || m % 12 === 0 ? `<text class="sn" x="${gut - 4}" y="${yOf(m) + rh - 3.5}" text-anchor="end" font-size="${Math.min(11, rh - 2)}">${svSharp(midiName(m))}</text>` : '');
-  }
-  stat += keys + bk;
-  const ppm = SV_PPB / (60000 / sc.bpm);
-  for (let i = 0; i < tl.length; i++) dyn += `<line class="bt" x1="${i * SV_PPB}" x2="${i * SV_PPB}" y1="${top}" y2="${H - 6}"/>`;
-  tl.forEach((nt, i) => {
-    const w = Math.max(10, nt.durationMs * ppm - 3);
-    dyn += `<g class="hn" data-i="${i}"><rect x="${i * SV_PPB}" y="${yOf(nt.midi) + 1}" width="${w}" height="${rh - 2}" rx="${Math.min(6, (rh - 2) / 2)}"/>` + (rh >= 12 && w > 34 ? `<text x="${i * SV_PPB + 7}" y="${yOf(nt.midi) + rh / 2 + 4}" font-size="${Math.min(11, rh - 4)}">${svNoteName(i)}</text>` : '') + `</g>`;
-  });
-  const fr = svHighwayFrame(W, H, dyn, stat, `Piano roll: ${tl.length} notes`, gut); SV.playX = fr.playX;
+  // falling notes onto a keyboard (falling-roll.js): one note per beat, so a note's start is its index times the beat
+  const p = sc.plan, tl = p.tl, beat = 60000 / sc.bpm;
+  const fr = fallBuild({ tl, bpm: sc.bpm, W, pre: 'sv', onsetMs: i => i * beat, beats: tl.length, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
+  SV.playY = fr.playY; SV.rollPpm = fr.ppm;
   $('scRoll').innerHTML = fr.svg; SV.hw = $('scRoll').querySelector('#svHw');
   SV.hwNodes = [...$('scRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
@@ -197,6 +185,7 @@ function svPaint() {
   SV.paintIdx = idx;
   if (v === 'staff') SV.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
   if (v === 'tab' || v === 'roll') SV.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`));
+  if (v === 'roll') fallLight($('scRoll'), idx >= 0 && idx < sc.tl.length ? sc.tl[idx].midi : null);
   if (v === 'staff' || v === 'board') {
     if (SV.neckDot) {
       const d = idx >= 0 && idx < sc.tl.length ? SV.dotAt[idx] : null;
@@ -251,8 +240,9 @@ function svFrame() {
   const v = svEffective(sc.plan.inst), busy = sc.running || demoIdx >= 0;
   if (v === 'tab' || v === 'roll') {
     if (!SV.hw) return;
-    const now = svNowMs(), ppm = SV_PPB / (60000 / sc.bpm);
-    SV.hw.setAttribute('transform', `translate(${(SV.playX - now * ppm).toFixed(1)} 0)`);
+    const now = svNowMs();
+    if (v === 'roll') SV.hw.setAttribute('transform', `translate(0 ${(SV.playY + now * SV.rollPpm).toFixed(1)})`);   // falling: later notes are higher, the note due now touches the keys
+    else SV.hw.setAttribute('transform', `translate(${(SV.playX - now * SV_PPB / (60000 / sc.bpm)).toFixed(1)} 0)`);
     if (busy || Math.abs(SV.hwCur) > 1) SV.raf = requestAnimationFrame(svFrame);
     return;
   }

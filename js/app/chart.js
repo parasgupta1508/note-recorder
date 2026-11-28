@@ -234,7 +234,8 @@ function drawFall() {
 
   // lanes + time grid
   for (let i = 0; i < used.length; i++) {
-    if (i % 2) { g2.fillStyle = 'rgba(255,255,255,.05)'; g2.fillRect(i * laneW, hdr, laneW, H - hdr); }
+    if ([1, 3, 6, 8, 10].includes(((used[i] % 12) + 12) % 12)) { g2.fillStyle = 'rgba(0,0,0,.28)'; g2.fillRect(i * laneW, hdr, laneW, H - hdr); }   // black-key lanes are darker
+    else if (i % 2) { g2.fillStyle = 'rgba(255,255,255,.05)'; g2.fillRect(i * laneW, hdr, laneW, H - hdr); }
     if (i) { g2.fillStyle = 'rgba(255,255,255,.12)'; g2.fillRect(Math.round(i * laneW), hdr, 1, H - hdr); }
   }
   let step = 0.1; for (const s of [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120]) { step = s; if (s * fps >= 46) break; }
@@ -255,7 +256,11 @@ function drawFall() {
     const h = Math.max(5, yBot - yTop), top = yBot - h, x = lane * laneW + (laneW - bw) / 2, past = end < now - 0.001;
     const isAct = e.start <= now && end >= now - 0.001, sel = i === recSel && !e.live, col = recColorOf(e);
     if (isAct) act.add(lane);
-    g2.globalAlpha = past ? 0.5 : 1; rrect(x, top, bw, h, Math.min(7, h / 2)); g2.fillStyle = col; g2.fill();
+    g2.globalAlpha = past ? 0.5 : 1; rrect(x, top, bw, h, Math.min(7, h / 2)); g2.fillStyle = col;
+    if (isAct) { g2.shadowColor = col; g2.shadowBlur = 16 * K; }                 // the sounding note glows
+    g2.fill(); g2.shadowBlur = 0;
+    { const gl = g2.createLinearGradient(x, 0, x + bw, 0); gl.addColorStop(0, 'rgba(255,255,255,.34)'); gl.addColorStop(.45, 'rgba(255,255,255,.05)'); gl.addColorStop(1, 'rgba(0,0,0,.2)'); rrect(x, top, bw, h, Math.min(7, h / 2)); g2.fillStyle = gl; g2.fill(); }   // gloss
+    rrect(x, top, bw, h, Math.min(7, h / 2));
     if (isAct || sel) { g2.lineWidth = 2; g2.strokeStyle = '#fff'; g2.stroke(); } else { g2.lineWidth = 1; g2.strokeStyle = 'rgba(255,255,255,.28)'; g2.stroke(); }
     if (e.vib && h > 22) {                                           // vibrato: a small wave down the bar (one note, not many)
       const amp = Math.min(bw * 0.28, 2 + e.vib.width / 7), per = Math.max(7, fps / e.vib.rate), y0 = Math.max(top + 3, hdr); g2.beginPath();
@@ -276,13 +281,14 @@ function drawFall() {
   const hf = Math.max(Math.round(12 * K), Math.min(Math.round(20 * K), Math.round(laneW * 0.34)));
   for (let i = 0; i < used.length; i++) {
     const lit = act.has(i), cx = i * laneW + laneW / 2, c = $('recColor').value === 'note' ? `hsl(${(((used[i] % 12) + 12) % 12) * 30},85%,62%)` : '#6c8dff';
-    if (lit) { rrect(i * laneW + 3, 4, laneW - 6, hdr - 9, 7); g2.fillStyle = c; g2.fill(); }
-    g2.font = `700 ${hf}px system-ui,sans-serif`; g2.fillStyle = lit ? '#05070b' : TXT; g2.fillText(nm(midiName(used[i])), cx, hdr / 2 + hf * 0.35, laneW - 4);
+    const blk = [1, 3, 6, 8, 10].includes(((used[i] % 12) + 12) % 12);           // each lane header is a piano key: white or black, lit while it sounds
+    rrect(i * laneW + 2, 3, laneW - 4, hdr - 7, 6); g2.fillStyle = lit ? c : blk ? '#222b42' : '#e9eef9'; if (lit) { g2.shadowColor = c; g2.shadowBlur = 12 * K; } g2.fill(); g2.shadowBlur = 0;
+    g2.font = `700 ${hf}px system-ui,sans-serif`; g2.fillStyle = lit ? '#05070b' : blk ? TXT : '#2b3350'; g2.fillText(nm(midiName(used[i])), cx, hdr / 2 + hf * 0.35, laneW - 6);
   }
 
   // the "now" line
   const ncol = recording ? '#ef4444' : '#22d3ee';
-  g2.fillStyle = ncol; g2.fillRect(0, nowY - 1, Wc, 2);
+  g2.fillStyle = ncol; g2.shadowColor = ncol; g2.shadowBlur = 10 * K; g2.fillRect(0, nowY - 1, Wc, 2); g2.shadowBlur = 0;
   g2.beginPath(); g2.moveTo(0, nowY - 6); g2.lineTo(8, nowY); g2.lineTo(0, nowY + 6); g2.fill();
   syncCtl(now, len);
 }

@@ -14,7 +14,7 @@
 /* (scoped to this screen: these classes are shared with the Scale drills, whose gradients have other ids) */
 #tab-piece .neckbox .board{fill:url(#pwWood)} #tab-piece .neckbox .str{stroke:url(#pwStr)}
 #tab-piece .neckbox #pwDot{filter:drop-shadow(0 0 7px var(--sv-cy))} #tab-piece .neckbox #pwDot .on{fill:var(--sv-cy);stroke:#fff;stroke-width:2.5} #tab-piece .neckbox #pwDot .ring{fill:none;stroke:var(--sv-cy);stroke-width:2;opacity:.55} #tab-piece .neckbox #pwDot text{fill:#06202a;font-weight:800}
-#tab-piece .rollbox .hn rect{fill:url(#pwBlue)} #tab-piece .rollbox .hn.ok rect{fill:url(#pwOk)} #tab-piece .rollbox .hn.close rect{fill:url(#pwClose)} #tab-piece .rollbox .hn.bad rect{fill:url(#pwBad)} #tab-piece .rollbox .hn.cur.pend rect{fill:url(#pwCurG)}
+/* the Piano roll (falling notes) is styled in falling.css */
 
 /* ---------- nothing chosen yet: only the source picker (and the part list) ---------- */
 #pzPlayer.pp-pick #pzVisTitle,#pzPlayer.pp-pick .pp-opt,#pzPlayer.pp-pick .pl-tools,#pzPlayer.pp-pick .visual,#pzPlayer.pp-pick .pl-bar,#pzPlayer.pp-pick .pl-foot,#pzPlayer.pp-pick #pzResult,#pzPlayer.pp-pick #pzMsg{display:none}

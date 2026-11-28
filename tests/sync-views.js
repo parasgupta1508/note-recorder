@@ -30,11 +30,11 @@ srv.listen(0, async () => {
       const frames = []; let on = true;
       const tick = () => { if (!on) return;
         const g = document.querySelector('#' + (view === 'tab' ? 'scTab' : 'scRoll') + ' g.hn.cur'), line = document.querySelector('#' + (view === 'tab' ? 'scTab' : 'scRoll') + ' line.play');
-        let x = null, px = null; if (g && line) { const r = g.querySelector('rect').getBoundingClientRect(), pr = line.getBoundingClientRect(); x = view === 'tab' ? r.left + r.width / 2 : r.left; px = pr.left + pr.width / 2; }
-        const nodes = [...document.querySelectorAll('#' + (view === 'tab' ? 'scTab' : 'scRoll') + ' g.hn')].map(n => n.querySelector('rect').getBoundingClientRect().left);
+        let x = null, px = null; if (g && line) { const r = g.querySelector('rect').getBoundingClientRect(), pr = line.getBoundingClientRect(); x = view === 'tab' ? r.left + r.width / 2 : r.bottom; px = view === 'tab' ? pr.left + pr.width / 2 : pr.top + pr.height / 2; }   // roll: a falling note's bottom edge meets the hit line
+        const nodes = [...document.querySelectorAll('#' + (view === 'tab' ? 'scTab' : 'scRoll') + ' g.hn')].map(n => view === 'tab' ? n.querySelector('rect').getBoundingClientRect().left : n.querySelector('rect').getBoundingClientRect().bottom);
         frames.push({ t: c.currentTime, f: svPosF(), glow: g ? +g.dataset.i : -1, x, px, n0: nodes[0], n1: nodes[1] }); requestAnimationFrame(tick); };
       start(); tick(); await sleep(ms); on = false;
-      out[name] = { frames, n: sc.tl.length, beat: 60 / sc.bpm, ppb: SV_PPB };
+      out[name] = { frames, n: sc.tl.length, beat: 60 / sc.bpm, ppb: view === 'tab' ? SV_PPB : FL_PPB };
     }
     listening = true; stream = { getTracks() { return []; } }; sc.calibAt = performance.now(); $('scBpm').value = 120; $('scBpm').dispatchEvent(new Event('change')); setMode('tempo'); $('scBpm').value = 120;
     await record('tab-tempo', 'tab', () => { CAL.hwMs = 0; CAL.totalMs = 0; CAL.at = Date.now(); startScale(); }, 11500); stopScale(); await sleep(400);

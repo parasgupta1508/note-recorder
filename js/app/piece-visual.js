@@ -145,22 +145,10 @@ function pwBuildTab(W) {
   PW.hwNodes = [...$('pzTab').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
 function pwBuildRoll(W) {
-  const p = PE.plan, tl = p.tl, lo = Math.min(...tl.map(n => n.midi)) - 1, hi = Math.max(...tl.map(n => n.midi)) + 1, n = hi - lo + 1, rh = Math.max(10, Math.min(20, Math.floor(300 / n))), top = 14, H = n * rh + top + 6, gut = 44;
-  const yOf = m => top + (hi - m) * rh, black = m => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
-  let stat = '', dyn = '', keys = '', bk = '';
-  for (let m = lo; m <= hi; m++) {
-    stat += `<rect class="rr${black(m) ? ' blk' : ''}" x="${gut}" y="${yOf(m)}" width="${W}" height="${rh}"/>`;
-    if (black(m)) bk += `<rect class="gk blk" x="0" y="${yOf(m) + 1}" width="${gut * 0.6}" height="${rh - 2}" rx="2"/>`;
-    else keys += `<rect class="gk" x="0" y="${yOf(m)}" width="${gut}" height="${rh}"/>` + (rh >= 11 || m % 12 === 0 ? `<text class="sn" x="${gut - 4}" y="${yOf(m) + rh - 3.5}" text-anchor="end" font-size="${Math.min(11, rh - 2)}">${pwSharp(midiName(m))}</text>` : '');
-  }
-  stat += keys + bk;
-  const ppm = PW_PPB / (60000 / PE.bpm);
-  for (let b = 0; b < pwBeats(); b++) dyn += `<line class="bt" x1="${b * PW_PPB}" x2="${b * PW_PPB}" y1="${top}" y2="${H - 6}"/>`;
-  tl.forEach((nt, i) => {
-    const w = Math.max(10, nt.durationMs * ppm - 3), x = pwBeatAt(tl, i) * PW_PPB;
-    dyn += `<g class="hn" data-i="${i}"><rect x="${x}" y="${yOf(nt.midi) + 1}" width="${w}" height="${rh - 2}" rx="${Math.min(6, (rh - 2) / 2)}"/>` + (rh >= 12 && w > 34 ? `<text x="${x + 7}" y="${yOf(nt.midi) + rh / 2 + 4}" font-size="${Math.min(11, rh - 4)}">${pwNoteName(i)}</text>` : '') + `</g>`;
-  });
-  const fr = pwHighwayFrame(W, H, dyn, stat, `Piano roll: ${tl.length} notes`, gut); PW.playX = fr.playX;
+  // falling notes onto a keyboard (falling-roll.js): a note starts on its own beat
+  const p = PE.plan, tl = p.tl, beat = 60000 / PE.bpm;
+  const fr = fallBuild({ tl, bpm: PE.bpm, W, pre: 'pw', onsetMs: i => pwBeatAt(tl, i) * beat, beats: pwBeats(), name: pwNoteName, sharp: pwSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
+  PW.playY = fr.playY; PW.rollPpm = fr.ppm;
   $('pzRoll').innerHTML = fr.svg; PW.hw = $('pzRoll').querySelector('#pwHw');
   PW.hwNodes = [...$('pzRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
@@ -189,6 +177,7 @@ function pwPaint() {
   if (v === 'staff' && PW.eng) pgPaint(idx, grade);   // the engraved staff (piece-engrave.js)
   else if (v === 'staff') PW.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
   if (v === 'tab' || v === 'roll') PW.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`));
+  if (v === 'roll') fallLight($('pzRoll'), idx >= 0 && idx < PE.tl.length ? PE.tl[idx].midi : null);
   if (v === 'staff' || v === 'board') {
     if (PW.neckDot) {
       const d = idx >= 0 && idx < PE.tl.length ? PW.dotAt[idx] : null;
@@ -238,8 +227,9 @@ function pwFrame() {
   const v = pwEffective(PE.plan.inst);
   if (v === 'tab' || v === 'roll') {
     if (!PW.hw) return;
-    const now = pwNowMs(), ppm = PW_PPB / (60000 / PE.bpm);
-    PW.hw.setAttribute('transform', `translate(${(PW.playX - now * ppm).toFixed(1)} 0)`);
+    const now = pwNowMs();
+    if (v === 'roll') PW.hw.setAttribute('transform', `translate(0 ${(PW.playY + now * PW.rollPpm).toFixed(1)})`);   // falling: later notes are higher, the note due now touches the keys
+    else PW.hw.setAttribute('transform', `translate(${(PW.playX - now * PW_PPB / (60000 / PE.bpm)).toFixed(1)} 0)`);
     if (busy || Math.abs(PW.hwCur) > 1) PW.raf = requestAnimationFrame(pwFrame);
     return;
   }
