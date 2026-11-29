@@ -124,3 +124,5 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 - Google sign-in: put the owner client ID in DRV_CLIENT_ID (js/app/drive.js); then players only tap Sign in with Google.
 - Drive v124: uploads are renamed and filed as Pieces/<Instrument>/<Title>.<ext> with an owner tag; player folders made on add; reset/remove clears Drive history; list refreshes on return. Untested against real Drive. Ideas: piece runs keyed by player, Drive recordings, piece-score graphs.
 - Progress > Piece scores view added (js/app/piece-progress.js). Piece runs were already keyed by player (p). Not yet checked in a browser with real piece runs.
+- Later: Free record "Save to Drive" (recordings into Players/<name>/Recordings/, manual save because files are large); weekly backup file in Drive (also covers favourites and tags).
+- Later (maybe): use a paired MIDI as the sound for Hear piece in Piece practice (today Hear piece always plays the score notes; the MIDI is used only by the Drive Listen button).
