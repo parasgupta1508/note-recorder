@@ -130,3 +130,5 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 - Later: Free record Save to Drive; weekly backup file in Drive. (Dropped: paired MIDI for Hear piece, not worth the timing risk.)
 - Menu v127: Scale drills, Piece practice, Add pieces first. Chooser pop-up with Score/MIDI/Scale filters (Audio chip disabled until audio import exists). Not looked at by eye yet.
 - Chooser is Google Drive + This device only (v135). Dormant: the browser library list, generated scales, favourites and tags (Settings > Piece tags is now unused); remove or revive later. Maybe: save generated scales and arpeggios to Google Drive as MusicXML (js/core/scale-xml.js) if wanted.
+
+- [ ] Scale Trainer: keep its per-scale progress (tuner-trainer-v1) in the backup file, and show the best clean tempo per scale in Progress.

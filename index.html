@@ -174,10 +174,15 @@
           <div class="pl-tools">
             <label class="pl-pick" title="Instrument"><select id="scInst" aria-label="Instrument"></select></label>
             <button id="scRandom" class="sec" type="button" aria-label="Random scale" title="Pick a random root, scale and span, like an exam prompt">🎲 Random</button>
-            <label class="pl-loop" title="Keep going: start the scale again after each pass and keep scoring"><input type="checkbox" id="scRepeat" checked><span>🔁 Loop</span></label>
+            <button id="scTrainer" class="sec pl-train" type="button" aria-pressed="false" title="Trainer: starts the scale slow, plays it pass after pass and raises the BPM when you play it clean (or lowers it when it is too fast)">🎯 Trainer</button><input type="checkbox" id="scRepeat" hidden aria-hidden="true">
             <div class="pl-bpm" title="Tempo"><button id="bpmDn" class="sec" aria-label="Slower">−</button><input id="scBpm" type="number" value="80" min="30" max="240" inputmode="numeric" aria-label="Tempo in BPM"><span>BPM</span><button id="bpmUp" class="sec" aria-label="Faster">+</button></div>
             <button id="metro" class="sec" aria-label="Metronome" title="Click track">♩ Click</button>
             <button id="drone" class="sec" aria-label="Tonic drone" title="Plays the scale's first note as a quiet continuous drone. Use headphones so the microphone does not hear it.">𝅘𝅥 Drone</button>
+          </div>
+          <div class="pl-train-box" id="scTrBox" hidden>
+            <label class="field"><span>Goal BPM</span><input id="scTrGoal" type="number" value="120" min="30" max="240" inputmode="numeric"></label>
+            <label class="field"><span>Speed up by</span><select id="scTrStep"><option value="2">2 BPM</option><option value="4" selected>4 BPM</option><option value="6">6 BPM</option><option value="8">8 BPM</option><option value="10">10 BPM</option></select></label>
+            <div class="hint2">Two clean passes in a row (85% in tune) speed it up. Two weak passes (under 55%) slow it down.</div>
           </div>
           <div class="pl-sel">
             <label class="field"><span>Root</span><select id="scRoot"></select></label>
@@ -200,6 +205,7 @@
           <div id="scStaff" class="staffbox"></div><div id="scEngBox" class="engbox" hidden><div id="scEng" class="eng"></div><div id="scEngCur" class="engcur"></div></div><div id="scEngMsg" class="hint2" role="status"></div><div id="scTab" class="tabbox" hidden></div><div id="scNeck" class="neckbox"></div><div id="scRoll" class="rollbox" hidden></div>
         </div>
         <div class="pl-bar"><i id="scProgFill"></i></div>
+        <div id="scTrBar" class="tr-bar" role="status" hidden></div>
         <!-- the result of the run, the first thing seen when a scale ends -->
         <div id="scResult" class="result" hidden aria-live="polite"></div>
         <div class="beats" id="beats" aria-hidden="true"></div>
@@ -536,6 +542,7 @@
 <script src="js/core/scoring.js"></script>
 <script src="js/core/evaluation.js"></script>
 <script src="js/core/history.js"></script>
+<script src="js/core/trainer.js"></script>
 <script src="js/core/perf-synth.js"></script>
 <script src="js/core/sampler.js"></script>
 <script src="js/core/coach.js"></script>
@@ -581,6 +588,7 @@
 <script src="js/app/player-chrome.js"></script>
 <script src="js/app/scale-visual.js"></script>
 <script src="js/app/scale-history.js"></script>
+<script src="js/app/trainer.js"></script>
 <script src="js/app/speaker-test.js"></script>
 <script src="js/app/speaker-piece.js"></script>
 <script src="js/app/piece-visual.js"></script>

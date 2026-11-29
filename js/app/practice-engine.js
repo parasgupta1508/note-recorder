@@ -16,7 +16,7 @@ function applyLimits() {
 function droneRetune() { if (typeof DRONE !== 'undefined' && DRONE.on) droneSet(droneMidiFor(planNow().start)); }
 
 function resetPractice() {
-  finalizeHold(); clearTimeout(sc.countTimer); clearTimeout(sc.runTimer); sc.runPass = 0; sc.pass = 1; sc.passes = []; clearResult();
+  finalizeHold(); clearTimeout(sc.countTimer); clearTimeout(sc.runTimer); clearTimeout(sc.trainTimer); sc.runPass = 0; sc.pass = 1; sc.passes = []; clearResult();
   const p = planNow(); sc.plan = p; sc.tl = p.tl; sc.seq = p.tl.map(n => n.midi); sc.bpm = p.bpm; sc.label = null;
   sc.pos = 0; sc.grades = []; sc.attempts = []; sc.wrong = 0; sc.running = false; sc.slots = []; sc.slotAt = {}; sc.clock = null; sc.waitFrames = []; sc.waitOk = 0; sc.devHist = [];
   liveBuf = []; liveC = []; silentFrames = 99; det.cur = null; det.lastMidi = null;
@@ -62,7 +62,7 @@ function startScale() {
 }
 function stopScale() {                       // stops the demo and/or the practice run and returns to "Start practice"
   const was = sc.running || demoIdx >= 0;
-  stopDemo(); clearTimeout(sc.countTimer); stopMetro(); finalizeHold();
+  stopDemo(); clearTimeout(sc.countTimer); clearTimeout(sc.trainTimer); stopMetro(); finalizeHold();
   sc.running = false; det.cur = null; det.lastMidi = null; liveBuf = []; sc.clock = null;
   $('scStart').textContent = 'Start practice';
   setMsg(was ? 'Stopped — press Start practice to begin again' : '');
@@ -93,14 +93,20 @@ function endPass(note) {
   const tl = sc.tl, done = sc.attempts.filter(x => x.pass === sc.pass && x.played === x.expected), n = done.filter(x => x.grade === 'In tune').length;
   const wr = sc.attempts.filter(x => x.pass === sc.pass && /^Wrong/.test(x.grade)).length, pct = 100 * n / (tl.length + wr);   // wrong notes count against the pass
   sc.passes.push({ pct }); savePass(pct); queueRun();
-  if ($('scRepeat').checked) {                       // loop: the next pass starts one bar after the end of this grid; the scorecard keeps growing
+  const tr = typeof trainerPass === 'function' ? trainerPass(pct) : null;   // Scale Trainer: null when it is off; otherwise it has already set the next tempo
+  if (tr && (tr.action === 'up' || tr.action === 'down')) {   // a new tempo needs a new grid: stop here and start again (with its count-in) at the new BPM
+    sc.running = false; $('scStart').textContent = 'Start practice'; if (!sc.clickAfter) stopMetro();
+    setMsg(`${tr.msg} Starting again in a moment (Stop to cancel)`, 'ok'); renderScale(); renderSummary(); renderCard();
+    clearTimeout(sc.trainTimer); sc.trainTimer = setTimeout(() => { if (TR.on && !sc.running) startScale(); }, 2500); return;
+  }
+  if (tr ? tr.action === 'stay' : $('scRepeat').checked) {   // keep going: the next pass starts one bar after the end of this grid; the scorecard keeps growing
     if (sc.mode === 'tempo' && sc.clock != null) sc.clock += (tl.length + sigBeats()) * 60 / sc.bpm;
-    setMsg(`Pass ${sc.pass} done — ${pct.toFixed(0)}% in tune. ${sc.mode === 'tempo' ? 'Next pass starts after one bar of clicks' : 'Play the first note to start pass ' + (sc.pass + 1)}`, 'ok');
+    setMsg(tr ? tr.msg : `Pass ${sc.pass} done — ${pct.toFixed(0)}% in tune. ${sc.mode === 'tempo' ? 'Next pass starts after one bar of clicks' : 'Play the first note to start pass ' + (sc.pass + 1)}`, 'ok');
     sc.pass++; sc.pos = 0; sc.grades = []; sc.waitFrames = []; sc.waitOk = 0; renderScale(); renderSummary(); renderCard(); return;
   }
   sc.running = false; $('scStart').textContent = 'Start practice';
   if (sc.mode === 'tempo' && !sc.clickAfter) stopMetro();
-  setMsg(note ? `${note} — ${pct.toFixed(0)}% in tune` : `Scale complete — ${pct.toFixed(0)}% in tune`, 'ok'); renderScale(); renderSummary(); renderCard();
+  setMsg(tr ? tr.msg : note ? `${note} — ${pct.toFixed(0)}% in tune` : `Scale complete — ${pct.toFixed(0)}% in tune`, 'ok'); renderScale(); renderSummary(); renderCard();
 }
 function onAttempt(a) {
   if (!sc.running || demoIdx >= 0 || sc.pos >= sc.seq.length) return;
@@ -194,7 +200,7 @@ function startDemo() {
 $('scDemo').onclick = () => { if (demoIdx >= 0) stopDemo(); else startDemo(); };
 $('scStart').onclick = startScale;
 $('scStop').onclick = stopScale;
-function settingsChanged() { applyLimits(); stopDemo(); resetPractice(); renderScale(); renderCard(); renderAnalysis(); droneRetune(); }
+function settingsChanged() { if (typeof trSync === 'function') trSync(); applyLimits(); stopDemo(); resetPractice(); renderScale(); renderCard(); renderAnalysis(); droneRetune(); }
 ['scInst', 'scRoot', 'scType', 'scSpan', 'scBow', 'scPos'].forEach(id => $(id).onchange = settingsChanged);
 $('scRandom').onclick = () => {
   const inst = $('scInst').value, pos = $('scPos').value, p = randomPrompt(Math.random, EXAM_SCALES.basic, MAX_SPAN);
@@ -205,6 +211,7 @@ $('drone').onclick = () => droneToggle();
 function setMode(m, quiet) {
   if (sc.running || demoIdx >= 0) stopScale();
   sc.mode = m === 'wait' ? 'wait' : 'tempo';
+  if (sc.mode === 'wait' && typeof trOff === 'function') trOff();   // the trainer is about tempo: Wait has none
   document.querySelectorAll('#scMode button').forEach(b => { const on = b.dataset.mode === sc.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   if (!quiet) savePrefs();
 }

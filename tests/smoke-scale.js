@@ -110,6 +110,13 @@ document.querySelector('#anMode button[data-m=prog]').click(); showTab('scale');
 ck('backup keeps runs and refuses junk',runsClean(runsOf(profile),profile).length===runsOf(profile).length&&runsClean([{},{t:1,total:5,notes:[],type:'nope'}],'x').length===0);
 ck('wait: octave glitch frames never move or fail the target',(function(){startScale();var p0=sc.pos;for(var k=0;k<30;k++){var tt=k/60,f=fq(sc.seq[0],1200);liveScaleFrame(f,tt)}return sc.pos===p0&&sc.wrong===0})());
 stopScale();
+// ---- Scale Trainer: replaces the Loop switch, starts slow, takes over the tempo from the passes
+setMode('tempo'); ck('Loop switch is replaced by a Trainer button',!document.querySelector('#tab-scale .pl-loop')&&!!$('scTrainer')&&$('scRepeat').hidden);
+trSet(true); ck('trainer on: slow start, bar and goal shown',TR.on&&+$('scBpm').value===60&&!$('scTrBar').hidden&&/goal 120/.test($('scTrBar').textContent)&&!$('scTrBox').hidden);
+startScale(); sc.calibAt=performance.now(); endPass('x'); ck('a weak pass at the trainer tempo plays again, not stopped',sc.running&&sc.pass===2&&+$('scBpm').value===60);
+endPass('x'); ck('two weak passes: tempo comes down a step and a restart is queued',!sc.running&&+$('scBpm').value===56&&!!sc.trainTimer&&/Starting again/.test($('scMsg').textContent));
+stopScale(); ck('Stop cancels the queued restart',sc.running===false);
+setMode('wait'); ck('Wait mode switches the trainer off',!TR.on&&$('scTrBar').hidden); setMode('tempo');
 // ---- Hear scale and drone
 refPlay(sc.tl,{delay:0.05}); ck('Hear scale schedules from the timeline',REF.playing); refStop(); ck('Hear scale stops',!REF.playing);
 droneToggle(true); ck('drone starts',DRONE.on&&DRONE.nodes.length===3); droneToggle(false); ck('drone stops',!DRONE.on);
