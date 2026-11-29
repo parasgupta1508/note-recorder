@@ -92,8 +92,8 @@ function peStopDemo() {
 }
 function peDemo() {
   if (!ppActive()) return; peFinalize(); const p = ppPlan(); PE.plan = p; PE.tl = p.tl; PE.seq = p.tl.map(n => n.midi); PE.bpm = p.bpm;
-  const at = getCtx().currentTime + 0.08;   // one time for the first note, the click and the cursor
-  if (PE.click) peClickPass(at, 0, p.beats);
+  const base = getCtx().currentTime + 0.08, at = base + p.sig * 60 / p.bpm;   // one bar of count-in clicks, then the first note, the click and the cursor share `at`
+  peClickPass(base, p.sig, PE.click ? p.beats : 0);
   const mute = typeof ppHearBegin === 'function' ? ppHearBegin(at) : false;   // every chosen part and staff (treble and bass) is heard; the line is muted only when its staff is switched off
   PE.demo = 0; PW.demoT0 = at;
   refPlay(p.tl, { at, inst: p.inst, mute, onNote: i => { PE.demo = i; }, onEnd: peStopDemo });

@@ -185,8 +185,8 @@ function stopDemo() {
 }
 function startDemo() {
   finalizeHold(); const p = planNow(); sc.plan = p; sc.tl = p.tl; sc.seq = p.tl.map(n => n.midi); sc.bpm = p.bpm; sc.label = null;
-  const at = getCtx().currentTime + 0.08;    // one time for the first note, the click and the cursor
-  if (metroOn) startMetro(at);
+  const c = getCtx(), base = c.currentTime + 0.08, wasOn = metroOn, at = base + sigBeats() * 60 / sc.bpm;   // one bar of count-in clicks, then the first note, the click and the cursor share `at`
+  sc.clickAfter = wasOn; startMetro(base); sc.countEnd = wasOn ? null : at;   // the click stops after the count-in when it was off
   demoIdx = 0; SV.demoT0 = at; $('scDemo').textContent = '■ Stop demo';   // the audio clock time of the first note: the cursor glides on it
   refPlay(p.tl, { at, inst: p.inst, onNote: i => { demoIdx = i; renderScale(); }, onEnd: stopDemo });
   renderScale();
