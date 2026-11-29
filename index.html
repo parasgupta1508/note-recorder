@@ -86,11 +86,10 @@
         <!-- one slim line with the piece; then the command bar (the same bar and display chrome as the Scale drills, js/app/player-chrome.js) and the display -->
         <div class="pl-head">
           <div class="pz-pick"><button type="button" id="ppChange" aria-haspopup="dialog" title="Choose a piece from Google Drive or from this device">🎼 Select piece ▾</button><input id="pzQuick" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off"></div>
-          <div class="pl-id pz-id"><b id="ppTitle">No piece selected</b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
+          <div class="pl-id pz-id"><b id="ppTitle"></b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
         </div>
         <input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
         <div class="hint2" id="ppMsg" role="status" aria-live="polite"></div>
-        <div class="pz-empty" id="pzEmpty"><b>No piece selected</b><span>Tap <b>Select piece</b> to choose one from Google Drive or from this device, or type in the search bar. New pieces are added under <b>Add pieces</b>.</span></div>
         <div id="ppLoaded" hidden>
           <div id="ppParts" class="pp-parts" role="radiogroup" aria-label="Available parts" hidden></div>
         </div>

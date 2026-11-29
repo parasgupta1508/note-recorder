@@ -136,3 +136,6 @@
 .pz-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;margin-bottom:6px} .pz-pick #ppChange{min-height:44px;padding:8px 16px;font-weight:650} .pz-pick #pzQuick{flex:1 1 180px;min-width:0;min-height:44px;padding:8px 14px;border-radius:12px;font-size:15px}
 .pz-empty{display:none;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:40px 16px;margin-top:8px;border:1px dashed var(--line);border-radius:14px;color:var(--mut)} .pz-empty b{color:var(--fg,inherit);font-size:16px}
 #pzPlayer.pp-pick .pz-empty{display:flex}
+
+/* the command bar (Start practice, Hear, Stop, Options) is the top row, as in the Scale drills; the piece picker sits under it */
+#pzPlayer .pl-cmd{order:-2} #pzPlayer .pl-head{order:-1}
