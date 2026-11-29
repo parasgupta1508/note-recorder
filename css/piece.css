@@ -112,8 +112,7 @@
 .pp-opt .pp-opts{margin-top:8px} #pzPlayer.fs .pp-opt{display:none}
 
 /* the card is a grid: its children must be allowed to shrink, or a long title widens the whole card on a phone */
-#pzPlayer>*{min-width:0} .pz-id{flex:1 1 220px;max-width:100
-/* the card is a grid: its children must be allowed to shrink, or a long title widens the whole card on a phone */
+#pzPlayer>*{min-width:0} .pz-id{flex:1 1 220px;max-width:100%}
 #pzPlayer>*{min-width:0} .pz-id{flex:1 1 220px;max-width:100%}
 
 /* Piece practice uses the shared command bar and display chrome (scale.css: .pl-cmd, .pl-pop, .pl-fs; js/app/player-chrome.js). Only what is the piece's own is here. */
@@ -126,7 +125,7 @@
 .pc-tabs{display:flex;margin-bottom:6px}.pc-tabs button{flex:1}.pc-src{margin-left:auto}.pv-row .seg{flex-wrap:wrap}
 
 /* ---------- the piece chooser pop-up (Piece practice > Choose a piece) ---------- */
-#pcPop{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:12px;background:rgba(5,7,12,.82);overflow:auto}
+#pcPop{position:fixed;inset:0;z-index:300;display:flex;align-items:flex-start;justify-content:center;padding:12px;background:rgba(5,7,12,.82);overflow:auto}
 #pcPop.hide{display:none}
 .pc-pop{width:100%;max-width:700px;margin:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .pc-pop-h{display:flex;align-items:center;justify-content:space-between;gap:10px} .pc-pop-h h2{margin:0;font-size:20px}
