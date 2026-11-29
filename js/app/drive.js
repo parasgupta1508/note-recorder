@@ -50,7 +50,7 @@ async function driveFetch(url, opt, retry) {
   if (!r.ok) throw new Error('Google Drive said ' + r.status + '.');
   return r;
 }
-const driveQ = q => DRV_API + '/files?fields=files(id,name,modifiedTime)&pageSize=200&orderBy=name&q=' + encodeURIComponent(q);
+const driveQ = q => DRV_API + '/files?fields=files(id,name,mimeType,modifiedTime,appProperties)&pageSize=200&orderBy=name&q=' + encodeURIComponent(q);
 const driveEsc = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 // ---- folders
@@ -67,7 +67,7 @@ async function driveEnsure() {
 }
 
 // ---- pieces
-// A song is a folder (Pieces/Canon in D/violin.mxl) or a name before " - " (Canon in D - violin.mxl). A .mid and a .mxl/.musicxml/.xml with the same name in the same
+// Files are filed by the app as Pieces/<Instrument>/<Title>.<ext>. A song's title is its file name (or the part before " - "). A .mid and a .mxl/.musicxml/.xml with the same name in the same
 // folder are one version: the score is practised, the MIDI is listened to. A MIDI with no score is "listen only".
 const DRV_SCORE = /\.(mxl|musicxml|xml)$/i, DRV_MIDI = /\.midi?$/i, DRV_FOLDER = 'application/vnd.google-apps.folder';
 async function driveKids(folder) { return (await (await driveFetch(driveQ(`'${folder}' in parents and trashed=false`))).json()).files; }
@@ -78,18 +78,18 @@ async function driveList() {
   const songs = new Map();
   for (const f of raw.filter(f => DRV_EXT.test(f.name))) {
     const base = f.name.replace(DRV_EXT, '').trim(), cut = base.lastIndexOf(' - ');
-    const song = f.dir || (cut > 0 ? base.slice(0, cut).trim() : base), ver = f.dir ? base : (cut > 0 ? base.slice(cut + 3).trim() : ''), key = f.dir + '|' + base.toLowerCase();
+    const song = cut > 0 ? base.slice(0, cut).trim() : base, ver = [f.dir, cut > 0 ? base.slice(cut + 3).trim() : ''].filter(Boolean).join(' · '), key = f.dir + '|' + base.toLowerCase();
     const S = songs.get(song.toLowerCase()) || { song, vers: new Map() }; songs.set(song.toLowerCase(), S);
-    const V = S.vers.get(key) || { name: ver || 'Score', xml: null, mid: null }; S.vers.set(key, V);
+    const V = S.vers.get(key) || { name: ver || 'Score', xml: null, mid: null, by: (f.appProperties && f.appProperties.owner) || '' }; S.vers.set(key, V);
     if (DRV_MIDI.test(f.name)) V.mid = f; else V.xml = f;
   }
   DRV.songs = [...songs.values()].sort((x, y) => x.song.localeCompare(y.song)).map(S => ({ song: S.song, vers: [...S.vers.values()].sort((x, y) => x.name.localeCompare(y.name)) }));
-  DRV.files = raw.filter(f => DRV_EXT.test(f.name)); driveRenderSel(); return DRV.files;
+  DRV.files = raw.filter(f => DRV_EXT.test(f.name)); DRV.multi = new Set(DRV.songs.flatMap(S => S.vers.map(V => V.by)).filter(Boolean)).size > 1; driveRenderSel(); return DRV.files;
 }
 const driveInst = n => (/violin|fiddle/i.test(n) ? 'violin' : /guitar/i.test(n) ? 'guitar' : /ukulele|uke/i.test(n) ? 'ukulele' : /piano|keys/i.test(n) ? 'piano' : '');
 function driveRenderSel() {
   const s = $('drvSel'); if (!s) return; s.hidden = $('drvAdd').hidden = !driveConnected(); $('drvPick').hidden = true; if (!DRV.songs) DRV.songs = [];
-  s.innerHTML = `<option value="">☁ Drive pieces (${DRV.songs.length})</option>` + DRV.songs.map((S, i) => `<optgroup label="${pcEsc(S.song)}">` + S.vers.map((V, j) => `<option value="${i}|${j}">${pcEsc(S.song + (S.vers.length > 1 || V.name !== 'Score' ? ' — ' + V.name : ''))}${V.xml ? '' : ' (listen only)'}</option>`).join('') + '</optgroup>').join('') + '<option value="~refresh">↻ Refresh list</option>';
+  s.innerHTML = `<option value="">☁ Drive pieces (${DRV.songs.length})</option>` + DRV.songs.map((S, i) => `<optgroup label="${pcEsc(S.song)}">` + S.vers.map((V, j) => `<option value="${i}|${j}">${pcEsc(S.song + (S.vers.length > 1 || V.name !== 'Score' ? ' — ' + V.name : ''))}${V.xml ? '' : ' (listen only)'}${V.by && DRV.multi ? ' · ' + pcEsc(V.by) : ''}</option>`).join('') + '</optgroup>').join('') + '<option value="~refresh">↻ Refresh list</option>';
 }
 async function driveBytes(f) { return new Uint8Array(await (await driveFetch(DRV_API + '/files/' + f.id + '?alt=media')).arrayBuffer()); }
 function driveChoose(i, j) {
@@ -113,16 +113,21 @@ async function driveGo(listen) {
 }
 
 // ---- history: one history.json per player, merged both ways (a run is identified by its time)
-async function driveHistFile(create) {
+async function driveHistFileFor(player) {
   await driveEnsure();
-  const players = await driveFolder('Players', DRV.root), who = await driveFolder((typeof profile !== 'undefined' && profile) || 'Player', players);
+  const players = await driveFolder('Players', DRV.root), who = await driveFolder(player || 'Player', players);
   const got = (await (await driveFetch(driveQ(`name='history.json' and '${who}' in parents and trashed=false`))).json()).files;
   return { who, id: got && got[0] ? got[0].id : '' };
+}
+const driveHistFile = () => driveHistFileFor((typeof profile !== 'undefined' && profile) || 'Player');
+async function driveWriteHist(f, obj) {
+  const meta = JSON.stringify(f.id ? {} : { name: 'history.json', parents: [f.who], mimeType: 'application/json' }), bd = 'tnr' + Date.now();
+  await driveFetch(`${DRV_UP}/files${f.id ? '/' + f.id : ''}?uploadType=multipart&fields=id`, { method: f.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: `--${bd}\r\nContent-Type: application/json\r\n\r\n${meta}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(obj)}\r\n--${bd}--` });
 }
 const driveMerge = (a, b) => { const m = new Map(); for (const r of (a || []).concat(b || [])) if (r && Number.isFinite(+r.t) && !m.has(r.t + '|' + (r.sid || r.type || ''))) m.set(r.t + '|' + (r.sid || r.type || ''), r); return [...m.values()].sort((x, y) => x.t - y.t); };
 async function driveSync() {
   if (!driveConnected() || DRV.busy || !navigator.onLine) return;
-  DRV.busy = true;
+  DRV.busy = true; await (DRV.q || Promise.resolve());
   try {
     driveStatus('Syncing history…');
     const player = (typeof profile !== 'undefined' && profile) || '';
@@ -132,9 +137,7 @@ async function driveSync() {
     const newScale = scale.filter(r => !myScale.some(x => x.t === r.t));   // runs this device had not seen yet
     newScale.forEach(r => { RUNS = histAdd(RUNS, r); }); if (newScale.length) { if (RUNS_LS) lsSet(RUNS_KEY, RUNS); else runsTx('readwrite', st => { newScale.forEach(r => st.add(r)); }).catch(runsPersistFail); if (typeof renderAnalysis === 'function') renderAnalysis(); }
     if (piece.length > myPiece.length) { try { localStorage.setItem(PE_RUNS_KEY, JSON.stringify(driveMerge(peRuns().filter(r => !(!r.p || r.p === player)), []).concat(piece).slice(-120))); } catch {} }
-    const body = JSON.stringify({ v: 1, player, saved: Date.now(), scale: scale.map(r => { const c = Object.assign({}, r); delete c.id; return c; }), piece });
-    const meta = JSON.stringify(f.id ? {} : { name: 'history.json', parents: [f.who], mimeType: 'application/json' }), bd = 'tnr' + Date.now();
-    await driveFetch(`${DRV_UP}/files${f.id ? '/' + f.id : ''}?uploadType=multipart&fields=id`, { method: f.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: `--${bd}\r\nContent-Type: application/json\r\n\r\n${meta}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--` });
+    await driveWriteHist(f, { v: 1, player, saved: Date.now(), scale: scale.map(r => { const c = Object.assign({}, r); delete c.id; return c; }), piece });
     driveStatus(`Connected. History synced ${new Date().toLocaleTimeString()}.`);
   } catch (e) { driveStatus('Not synced: ' + (e.message || e) + ' It stays safe on this device and will sync next time.'); }
   DRV.busy = false;
@@ -142,11 +145,54 @@ async function driveSync() {
 // Called after every finished run (hooks in scale-history.js and piece-engine.js). Waits a few seconds so a burst of runs is one upload.
 function driveRunSaved() { if (!driveConnected()) return; clearTimeout(DRV.syncT); DRV.syncT = setTimeout(driveSync, 4000); }
 
+// ---- players: each player has a folder; a reset on the device is a reset in Drive too (otherwise the next sync would bring the runs back)
+async function driveEnsurePlayer(name) {
+  if (!driveConnected() || !navigator.onLine || !name) return;
+  try { await driveEnsure(); await driveFolder(name, await driveFolder('Players', DRV.root)); } catch {}
+}
+// piece false: empty the scale runs only; piece true: empty the piece runs too (a removed player). The history file stays, empty.
+function driveWipe(player, piece) {
+  if (!driveConnected() || !navigator.onLine || window.stActive) return;
+  DRV.q = (DRV.q || Promise.resolve()).then(async () => {
+    try {
+      const f = await driveHistFileFor(player); if (!f.id) return;
+      const cur = await (await driveFetch(DRV_API + '/files/' + f.id + '?alt=media')).json();
+      await driveWriteHist(f, { v: 1, player, saved: Date.now(), scale: [], piece: piece ? [] : (cur.piece || []) });
+    } catch (e) { driveStatus('Could not clear Drive history: ' + (e.message || e)); }
+  });
+}
+// ---- upload: the app names and files each piece itself: Pieces/<Instrument>/<Clean title>.<ext>, tagged with the player who added it
+const DRV_INSTS = { violin: 'Violin', guitar: 'Guitar', ukulele: 'Ukulele', piano: 'Piano' };
+function driveCleanName(name) {
+  const m = /\.([^.]+)$/.exec(name), ext = (m ? m[1] : '').toLowerCase().replace('midi', 'mid').replace(/^xml$/, 'musicxml');
+  let t = name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*\((\d+|copy)\)\s*$/i, '').replace(/[<>:"/\\|?*]+/g, '').replace(/\s+/g, ' ').trim();
+  t = t.split(' ').map(w => w === w.toLowerCase() || w === w.toUpperCase() ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w).join(' ');
+  return { title: t || 'Untitled', ext };
+}
+async function driveInstOf(f, title) {
+  const g = driveInst(title); if (g) return g;
+  try {
+    const head = new Uint8Array(await f.slice(0, 8).arrayBuffer()), det = detectInput({ name: f.name, type: f.type }, head), bytes = new Uint8Array(await f.arrayBuffer());
+    const p = det.kind === 'midi' ? pieceFromMidi(bytes, { name: f.name, instrument: PC.inst }) : pieceFromMusicXml(det.kind === 'mxl' ? await mxlToXml(bytes, pcInflate) : await f.text(), { name: f.name, instrument: PC.inst });
+    const found = new Set((p.parts || []).map(x => driveInst(x.name || '')).filter(Boolean));
+    if (found.size === 1) return [...found][0];
+    if (found.size > 1) return 'full';   // several instruments in one file
+  } catch {}
+  return PC.inst || 'piano';
+}
+async function driveUniqueName(folder, base, ext) {
+  let n = base + '.' + ext, i = 2;
+  for (;;) {
+    const got = (await (await driveFetch(driveQ(`name='${driveEsc(n)}' and '${folder}' in parents and trashed=false`))).json()).files;
+    if (!got.length) return n; n = `${base} (${i++}).${ext}`;
+  }
+}
+
 // ---- screens
 async function driveConnect() {
   if (!DRV_CLIENT_ID) DRV.id = $('drvId').value.trim(); if (!DRV.id) { driveStatus('Google sign-in is not set up in this app yet (the owner adds the client ID under Advanced).'); return; }
   driveSave(); driveStatus('Waiting for Google…');
-  try { await driveToken(true); DRV.root = DRV.pieces = ''; await driveList(); driveStatus('Connected.'); await driveSync(); } catch (e) { DRV.on = false; driveSave(); driveStatus(e.message || String(e)); }
+  try { await driveToken(true); DRV.root = DRV.pieces = ''; await driveList(); driveStatus('Connected.'); if (typeof PROFILES !== 'undefined') for (const n of PROFILES) await driveEnsurePlayer(n); await driveSync(); } catch (e) { DRV.on = false; driveSave(); driveStatus(e.message || String(e)); }
   driveRenderSettings();
 }
 function driveDisconnect() {
@@ -171,24 +217,19 @@ $('drvListen').onclick = () => driveGo(true); $('drvPractise').onclick = () => d
 // Add to Drive: uploads .mid / .mxl / .musicxml files from this device into the Pieces folder (the app made the folder, so the app can see them).
 async function driveUpload(files) {
   try { await driveToken(true); await driveEnsure(); } catch (e) { pcMsg(e.message || String(e), 'bad-t'); return; }
-  let n = 0;
+  let n = 0; const done = [];
   for (const f of files) {
     if (!DRV_EXT.test(f.name)) { pcMsg('“' + f.name + '” is not a MIDI or MusicXML file.', 'bad-t'); continue; }
     if (f.size > 25 * 1024 * 1024) { pcMsg('“' + f.name + '” is larger than 25 MB.', 'bad-t'); continue; }
     try {
-      const bd = 'tnr' + Date.now() + n, head = `--${bd}
-Content-Type: application/json
-
-${JSON.stringify({ name: f.name, parents: [DRV.pieces] })}
---${bd}
-Content-Type: application/octet-stream
-
-`;
-      await driveFetch(DRV_UP + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: new Blob([head, await f.arrayBuffer(), `
---${bd}--`]) }); n++;
+      const c = driveCleanName(f.name), inst = await driveInstOf(f, c.title), folderName = inst === 'full' ? 'Full scores' : DRV_INSTS[inst] || 'Other', folder = await driveFolder(folderName, DRV.pieces);
+      const title = c.title.replace(/\s*-\s*(violin|guitar|ukulele|piano)$/i, ''), name = await driveUniqueName(folder, title, c.ext), bd = 'tnr' + Date.now() + n;
+      const meta = { name, parents: [folder], appProperties: { owner: (typeof profile !== 'undefined' && profile) || '', instrument: inst, original: f.name.slice(0, 100) } };
+      const head = `--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/octet-stream\r\n\r\n`;
+      await driveFetch(DRV_UP + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: new Blob([head, await f.arrayBuffer(), `\r\n--${bd}--`]) }); n++; done.push(folderName + ' / ' + name);
     } catch (e) { pcMsg('Could not upload “' + f.name + '”: ' + (e.message || e), 'bad-t'); }
   }
-  if (n) { await driveList().catch(() => {}); pcMsg(n + (n === 1 ? ' piece' : ' pieces') + ' added to your Google Drive. Find ' + (n === 1 ? 'it' : 'them') + ' in the Drive pieces list.', 'ok-t'); }
+  if (n) { await driveList().catch(() => {}); pcMsg('Added to Google Drive: ' + done.join('; ') + '.', 'ok-t'); }
 }
 $('drvAdd').onclick = () => $('drvFile').click();
 $('drvFile').onchange = () => { const f = [...$('drvFile').files]; $('drvFile').value = ''; if (f.length) driveUpload(f); };
@@ -199,3 +240,8 @@ function driveStart() {
   else if (driveConnected()) driveStatus('Connected. Tap “Sync now” to refresh the Drive list.');
 }
 setTimeout(driveStart, 2500);
+// A rename or a new file in Drive shows when the app is opened again or comes back to the front (at most once every 30 s).
+let driveLastList = 0;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || !driveConnected() || !navigator.onLine || !DRV.tok || DRV.exp < Date.now() || Date.now() - driveLastList < 30000) return; driveLastList = Date.now(); driveList().catch(() => {}); });
+// The sign-in lasts about an hour. The first tap after that renews it quietly, so nothing has to be done by hand.
+document.addEventListener('pointerdown', function renew() { if (!driveConnected() || (DRV.tok && DRV.exp - 60000 > Date.now())) return; driveToken(false).then(() => driveList()).then(driveSync).catch(() => {}); }, { passive: true });

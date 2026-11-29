@@ -15,13 +15,14 @@ function addPlayer(raw) {
   const n = String(raw || '').trim().replace(/\s+/g, ' ');
   if (!validName(n)) return 'Use 1 to 24 letters, numbers or spaces.';
   if (PROFILES.some(p => p.toLowerCase() === n.toLowerCase())) return 'That name is already used.';
-  addPlayerRecord(n); savePlayers(); switchPlayer(n); renderPlayers(); $('firstRun').classList.add('hide'); return '';
+  addPlayerRecord(n); if (typeof driveEnsurePlayer === 'function') driveEnsurePlayer(n); savePlayers(); switchPlayer(n); renderPlayers(); $('firstRun').classList.add('hide'); return '';
 }
 function removePlayer(n) {
   if (!PROFILES.includes(n)) return;
   if (!confirm(`Remove ${n} and delete their saved scores from this device? A backup file can bring them back.`)) return;
   try { localStorage.removeItem(ckey(n)); localStorage.removeItem(pkey(n)); } catch {}
-  runsDeleteFor(n);
+  runsDeleteFor(n); if (typeof driveWipe === 'function') driveWipe(n, true);
+  try { localStorage.setItem(PE_RUNS_KEY, JSON.stringify(peRuns().filter(r => r.p !== n))); } catch {}
   PROFILES.splice(PROFILES.indexOf(n), 1); delete PCOLOR[n]; savePlayers();
   if (profile === n) switchPlayer(PROFILES[0] || '');
   renderPlayers(); if (!PROFILES.length) openFirstRun();

@@ -42,6 +42,7 @@ function runsAdd(rec) {
 }
 const runsOf = player => histFilter(RUNS, { player });
 function runsDeleteFor(player) {
+  if (typeof driveWipe === 'function') driveWipe(player, false);   // a reset here is a reset in Google Drive too
   const gone = RUNS.filter(r => r.p === player); RUNS = RUNS.filter(r => r.p !== player);
   if (RUNS_LS) { lsSet(RUNS_KEY, RUNS); return; }
   runsTx('readwrite', st => { gone.forEach(r => { if (r.id != null) st.delete(r.id); }); }).catch(runsPersistFail);
@@ -56,7 +57,7 @@ function runsClean(a, player) {
     notes: r.notes.slice(0, 200).map(x => ({ n: str(x && x.n, 6), m: num(x && x.m), d: x && x.d === 'u' ? 'u' : 'd', k: x && x.k ? 1 : 0, c: x && x.c == null ? null : num(x && x.c), s: x && x.s == null ? null : num(x && x.s), e: x && x.e == null ? null : num(x && x.e) })),
   }));
 }
-function runsReplaceFor(player, runs) { runsDeleteFor(player); runs.forEach(r => { RUNS = histAdd(RUNS, r); }); if (RUNS_LS) lsSet(RUNS_KEY, RUNS); else runsTx('readwrite', st => { runs.forEach(r => { const q = st.add(r); q.onsuccess = () => { r.id = q.result; }; }); }).catch(runsPersistFail); }
+function runsReplaceFor(player, runs) { runsDeleteFor(player); if (typeof driveRunSaved === 'function') driveRunSaved(); runs.forEach(r => { RUNS = histAdd(RUNS, r); }); if (RUNS_LS) lsSet(RUNS_KEY, RUNS); else runsTx('readwrite', st => { runs.forEach(r => { const q = st.add(r); q.onsuccess = () => { r.id = q.result; }; }); }).catch(runsPersistFail); }
 
 // ---- a run is finished: evaluate, save, show
 // endPass() queues the run. The last note is still being held at that moment, so the run is evaluated once that note has been scored (finalizeHold), or after a moment.
