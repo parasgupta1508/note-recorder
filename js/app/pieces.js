@@ -3,7 +3,7 @@
 // recognised and explained, and wait for the importers of the next phase. Pieces live only on this device (IndexedDB, see library-db.js), never in the code.
 // The pure logic is in js/core/piece.js, musicxml.js and library.js. The piece view (listen, loop, transpose) is in piece-view.js. Part of the app: shared scope.
 
-const PC = { lib: [], packs: [], inst: 'violin', path: [], q: '', f: {}, adding: [], tagOpen: null };
+const PC = { lib: [], packs: [], src: 'device', dest: '', inst: 'violin', path: [], q: '', f: {}, adding: [], tagOpen: null };
 const pcEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pcMin = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const pcInfo = p => { const n = pieceNotes(p); return `${n.length} notes · ${pcMin(pieceSeconds(p))}${p.bpm ? ' · ' + Math.round(p.bpm) + ' BPM' : ''}${p.timeSig ? ' · ' + p.timeSig.join('/') : ''}`; };
@@ -14,7 +14,9 @@ const pcMsg = (t, cls) => { $('pcMsg').textContent = t; $('pcMsg').className = '
 // ----- views: home (library), add, piece -----
 function pcView(v) {
   for (const [k, id] of [['home', 'pcHome'], ['add', 'pcAddView'], ['piece', 'pcPiece']]) $(id).classList.toggle('hide', v !== k);
-  if (v === 'home') pcRenderHome(); else if (v === 'add') { pcSteps(1); pcSyncInst(); }
+  $('pcTabs').classList.toggle('hide', v === 'piece');   // the two sections; a piece's own page has its back button
+  for (const b of $('pcTabs').children) { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (v === 'home') pcRenderHome(); else if (v === 'add') { pcSteps(1); pcSyncInst(); pcRenderDest(); }
   scrollTo(0, 0);
 }
 function pcSteps(n) { [1, 2, 3].forEach(i => { const li = $('pcS' + i); li.classList.toggle('on', i <= n); if (i === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); }); }
@@ -54,6 +56,8 @@ function pcRenderFilters() {
 }
 function pcRenderHome() {
   for (const x of $('pcLibInst').children) { const on = x.dataset.i === PC.inst; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  for (const x of $('pcSrc').children) { const on = x.dataset.s === PC.src; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (PC.src === 'drive' && typeof driveConnected === 'function' && driveConnected()) { driveRenderRows(); return; }   // the pieces kept in Google Drive (drive.js)
   if (PC.f.tag && !PCTAGS.includes(PC.f.tag)) PC.f.tag = '';
   pcRenderFilters();
   const all = pcAllFor(PC.inst), q = PC.q.trim(), active = Object.keys(PC.f).filter(k => PC.f[k]);
@@ -111,8 +115,17 @@ $('pcFilters').addEventListener('click', e => {
   PC.path = []; pcRenderHome();   // every filter starts again at the top folder
 });
 $('pcSearch').addEventListener('input', () => { PC.q = $('pcSearch').value; pcRenderHome(); });
-$('pcAdd').onclick = () => { pcView('add'); pcMsg(''); };
-$('pcBack').onclick = () => pcView('home');
+$('pcTabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { pcView(b.dataset.v); pcMsg(''); } });
+$('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; PC.src = b.dataset.s; PC.path = []; pcRenderHome(); });
+// Where a new piece is saved: Google Drive when it is connected (unless the player chose this device), otherwise this device.
+const pcDest = () => PC.dest === 'device' || typeof driveConnected !== 'function' || !driveConnected() ? 'device' : 'drive';
+function pcRenderDest() {
+  const d = pcDest(), on = typeof driveConnected === 'function' && driveConnected();
+  for (const x of $('pcDest').children) { const sel = x.dataset.d === d; x.classList.toggle('on', sel); x.setAttribute('aria-pressed', sel ? 'true' : 'false'); if (x.dataset.d === 'drive') x.disabled = !on; }
+  $('pcDestNote').textContent = d === 'drive' ? 'Kept in your Google Drive, filed by instrument and named neatly. Every file is checked first; a file that cannot be read, has too few notes or is already in Drive is not uploaded.' : on ? 'Kept in this browser only.' : 'Kept in this browser only. To keep pieces in Google Drive too, sign in under Settings > Google Drive.';
+  $('pcCatWrap').classList.toggle('hide', d === 'drive');
+}
+$('pcDest').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (b && !b.disabled) { PC.dest = b.dataset.d; pcRenderDest(); pcRenderQueue(); } });
 
 // ----- packs: a folder or a .zip of MIDI / MusicXML files -----
 async function pcImportPack(entries, name) {
@@ -148,7 +161,7 @@ async function pcAddFiles(files) {
   pcMsg('');
   for (const f of files) {
     let head = null; try { head = new Uint8Array(await f.slice(0, 8).arrayBuffer()); } catch {}
-    const det = detectInput({ name: f.name, type: f.type }, head), item = { name: f.name, det, piece: null, error: '' };
+    const det = detectInput({ name: f.name, type: f.type }, head), item = { name: f.name, file: f, det, piece: null, error: '' };
     if (det.exact) {
       try {
         if (det.kind === 'midi') item.piece = pieceFromMidi(new Uint8Array(await f.arrayBuffer()), { name: f.name, instrument: PC.inst });
@@ -173,9 +186,9 @@ function pcRenderQueue() {
     const p = q.piece;
     return `<div class="pc-card"><label class="field"><span>Title</span><input data-title="${i}" maxlength="80" value="${pcEsc(p.title)}"></label>
       <fieldset class="pc-parts"><legend>Which part is the ${pcEsc(PC.inst)}?</legend>${p.parts.map((pt, k) => { const ms = pt.notes.map(n => n.midi); return `<label class="pc-part"><input type="radio" name="part${i}" data-part="${i}|${k}"${k === p.part ? ' checked' : ''}><span><b>${pcEsc(pt.name)}</b><small>${pt.notes.length} notes, ${midiName(Math.min(...ms))}–${midiName(Math.max(...ms))}</small></span></label>`; }).join('')}</fieldset>
-      <p class="hint2">${pcEsc(pcInfo(p))}. Exact notes: no Draft step needed.</p><button type="button" class="sec" data-rm="${i}">Remove</button></div>`;
+      <p class="hint2">${pcEsc(pcInfo(p))}. Exact notes: no Draft step needed.</p>${pcDest() === 'drive' && typeof driveCheck === 'function' && driveCheck(q) ? `<p class="hint2 bad-t" role="alert">Will not be uploaded to Google Drive: ${pcEsc(driveCheck(q))}.</p>` : ''}<button type="button" class="sec" data-rm="${i}">Remove</button></div>`;
   }).join('');
-  $('pcSaveRow').classList.toggle('hide', !ready); $('pcSaveAll').textContent = ready > 1 ? `Save ${ready} pieces` : 'Save to my pieces';
+  $('pcSaveRow').classList.toggle('hide', !ready); $('pcSaveAll').textContent = pcDest() === 'drive' ? (ready > 1 ? `Save ${ready} pieces to Google Drive` : 'Save to Google Drive') : (ready > 1 ? `Save ${ready} pieces` : 'Save to my pieces'); $('pcCatWrap').classList.toggle('hide', pcDest() === 'drive');
   $('pcCatList').innerHTML = [...new Set(pcAllFor(PC.inst).filter(p => !p.builtin).map(p => (p.categoryPath || []).join('/')))].map(c => `<option value="${pcEsc(c)}">`).join('');
   pcSteps(ready || Q.length ? 2 : 1);
 }
@@ -184,6 +197,10 @@ $('pcQueue').addEventListener('change', e => { const r = e.target.closest('[data
 $('pcQueue').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { PC.adding.splice(+b.dataset.rm, 1); pcRenderQueue(); } });
 $('pcSaveAll').onclick = async () => {
   const ok = PC.adding.filter(q => q.piece); if (!ok.length) return;
+  if (pcDest() === 'drive') {   // checked, named and filed by drive.js; what was kept (or was already there) leaves the list, the rest stays with its reason
+    $('pcSaveAll').disabled = true; try { const done = await driveUpload(ok); PC.adding = PC.adding.filter(q => !done.includes(q)); } finally { $('pcSaveAll').disabled = false; }
+    pcRenderQueue(); pcSteps(PC.adding.length ? 2 : 3); return;
+  }
   const cat = $('pcCat').value.split('/').map(s => s.replace(/[<>&"]/g, '').trim()).filter(Boolean).slice(0, 4), path = cat.length ? cat : ['My imports'];
   for (const q of ok) Object.assign(q.piece, { categoryPath: path, instrument: PC.inst, builtin: false, favourite: false, verified: true, pack: null });
   try { await LIBDB.put(ok.map(q => q.piece)); } catch (e) { pcMsg('There is not enough space on this device to keep this piece. Delete one you no longer need and try again.', 'bad-t'); return; }

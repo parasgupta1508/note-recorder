@@ -121,3 +121,6 @@
 #pzSetPop{width:min(720px,calc(100% - 16px))} #pzSetPop .pp-opt{margin:0} #pzSetPop .pp-opts{margin-top:0}
 #pzSetPop #ppLoadedOpts[hidden]{display:none} #pzSetPop #ppLoadedOpts{display:grid;gap:10px}
 #pzPlayer .pl-head{justify-content:flex-start}
+
+/* Pieces: the two sections (Practise / Add pieces) and the source switch */
+.pc-tabs{display:flex;margin-bottom:6px}.pc-tabs button{flex:1}.pc-src{margin-left:auto}.pv-row .seg{flex-wrap:wrap}

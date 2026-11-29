@@ -45,43 +45,47 @@
 
 <!-- ============ PIECES ============ -->
 <section id="tab-pieces" class="panel stack hide" role="tabpanel" aria-labelledby="nav-pieces">
+  <div id="pcTabs" class="seg pc-tabs" role="group" aria-label="Pieces sections"><button type="button" id="pcTabHome" data-v="home" class="on">Practise</button><button type="button" id="pcAdd" data-v="add">Add pieces</button></div>
   <div id="pcHome" class="stack">
-    <h2 class="pg-h">Pieces</h2>
+    <h2 class="pg-h">Practise a piece</h2>
     <div class="pc-top">
       <div class="seg pc-inst" id="pcLibInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div>
-      <button type="button" id="pcPractiseFile" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it to the library" aria-label="Practise a file from this device">📁 Open file</button><select id="drvSel" class="sec" hidden aria-label="Pieces in your Google Drive" title="Pieces in your Google Drive folder"></select>
-      <button type="button" id="drvAdd" class="sec" hidden title="Upload MIDI or MusicXML files from this device into your Google Drive Pieces folder">⬆ Add to Drive</button><input type="file" id="drvFile" accept=".mid,.midi,.mxl,.musicxml,.xml" multiple hidden>
-      <span id="drvPick" class="row" hidden><b id="drvPickTitle"></b><button type="button" id="drvListen" class="sec">▶ Listen</button><button type="button" id="drvPractise">Practise</button></span><input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
+      <div class="seg pc-src" id="pcSrc" role="group" aria-label="Where the pieces are kept"><button type="button" data-s="device" class="on">On this device</button><button type="button" data-s="drive" hidden>Google Drive</button></div>
     </div>
     <input id="pcSearch" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off">
     <div class="pc-filters" id="pcFilters" role="group" aria-label="Filters"></div>
     <div id="pcCrumb" class="pc-crumb"></div>
     <div id="pcList"></div>
-    <div class="row"><button type="button" id="pcAdd">+ Add a piece</button></div>
-    <details class="more"><summary>Import a pack (folder or .zip)</summary>
-      <div class="stack"><p class="mut">A folder such as Violin / Mozart / Volume 1 with MIDI or MusicXML files becomes categories automatically. It is kept only on this device.</p>
+  </div>
+  <div id="pcAddView" class="stack hide">
+    <h2 class="pg-h">Add pieces</h2>
+    <ol class="pc-steps" aria-label="Steps"><li id="pcS1" class="on" aria-current="step">Add</li><li id="pcS2">Check</li><li id="pcS3">Saved</li></ol>
+    <div class="pc-card">
+      <div class="pv-row"><span>Save to</span><div class="seg" id="pcDest" role="group" aria-label="Where to save"><button type="button" data-d="device">This device</button><button type="button" data-d="drive">Google Drive</button></div></div>
+      <p class="hint2" id="pcDestNote"></p>
+      <div class="pv-row"><span>Instrument</span><div class="seg pc-inst" id="pcInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div></div>
+    </div>
+    <div class="pc-card">
+      <div id="pcDrop" class="pc-drop" tabindex="0" role="button" aria-label="Drop a file here, or press Enter to choose one">
+        <b>Drop sheet music or a MIDI file here</b><span class="mut">MusicXML (.mxl, .musicxml, .xml) or MIDI (.mid). Audio, video and PDF are not read yet.</span>
+        <button type="button" id="pcUpload">Choose files</button>
+        <input type="file" id="pcFile" class="hide" multiple accept=".mid,.midi,.musicxml,.xml,.mxl,.pdf,audio/*,video/*" aria-label="Choose files">
+      </div>
+      <label class="pc-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><input id="pcLink" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link (YouTube): coming soon" aria-label="Paste a link"></label>
+    </div>
+    <button type="button" id="pcRec" class="pc-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span><b>Record audio</b><small>Coming soon: play into your microphone</small></span><i aria-hidden="true">›</i></button>
+    <div id="pcDetect" role="status"></div>
+    <div id="pcQueue" class="stack"></div>
+    <div class="stack hide" id="pcSaveRow"><label class="field" id="pcCatWrap"><span>Category</span><input id="pcCat" value="My imports" maxlength="60" list="pcCatList" autocomplete="off"><datalist id="pcCatList"></datalist></label><div class="row"><button type="button" id="pcSaveAll">Save to my pieces</button></div></div>
+    <details class="more"><summary>More ways to add</summary>
+      <div class="stack"><p class="mut"><b>Practise without saving.</b> Open one MusicXML file now; it is not kept anywhere.</p>
+        <div class="row"><button type="button" id="pcPractiseFile" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it to the library" aria-label="Practise a file from this device">📁 Open file</button></div>
+        <input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
+        <p class="mut"><b>Import many (this device only).</b> A folder such as Violin / Mozart / Volume 1 with MIDI or MusicXML files becomes categories automatically.</p>
         <div class="row"><button type="button" id="pcDirBtn" class="sec">Import a folder</button><button type="button" id="pcZipBtn" class="sec">Import a .zip</button></div>
         <input type="file" id="pcPackDir" class="hide" webkitdirectory multiple aria-label="Choose a folder"><input type="file" id="pcPackZip" class="hide" accept=".zip,application/zip" aria-label="Choose a zip">
         <div id="pcPacks"></div></div>
     </details>
-  </div>
-  <div id="pcAddView" class="stack hide">
-    <div class="row"><button type="button" id="pcBack" class="sec">‹ Pieces</button></div>
-    <h2 class="pg-h">Add a piece</h2>
-    <ol class="pc-steps" aria-label="Steps"><li id="pcS1" class="on" aria-current="step">Add</li><li id="pcS2">Check</li><li id="pcS3">Saved</li></ol>
-    <div class="seg pc-inst" id="pcInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div>
-    <div class="pc-card">
-      <div id="pcDrop" class="pc-drop" tabindex="0" role="button" aria-label="Drop a file here, or press Enter to choose one">
-        <b>Drop a recording or sheet music here</b><span class="mut">Audio, video, PDF, MusicXML or MIDI</span>
-        <button type="button" id="pcUpload">Upload a song</button>
-        <input type="file" id="pcFile" class="hide" multiple accept=".mid,.midi,.musicxml,.xml,.mxl,.pdf,audio/*,video/*" aria-label="Choose files">
-      </div>
-      <label class="pc-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><input id="pcLink" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link (YouTube)" aria-label="Paste a link"></label>
-    </div>
-    <button type="button" id="pcRec" class="pc-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span><b>Record audio</b><small>Play into your microphone</small></span><i aria-hidden="true">›</i></button>
-    <div id="pcDetect" role="status"></div>
-    <div id="pcQueue" class="stack"></div>
-    <div class="stack hide" id="pcSaveRow"><label class="field"><span>Category</span><input id="pcCat" value="My imports" maxlength="60" list="pcCatList" autocomplete="off"><datalist id="pcCatList"></datalist></label><div class="row"><button type="button" id="pcSaveAll">Save to my pieces</button></div></div>
   </div>
   <div id="pcPiece" class="stack hide">
     <div class="row"><button type="button" id="pvBack" class="sec">‹ Pieces</button></div>
@@ -99,7 +103,7 @@
       <p id="pvGrid" class="hint2"></p>
     </div>
     <div class="pv-actions"><button type="button" id="pvListen">▶ Listen</button><button type="button" id="pvRec" class="sec">Open in Free record</button></div>
-    <p class="hint2" id="pvNote">Scoring your playing against this piece comes with the next phase. For now: listen, loop the hard bars at a slow speed, then play along. “Open in Free record” shows the notes as Sheet or Falling notes.</p>
+    <p class="hint2" id="pvNote">To get scored on this piece, use its Practise button on the Practise tab (MusicXML pieces). Here you can listen, loop the hard bars at a slow speed and play along. “Open in Free record” shows the notes as Sheet or Falling notes.</p>
     <div class="row"><button type="button" id="pvFav" class="sec">♡ Favourite</button><button type="button" id="pvDel" class="sec">Delete</button></div>
   </div>
   <p id="pcMsg" class="hint2" role="status"></p>
@@ -472,7 +476,7 @@
     </div>
     <p class="hint2" id="sgNote" style="margin:8px 0 0"></p>
     <div class="row" style="margin-top:8px"><button type="button" class="sec" id="sgReset">Reset this instrument</button></div></div>
-  <div class="set-group" data-g="drive"><h3>Google Drive</h3><p>Keep your pieces in your own Google Drive and your practice history per player, so both follow you to any device. Without Drive, everything stays in this browser as before. Drive folder: <b>Tuner &amp; Scale Trainer</b> (pieces you add with <b>Add to Drive</b> on the Pieces screen go into its <b>Pieces</b> folder; history goes to <b>Players &rarr; your name</b>). The app can see only this folder, nothing else in your Drive.</p>
+  <div class="set-group" data-g="drive"><h3>Google Drive</h3><p>Keep your pieces in your own Google Drive and your practice history per player, so both follow you to any device. Without Drive, everything stays in this browser as before. Drive folder: <b>Tuner &amp; Scale Trainer</b> (pieces you add on the Pieces screen (Add pieces tab, Save to Google Drive) go into its <b>Pieces</b> folder; history goes to <b>Players &rarr; your name</b>). The app can see only this folder, nothing else in your Drive.</p>
     <details id="drvAdv"><summary>Advanced: Google client ID (app owner only)</summary><label class="field"><span>Client ID (Google Cloud Console, Web application, this site's address as authorised origin)</span><input id="drvId" autocomplete="off" spellcheck="false" placeholder="1234-abc.apps.googleusercontent.com"></label></details>
     <div class="row" style="margin-top:8px"><button type="button" id="drvConnect">Sign in with Google</button><button type="button" class="sec" id="drvSync" hidden>Sync now</button><a id="drvOpen" class="sec" target="_blank" rel="noopener" hidden>Open folder</a><button type="button" class="sec" id="drvOff" hidden>Sign out</button></div>
     <p class="hint2" id="drvStatus" role="status" style="margin:8px 0 0"></p></div>

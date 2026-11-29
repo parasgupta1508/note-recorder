@@ -126,3 +126,5 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 - Progress > Piece scores view added (js/app/piece-progress.js). Piece runs were already keyed by player (p). Not yet checked in a browser with real piece runs.
 - Later: Free record "Save to Drive" (recordings into Players/<name>/Recordings/, manual save because files are large); weekly backup file in Drive (also covers favourites and tags).
 - Later (maybe): use a paired MIDI as the sound for Hear piece in Piece practice (today Hear piece always plays the score notes; the MIDI is used only by the Drive Listen button).
+- Pieces screen v126: two tabs (Practise / Add pieces); sources On this device | Google Drive; Save to this device or Google Drive; Drive uploads are checked first (parse, 4+ notes, valid pitches, 1 s+, SHA-256 duplicate). YouTube link and Record audio stay visible, marked coming soon. Not looked at on a phone yet.
+- Later: Free record Save to Drive; weekly backup file in Drive. (Dropped: paired MIDI for Hear piece, not worth the timing risk.)
