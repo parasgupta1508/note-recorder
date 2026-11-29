@@ -27,8 +27,10 @@ const pwNoteName = i => pwSharp(PE.tl[i].noteName);
 // ================= The other ticked parts, under the practised staff =================
 // While nothing is practised, every ticked part is drawn: its own staff (a grand staff for a piano), its notes in its own colour, no cursor and no grades. Practice shows one part.
 const PW_PART_COLORS = ['#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#38bdf8', '#fb7185'];
+// A grand staff (treble over bass) for a piano, and for any part the file writes on two staves, whatever its instrument is called.
+function pwIsGrand(inst, partIdx) { const part = typeof PP !== 'undefined' && PP.parsed && PP.parsed.parts[partIdx]; return inst === 'chromatic' || !!(part && part.staves >= 2); }
 function pwGhostStaff(g, y0, c, k) {
-  const { left, sp, sig, SW, glyph } = c, col = PW_PART_COLORS[k % PW_PART_COLORS.length], grand = g.inst === 'chromatic', TREB = 28;
+  const { left, sp, sig, SW, glyph } = c, col = PW_PART_COLORS[k % PW_PART_COLORS.length], grand = pwIsGrand(g.inst, g.j), TREB = 28;
   const rows = pwLayout(g.tl, { left, spacing: sp, sig, octaveShift: g.inst === 'guitar' ? 1 : 0 }), row = rows[0] || { notes: [], bars: [] };
   const nT = grand ? row.notes.filter(n => n.step >= TREB) : row.notes, nB = grand ? row.notes.filter(n => n.step < TREB) : [];
   const hi = Math.max(VIS_TOP, ...nT.map(n => n.step)), top = y0 + 52 + PW_ST * (hi - VIS_TOP), yS = s => top + (VIS_TOP - s) * PW_ST;
@@ -63,7 +65,7 @@ function pwBuildStaff(W) {
   let y = 6, out = '', pre = '';   // pre: clef, key and time signature, drawn in their own layer that stays put while the notes scroll
   PW.geo = []; PW.where = new Array(tl.length); PW.rows = rows;
   // A piano is written on a grand staff: the treble staff for middle C and above, the bass staff below it. (Everything else: one treble staff.)
-  const grand = inst === 'chromatic', TREB = 28, bassLedgers = step => { const l = []; for (let e = 16; e >= step; e -= 2) l.push(e); return l; };   // 28 = C4; the bass staff's lines are G2 (18) to A3 (26)
+  const grand = pwIsGrand(inst, PP.idx), TREB = 28, bassLedgers = step => { const l = []; for (let e = 16; e >= step; e -= 2) l.push(e); return l; };   // 28 = C4; the bass staff's lines are G2 (18) to A3 (26)
   rows.forEach((row, r) => {
     const bowed = pwBowed(inst), nT = grand ? row.notes.filter(n => n.step >= TREB) : row.notes, nB = grand ? row.notes.filter(n => n.step < TREB) : [];
     const exT = { hi: Math.max(VIS_TOP, ...nT.map(n => n.step)), lo: Math.min(VIS_BOTTOM, ...nT.map(n => n.step)) };

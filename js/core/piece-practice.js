@@ -35,7 +35,7 @@ function detectPartInstrument(part) {
   for (const r of PP_NAME_RULES) if (r.re.test(text) && !(r.not && r.not.test(text))) return { key: r.key, label: r.label, exact: true, text };
   if (part.program) for (const r of PP_PROGRAM_RULES) if (part.program >= r.from && part.program <= r.to) return { key: r.key, label: r.label, exact: true, text };
   const other = PP_OTHER.exec(text);
-  const label = other ? other[1].replace(/^\w/, c => c.toUpperCase()) : (part.name || 'Unknown instrument');
+  const label = other ? other[1].replace(/^\w/, c => c.toUpperCase()) : (part.name || 'Instrument (not named in file)');
   return { key: 'chromatic', label, exact: false, text };
 }
 
