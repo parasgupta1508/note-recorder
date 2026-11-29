@@ -144,3 +144,17 @@
   #pzPlayer .pl-cmd .pl-btns{flex:1 1 100%} #pzPlayer .pl-cmd .pl-btns button{flex:1 1 0;min-width:0;padding:6px 4px;font-size:13px;white-space:nowrap}
   #pzPlayer .pl-cmd .pl-sp{display:none} #pzPlayer #pzResBtn{margin-left:auto}
 }
+
+/* ---------- the chooser, minimal: two sources, instrument chips (none chosen = all), search, kind chips, one flat scrolling list ---------- */
+.pc-pop{gap:12px;padding:18px} .pc-pop-h h2{font-size:18px;font-weight:650}
+#pcPop .pc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#pcPop .pc-src{margin:0} #pcPop .seg button{white-space:nowrap;min-height:36px;padding:6px 16px;font-size:14px}
+#pcPop .pc-inst{display:flex;width:100%} #pcPop .pc-inst button{flex:1 1 0;min-width:0;padding:6px 4px}
+#pcPop .pc-dev{background:transparent;border:1px solid var(--line);color:var(--fg);border-radius:10px;min-height:36px;padding:6px 14px;font-size:14px;white-space:nowrap} #pcPop .pc-dev:hover{border-color:var(--acc)}
+#pcPop #pcSearch{width:100%;min-height:44px;padding:8px 14px;font-size:15px;border-radius:12px;background:var(--raise);border:1px solid var(--line)}
+.pc-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .pc-chips .pc-filters{display:contents} .pc-chips .chip{min-height:32px;padding:4px 14px;font-size:13px}
+.pc-count{font-size:12px;color:var(--mut);margin:-4px 0 -4px 2px} .pc-count:empty{display:none}
+#pcPop #pcList{max-height:calc(100vh - 330px);min-height:120px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+#pcPop .pc-item{padding:10px 12px;border-radius:12px} #pcPop .pc-item:hover{border-color:var(--acc)}
+#pcPop .pc-more{align-self:center;margin:6px 0}
+@media (max-width:520px){#pcPop{padding:0} .pc-pop{border-radius:0;min-height:100%;max-width:none;border:0} #pcPop #pcList{max-height:calc(100vh - 360px)}}

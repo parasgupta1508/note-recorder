@@ -20,15 +20,15 @@ try{
   var folders=function(){return Array.prototype.map.call($('pcList').querySelectorAll('.pc-folder b'),function(b){return b.textContent})};
   var rows=function(){return $('pcList').querySelectorAll('.pc-item').length};
   PC.inst='violin'; PC.path=[]; PC.q='';
-  PC.f={builtin:true}; pcRenderHome();
-  ck('Built-in keeps the folder view (Scales and arpeggios), no piece rows at the top',folders().indexOf('Scales and arpeggios')>=0&&rows()===0);
-  PC.f={pieces:true}; pcRenderHome();
-  ck('Pieces filter shows folders, not the Scales folder',folders().indexOf('Scales and arpeggios')<0);
-  PC.f={favourite:true}; pcRenderHome();
-  ck('Favourites with nothing saved shows a message, not a flat list',rows()===0&&/Nothing matches/.test($('pcList').textContent));
-  PC.f={builtin:true}; PC.q='a major'; pcRenderHome();
-  ck('typing in search makes the list flat',folders().length===0&&rows()>0);
-  PC.q=''; PC.f={}; pcRenderHome();
+  PC.f={}; PC.type=''; PC.flt=''; pcRenderHome();
+  ck('the chooser list is flat: no folders, and the scales are not in it until the Scales kind is chosen',folders().length===0&&rows()===0);
+  PC.type='scale'; pcRenderHome();
+  ck('the Scales kind lists the generated scales (a page of rows, with a Show more button)',rows()>=50&&!!$('pcList').querySelector('[data-more]'));
+  PC.type=''; PC.f={favourite:true}; pcRenderHome();
+  ck('Favourites with nothing saved shows a message, not a list',rows()===0&&/Nothing matches/.test($('pcList').textContent));
+  PC.f={}; PC.type='scale'; PC.q='a major'; pcRenderHome();
+  ck('typing in search narrows the scales (flat list)',folders().length===0&&rows()>0);
+  PC.q=''; PC.f={}; PC.type=''; pcRenderHome();
 }catch(e){ck('exception '+e.message,false)}
 document.title='RESULT|'+r.join('|')},1500)</script>`;
 const f = path.join(__dirname, '..', '_smoke-practise.html'); fs.writeFileSync(f, src.replace('</body>', probe + '</body>'));

@@ -3,7 +3,7 @@
 // recognised and explained, and wait for the importers of the next phase. Pieces live only on this device (IndexedDB, see library-db.js), never in the code.
 // The pure logic is in js/core/piece.js, musicxml.js and library.js. The piece view (listen, loop, transpose) is in piece-view.js. Part of the app: shared scope.
 
-const PC = { lib: [], packs: [], src: 'device', type: '', dest: '', inst: 'violin', path: [], q: '', f: {}, adding: [], tagOpen: null };
+const PC = { lib: [], packs: [], src: 'device', type: '', flt: '', shown: 60, dest: '', inst: 'violin', path: [], q: '', f: {}, adding: [], tagOpen: null };
 const pcEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pcMin = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const pcInfo = p => { const n = pieceNotes(p); return `${n.length} notes · ${pcMin(pieceSeconds(p))}${p.bpm ? ' · ' + Math.round(p.bpm) + ' BPM' : ''}${p.timeSig ? ' · ' + p.timeSig.join('/') : ''}`; };
@@ -54,41 +54,39 @@ function pcSetInst(k, fromUi) {
 }
 function pcSyncInst() { for (const x of $('pcInst').children) { const on = x.dataset.i === PC.inst; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
 // Filters: Built-in, Scales (the "Scales and arpeggios" folder), Pieces (everything else), Favourites, and one chip per tag the player made in Settings.
-const PC_FILTERS = [['builtin', 'Built-in'], ['scales', 'Scales'], ['pieces', 'Pieces'], ['favourite', 'Favourites']];
+const PC_FILTERS = [['favourite', '♥ Favourites']];
 function pcRenderFilters() {
   $('pcFilters').innerHTML = PC_FILTERS.map(([k, n]) => `<button type="button" class="chip${PC.f[k] ? ' on' : ''}" data-f="${k}" aria-pressed="${!!PC.f[k]}">${n}</button>`).join('')
     + PCTAGS.map(t => `<button type="button" class="chip tag${PC.f.tag === t ? ' on' : ''}" data-t="${pcEsc(t)}" aria-pressed="${PC.f.tag === t}">#${pcEsc(t)}</button>`).join('');
 }
+// The chooser's list is one flat, sorted list that is searched and filtered (no folders to open): the instrument chips (none chosen = all), the kind of file, favourites and tags, then the search.
+// The scales and arpeggios are not stored anywhere: the app makes them (js/core/library.js), so they are only listed under the Scales kind.
+const PC_PAGE = 60, pcByTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
+function pcPool() {
+  const insts = PC.flt ? [PC.flt] : LIB_INSTRUMENTS;
+  const all = PC.type === 'scale' ? [].concat(...insts.map(generatorPieces)) : PC.lib.filter(p => insts.includes(p.instrument));
+  return all.map(pcDeco).filter(x => !PC.type || pcTypeOf(x) === PC.type);
+}
 function pcRenderHome() {
-  for (const x of $('pcLibInst').children) { const on = x.dataset.i === PC.inst; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  for (const x of $('pcLibInst').children) { const on = (x.dataset.i || '') === PC.flt; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   for (const x of $('pcSrc').children) { const on = x.dataset.s === PC.src; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   for (const x of $('pcTypes').children) { const on = (x.dataset.k || '') === PC.type; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-  $('pcFilters').hidden = PC.src === 'drive';
-  $('pcPopFile').hidden = PC.src !== 'device';
-  if (PC.src === 'drive') {
-    if (typeof driveConnected === 'function' && driveConnected()) { driveRenderRows(); return; }
-    $('pcFilters').innerHTML = ''; $('pcCrumb').innerHTML = ''; $('pcList').innerHTML = '<div class="home-card"><b>Google Drive is not connected</b><p class="mut">Sign in once under Settings > Google Drive and your pieces appear here, on every device.</p><button type="button" data-gdrive>Open Settings</button></div>'; return;
-  }   // the pieces kept in Google Drive (drive.js)
   if (PC.f.tag && !PCTAGS.includes(PC.f.tag)) PC.f.tag = '';
-  pcRenderFilters();
-  const all = pcAllFor(PC.inst).filter(x => !PC.type || pcTypeOf(x) === PC.type), q = PC.q.trim(), active = Object.keys(PC.f).filter(k => PC.f[k]);
-  // A filter (Built-in, Scales, Pieces, Favourites, a tag) keeps the folder view: the tree is built from the matching pieces only, so you still choose folder by folder.
-  // Only typing in the search box turns the list flat. Scales alone starts inside the "Scales and arpeggios" folder, as before.
-  const onlyScales = !q && active.length === 1 && PC.f.scales, searching = !!q, base = onlyScales ? [LIB_SCALES_CAT] : [], tree = buildTree(active.length ? searchPieces(all, '', PC.f) : all, PC.inst);
-  let node = treeAt(tree, base.concat(PC.path)); if (!node) { PC.path = []; node = treeAt(tree, base) || tree; }
-  const crumbs = [`<button type="button" data-crumb="-1">${onlyScales ? pcEsc(LIB_SCALES_CAT) : LIB_INSTRUMENT_NAMES[PC.inst]}</button>`].concat(PC.path.map((c, i) => `<button type="button" data-crumb="${i}">${pcEsc(c)}</button>`));
-  $('pcCrumb').innerHTML = searching ? '' : (PC.path.length ? crumbs.join('<span aria-hidden="true">›</span>') : '');
-  let html = '';
-  if (searching) {
-    const found = searchPieces(all, PC.q, PC.f); html = found.length ? found.slice(0, 80).map(pcRow).join('') + (found.length > 80 ? `<p class="mut">${found.length - 80} more. Type more of the name to narrow it down.</p>` : '') : '<p class="mut">Nothing matches.</p>';
-  } else {
-    const l = listNode(node);
-    html = l.folders.map(f => `<button type="button" class="pc-folder" data-folder="${pcEsc(f.name)}"><span><b>${pcEsc(f.name)}</b><small>${f.count} piece${f.count === 1 ? '' : 's'}</small></span><i aria-hidden="true">›</i></button>`).join('') + l.pieces.map(pcRow).join('');
-    if (!html && active.length) html = '<p class="mut">Nothing matches these filters.</p>';
-    if (!html) html = '<div class="home-card"><b>Nothing here yet</b><p class="mut">Add a piece, or import a folder of MIDI or MusicXML files, and it will be kept on this device.</p></div>';
-  }
-  $('pcList').innerHTML = html;
   $('pcPacks').innerHTML = PC.packs.length ? PC.packs.map(p => `<div class="pc-item"><div><b>${pcEsc(p.name)}</b><small>${p.itemCount} pieces</small></div><button type="button" class="sec" data-rmpack="${pcEsc(p.id)}">Remove pack</button></div>`).join('') : '';
+  const drive = PC.src === 'drive';
+  $('pcFilters').hidden = drive;
+  if (drive) {
+    if (typeof driveConnected === 'function' && driveConnected()) { driveRenderRows(); return; }   // the pieces kept in Google Drive (drive.js)
+    $('pcFilters').innerHTML = ''; $('pcCount').textContent = '';
+    $('pcList').innerHTML = '<div class="home-card"><b>Google Drive is not connected</b><p class="mut">Sign in once under Settings > Google Drive and your pieces appear here, on every device.</p><button type="button" data-gdrive>Open Settings</button></div>'; return;
+  }
+  pcRenderFilters();
+  const found = searchPieces(pcPool(), PC.q, PC.f).sort(pcByTitle), shown = found.slice(0, PC.shown);
+  $('pcCount').textContent = found.length ? `${found.length} piece${found.length === 1 ? '' : 's'}` : '';
+  let html = shown.map(pcRow).join('');
+  if (found.length > shown.length) html += `<button type="button" class="sec pc-more" data-more>Show more (${found.length - shown.length} more)</button>`;
+  if (!html) html = PC.q.trim() || PC.f.favourite || PC.f.tag || PC.type || PC.flt ? '<p class="mut">Nothing matches.</p>' : '<div class="home-card"><b>Nothing saved here yet</b><p class="mut">Pieces you add on the Add pieces screen to this device are listed here.</p></div>';
+  $('pcList').innerHTML = html;
 }
 // A row: title and where it is filed; the favourite heart, the tag button and Practise. (No Listen on built-in and MusicXML pieces: Piece practice has Hear piece, the Scale drills Hear scale.)
 const pcTypeOf = p => p.generator ? 'scale' : p.source === 'midi' ? 'midi' : 'score';
@@ -96,7 +94,7 @@ const PC_TYPE_NAME = { score: 'Score', midi: 'MIDI', scale: 'Scale' };
 const pcRow = p => {
   const listen = p.builtin || (typeof plUsable === 'function' && plUsable(p)) ? '' : `<button type="button" data-listen="${pcEsc(p.id)}">Listen</button>`, tags = (p.tags || []).map(t => ` · #${pcEsc(t)}`).join('');
   const menu = PC.tagOpen === p.id ? `<div class="pc-tagmenu">${PCTAGS.length ? PCTAGS.map(t => `<label class="check"><input type="checkbox" data-tg="${pcEsc(p.id)}" data-tag="${pcEsc(t)}"${(p.tags || []).includes(t) ? ' checked' : ''}> <span>#${pcEsc(t)}</span></label>`).join('') : '<span class="mut">No tags yet.</span>'} <button type="button" class="lnk" data-settags>${PCTAGS.length ? 'Manage tags' : 'Add tags in Settings'}</button></div>` : '';
-  return `<div class="pc-item"><div><b>${pcEsc(p.title)}</b><small><span class="pc-typ">${PC_TYPE_NAME[pcTypeOf(p)]}</span>${pcEsc((p.categoryPath || []).join(' › '))}${p.generator ? '' : ' · ' + pcEsc(p.verified || p.exact ? 'Verified' : 'Draft')}${tags}</small></div><div class="pc-acts">${listen}`
+  return `<div class="pc-item"><div><b>${pcEsc(p.title)}</b><small><span class="pc-typ">${PC_TYPE_NAME[pcTypeOf(p)]}</span>${pcEsc((p.categoryPath || []).join(' › '))}${tags}</small></div><div class="pc-acts">${listen}`
     + `<button type="button" class="pc-ic${p.favourite ? ' on' : ''}" data-fav="${pcEsc(p.id)}" aria-pressed="${!!p.favourite}" aria-label="${p.favourite ? 'Remove from favourites' : 'Add to favourites'}" title="Favourite">${p.favourite ? '♥' : '♡'}</button>`
     + `<button type="button" class="pc-ic${(p.tags || []).length || PC.tagOpen === p.id ? ' on' : ''}" data-tag="${pcEsc(p.id)}" aria-expanded="${PC.tagOpen === p.id}" aria-label="Tags" title="Tags">🏷</button>`
     + `<button type="button" class="sec" data-practise="${pcEsc(p.id)}">${pcTypeOf(p) === 'midi' ? 'Play along' : 'Practise'}</button></div>${menu}</div>`;
@@ -113,6 +111,7 @@ function pcPractiseScale(id) {
 $('pcList').addEventListener('click', e => {
   const fv = e.target.closest('[data-fav]'); if (fv) { const p = pcFind(fv.dataset.fav); if (p) { pcToggleFav(p); pcRenderHome(); } return; }
   const tg = e.target.closest('button[data-tag]'); if (tg) { PC.tagOpen = PC.tagOpen === tg.dataset.tag ? null : tg.dataset.tag; pcRenderHome(); return; }
+  if (e.target.closest('[data-more]')) { PC.shown += PC_PAGE; pcRenderHome(); return; }
   if (e.target.closest('[data-gdrive]')) { pcPop(false); showTab('settings'); if (typeof setLay !== 'undefined' && setLay !== 'classic') { setCur = 'drive'; renderSet(); } scrollTo(0, 0); return; }
   if (e.target.closest('[data-settags]')) { pcPop(false); showTab('settings'); if (typeof setLay !== 'undefined' && setLay !== 'classic') { setCur = 'piecetags'; renderSet(); } scrollTo(0, 0); return; }
   const f = e.target.closest('[data-folder]'); if (f) { PC.path.push(f.dataset.folder); pcRenderHome(); return; }
@@ -120,17 +119,16 @@ $('pcList').addEventListener('click', e => {
   if (l) pvOpen(l.dataset.listen, true); else if (pr) { if (pcPractiseScale(pr.dataset.practise)) return; if (typeof ppOpenLibPiece === 'function' && ppOpenLibPiece(pr.dataset.practise)) return; pvOpen(pr.dataset.practise, false); }   // a MusicXML piece is practised with scoring in Piece practice
 });
 $('pcList').addEventListener('change', e => { const c = e.target.closest('input[data-tg]'); if (c) { pcToggleTag(c.dataset.tg, c.dataset.tag); pcRenderHome(); } });
-$('pcCrumb').addEventListener('click', e => { const b = e.target.closest('[data-crumb]'); if (b) { PC.path = PC.path.slice(0, +b.dataset.crumb + 1); pcRenderHome(); } });
-$('pcLibInst').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) pcSetInst(b.dataset.i, true); });
+$('pcLibInst').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { PC.flt = b.dataset.i || ''; PC.shown = PC_PAGE; pcRenderHome(); } });
 $('pcFilters').addEventListener('click', e => {
-  const t = e.target.closest('button[data-t]'); if (t) { PC.f.tag = PC.f.tag === t.dataset.t ? '' : t.dataset.t; PC.path = []; pcRenderHome(); return; }
+  const t = e.target.closest('button[data-t]'); if (t) { PC.f.tag = PC.f.tag === t.dataset.t ? '' : t.dataset.t; PC.shown = PC_PAGE; pcRenderHome(); return; }
   const b = e.target.closest('button[data-f]'); if (!b) return; const k = b.dataset.f; PC.f[k] = !PC.f[k];
   if (k === 'scales' && PC.f.scales) PC.f.pieces = false; if (k === 'pieces' && PC.f.pieces) PC.f.scales = false;   // a piece is a scale or it is not
-  PC.path = []; pcRenderHome();   // every filter starts again at the top folder
+  PC.shown = PC_PAGE; pcRenderHome();
 });
-$('pcSearch').addEventListener('input', () => { PC.q = $('pcSearch').value; pcRenderHome(); });
-$('pcTypes').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return; PC.type = b.dataset.k; PC.path = []; pcRenderHome(); });
-$('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; PC.src = b.dataset.s; PC.path = []; pcRenderHome(); });
+$('pcSearch').addEventListener('input', () => { PC.q = $('pcSearch').value; PC.shown = PC_PAGE; pcRenderHome(); });
+$('pcTypes').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return; PC.type = b.dataset.k; PC.shown = PC_PAGE; pcRenderHome(); });
+$('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; PC.src = b.dataset.s; PC.shown = PC_PAGE; pcRenderHome(); });
 // Where a new piece is saved: Google Drive when it is connected (unless the player chose this device), otherwise this device.
 const pcDest = () => PC.dest === 'device' || typeof driveConnected !== 'function' || !driveConnected() ? 'device' : 'drive';
 function pcRenderDest() {

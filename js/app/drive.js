@@ -93,14 +93,16 @@ function driveRenderSel() {
   pcRenderHome(); pcRenderDest();
 }
 function driveRenderRows() {
-  $('pcFilters').innerHTML = ''; $('pcCrumb').innerHTML = '';
+  $('pcFilters').innerHTML = '';
   const q = PC.q.trim().toLowerCase(), rows = [];
   DRV.songs.forEach((S, i) => S.vers.forEach((V, j) => {
-    if ((V.inst && V.inst !== PC.inst) || (q && !S.song.toLowerCase().includes(q)) || (PC.type && PC.type !== (V.xml ? 'score' : 'midi'))) return;
+    if ((V.inst && PC.flt && V.inst !== PC.flt) || (q && !S.song.toLowerCase().includes(q)) || (PC.type && PC.type !== (V.xml ? 'score' : 'midi'))) return;
     const small = [V.label, V.by ? 'added by ' + V.by : '', V.xml ? '' : 'listen only'].filter(Boolean).join(' · ') || 'Google Drive';
     rows.push(`<div class="pc-item"><div><b>${pcEsc(S.song)}</b><small><span class="pc-typ">${V.xml ? 'Score' : 'MIDI'}</span>${pcEsc(small)}</small></div><div class="pc-acts"><button type="button" class="sec" data-dl="${i}|${j}">${V.mid ? '▶ Listen' : '▶ Hear'}</button>${V.xml ? `<button type="button" class="sec" data-dp="${i}|${j}">Practise</button>` : ''}</div></div>`);
   }));
-  $('pcList').innerHTML = rows.length ? rows.join('') : '<div class="home-card"><b>Nothing in your Google Drive for this instrument yet</b><p class="mut">Open the “Add pieces” tab and save to Google Drive.</p></div>';
+  $('pcCount').textContent = rows.length ? `${rows.length} piece${rows.length === 1 ? '' : 's'}` : '';
+  const more = rows.length - PC.shown;
+  $('pcList').innerHTML = rows.length ? rows.slice(0, PC.shown).join('') + (more > 0 ? `<button type="button" class="sec pc-more" data-more>Show more (${more} more)</button>` : '') : '<div class="home-card"><b>Nothing in your Google Drive' + (PC.flt || PC.type || q ? ' for this choice' : ' yet') + '</b><p class="mut">Add pieces on the Add pieces screen and save them to Google Drive.</p></div>';
 }
 $('pcList').addEventListener('click', e => {
   const l = e.target.closest('[data-dl]'), p = e.target.closest('[data-dp]'), x = l || p; if (!x) return;
