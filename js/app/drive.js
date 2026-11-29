@@ -11,7 +11,7 @@
 
 const DRV = { id: '', tok: '', exp: 0, root: '', pieces: '', files: [], busy: false, status: '', syncT: 0, gis: null };
 // The app's own Google client ID (the owner makes it once; see TODO.md). When it is filled in, players only tap "Sign in with Google".
-const DRV_CLIENT_ID = '';
+const DRV_CLIENT_ID = '802633835893-fr1ctdqk35e85lg8pf2g80uaaqq1c9af.apps.googleusercontent.com';
 const DRV_KEY = 'tuner-drive-v1', DRV_ROOT = 'Tuner & Scale Trainer', DRV_API = 'https://www.googleapis.com/drive/v3', DRV_UP = 'https://www.googleapis.com/upload/drive/v3';
 const DRV_SCOPE = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
 const DRV_EXT = /\.(mid|midi|mxl|musicxml|xml)$/i;
