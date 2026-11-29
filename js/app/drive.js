@@ -3,21 +3,21 @@
 // Part of the app. Scripts in js/app load in the order listed in index.html and share one scope. Loaded after pieces.js; the hooks in scale-history.js
 // (runsAdd) and piece-engine.js (peSaveRun) call driveRunSaved() inside functions, so the load order is fine.
 //
-// Layout in the user's Drive:   Tuner & Scale Trainer /  Pieces /  (drop .mid .midi .mxl .musicxml .xml files here)
+// Layout in the user's Drive:   Tuner & Scale Trainer /  Pieces /  (files added with the Add to Drive button)
 //                                                         Players / <player name> / history.json   ({scale: [...runs], piece: [...runs]})
 // Sign-in uses Google Identity Services (token flow, no server). It needs an OAuth "Web application" client ID, which the owner makes once in Google Cloud
-// Console (Authorised JavaScript origin = the site address) and pastes into Settings > Google Drive. Scopes: drive.readonly (see the files the user drops
-// in the folder) and drive.file (create the folders and the history files).
+// Console (Authorised JavaScript origin = the site address) and pastes into Settings > Google Drive. Scope: drive.file only, so the app can see just the folders and files it created itself.
+// Pieces are added with the Add to Drive button (files dropped into the folder by hand in Drive are not visible to this scope).
 
 const DRV = { id: '', tok: '', exp: 0, root: '', pieces: '', files: [], busy: false, status: '', syncT: 0, gis: null };
 // The app's own Google client ID (the owner makes it once; see TODO.md). When it is filled in, players only tap "Sign in with Google".
 const DRV_CLIENT_ID = '802633835893-fr1ctdqk35e85lg8pf2g80uaaqq1c9af.apps.googleusercontent.com';
 const DRV_KEY = 'tuner-drive-v1', DRV_ROOT = 'Tuner & Scale Trainer', DRV_API = 'https://www.googleapis.com/drive/v3', DRV_UP = 'https://www.googleapis.com/upload/drive/v3';
-const DRV_SCOPE = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
+const DRV_SCOPE = 'https://www.googleapis.com/auth/drive.file';   // only the files and folders this app made: nothing else in the Drive can be seen
 const DRV_EXT = /\.(mid|midi|mxl|musicxml|xml)$/i;
-try { const s = JSON.parse(localStorage.getItem(DRV_KEY) || '{}'); DRV.id = s.id || ''; if (s.exp > Date.now()) { DRV.tok = s.tok || ''; DRV.exp = s.exp; } DRV.on = !!s.on; } catch {}
+try { const s = JSON.parse(localStorage.getItem(DRV_KEY) || '{}'); DRV.id = s.id || ''; if (s.scope !== DRV_SCOPE) { DRV.on = false; s.on = false; s.exp = 0; } if (s.exp > Date.now()) { DRV.tok = s.tok || ''; DRV.exp = s.exp; } DRV.on = DRV.on === false ? false : !!s.on; } catch {}
 if (DRV_CLIENT_ID) DRV.id = DRV_CLIENT_ID;
-const driveSave = () => { try { localStorage.setItem(DRV_KEY, JSON.stringify({ id: DRV.id, tok: DRV.tok, exp: DRV.exp, on: !!DRV.on })); } catch {} };
+const driveSave = () => { try { localStorage.setItem(DRV_KEY, JSON.stringify({ id: DRV.id, tok: DRV.tok, exp: DRV.exp, on: !!DRV.on, scope: DRV_SCOPE })); } catch {} };
 const driveConnected = () => !!(DRV.id && DRV.on);
 const driveStatus = t => { DRV.status = t; const e = $('drvStatus'); if (e) e.textContent = t; };
 
@@ -88,7 +88,7 @@ async function driveList() {
 }
 const driveInst = n => (/violin|fiddle/i.test(n) ? 'violin' : /guitar/i.test(n) ? 'guitar' : /ukulele|uke/i.test(n) ? 'ukulele' : /piano|keys/i.test(n) ? 'piano' : '');
 function driveRenderSel() {
-  const s = $('drvSel'); if (!s) return; s.hidden = !driveConnected(); $('drvPick').hidden = true; if (!DRV.songs) DRV.songs = [];
+  const s = $('drvSel'); if (!s) return; s.hidden = $('drvAdd').hidden = !driveConnected(); $('drvPick').hidden = true; if (!DRV.songs) DRV.songs = [];
   s.innerHTML = `<option value="">☁ Drive pieces (${DRV.songs.length})</option>` + DRV.songs.map((S, i) => `<optgroup label="${pcEsc(S.song)}">` + S.vers.map((V, j) => `<option value="${i}|${j}">${pcEsc(S.song + (S.vers.length > 1 || V.name !== 'Score' ? ' — ' + V.name : ''))}${V.xml ? '' : ' (listen only)'}</option>`).join('') + '</optgroup>').join('') + '<option value="~refresh">↻ Refresh list</option>';
 }
 async function driveBytes(f) { return new Uint8Array(await (await driveFetch(DRV_API + '/files/' + f.id + '?alt=media')).arrayBuffer()); }
@@ -167,6 +167,31 @@ $('drvSel').onchange = async e => {
   const [i, j] = v.split('|'); driveChoose(+i, +j);
 };
 $('drvListen').onclick = () => driveGo(true); $('drvPractise').onclick = () => driveGo(false);
+
+// Add to Drive: uploads .mid / .mxl / .musicxml files from this device into the Pieces folder (the app made the folder, so the app can see them).
+async function driveUpload(files) {
+  try { await driveToken(true); await driveEnsure(); } catch (e) { pcMsg(e.message || String(e), 'bad-t'); return; }
+  let n = 0;
+  for (const f of files) {
+    if (!DRV_EXT.test(f.name)) { pcMsg('“' + f.name + '” is not a MIDI or MusicXML file.', 'bad-t'); continue; }
+    if (f.size > 25 * 1024 * 1024) { pcMsg('“' + f.name + '” is larger than 25 MB.', 'bad-t'); continue; }
+    try {
+      const bd = 'tnr' + Date.now() + n, head = `--${bd}
+Content-Type: application/json
+
+${JSON.stringify({ name: f.name, parents: [DRV.pieces] })}
+--${bd}
+Content-Type: application/octet-stream
+
+`;
+      await driveFetch(DRV_UP + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: new Blob([head, await f.arrayBuffer(), `
+--${bd}--`]) }); n++;
+    } catch (e) { pcMsg('Could not upload “' + f.name + '”: ' + (e.message || e), 'bad-t'); }
+  }
+  if (n) { await driveList().catch(() => {}); pcMsg(n + (n === 1 ? ' piece' : ' pieces') + ' added to your Google Drive. Find ' + (n === 1 ? 'it' : 'them') + ' in the Drive pieces list.', 'ok-t'); }
+}
+$('drvAdd').onclick = () => $('drvFile').click();
+$('drvFile').onchange = () => { const f = [...$('drvFile').files]; $('drvFile').value = ''; if (f.length) driveUpload(f); };
 // Start-up: if Drive was connected before, fetch the list and sync quietly (a quiet renewal can need a tap; the Sync button asks).
 function driveStart() {
   driveRenderSettings(); driveRenderSel();
