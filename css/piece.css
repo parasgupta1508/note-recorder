@@ -158,3 +158,8 @@
 #pcPop .pc-item{padding:10px 12px;border-radius:12px} #pcPop .pc-item:hover{border-color:var(--acc)}
 #pcPop .pc-more{align-self:center;margin:6px 0}
 @media (max-width:520px){#pcPop{padding:0} .pc-pop{border-radius:0;min-height:100%;max-width:none;border:0} #pcPop #pcList{max-height:calc(100vh - 360px)}}
+
+/* Add pieces without Google Drive: nothing to save to, so only the explanation shows */
+#pcAddView.nodrive #pcSaveRow{display:none}
+#pcPop .pc-top{justify-content:flex-start}
+.pc-chips .chip[hidden]{display:none}

@@ -168,9 +168,8 @@ function ppOpenLibPiece(id) {
 // The open screen and the player are two views of this tab.
 function ppShowLib(show) { if (!show) ppBusy(''); }   // there is no separate open screen any more: the player is always there and a refused file's reason is in its message line
 function ppEnter() { ppInstallBuiltins(); peUi(); }   // the screen was opened
-$('ppChange').onclick = () => { if (PE.running || PE.demo >= 0) peStop(); pcView('home'); };   // the chooser
-$('pzQuick').addEventListener('input', () => { const v = $('pzQuick').value; if (!v) return; $('pzQuick').value = ''; PC.q = v; $('pcSearch').value = v; pcView('home'); $('pcSearch').focus(); });   // typing here opens the chooser with the search filled in
-$('pcPopFile').onclick = () => { pcPop(false); $('ppFile').click(); };
+$('ppChange').onclick = () => { if (PE.running || PE.demo >= 0) peStop(); PC.src = 'drive'; pcView('home'); };   // the chooser
+$('pzQuick').addEventListener('input', () => { const v = $('pzQuick').value; if (!v) return; $('pzQuick').value = ''; PC.q = v; PC.src = 'drive'; $('pcSearch').value = v; pcView('home'); $('pcSearch').focus(); });   // typing here opens the chooser with the search filled in
 
 // ----- Save to my pieces: the opened score goes into the Pieces library on this device (IndexedDB), filed under its composer or folder, and then works offline -----
 const ppFolders = path => path.split('/').slice(0, -1).filter(x => x !== '_' && x.toLowerCase() !== 'scores').map(x => x.replace(/_/g, ' ')).slice(0, 2);   // "scores/Haydn,_Joseph/Quartet/x.mxl" -> [Haydn, Joseph; Quartet]

@@ -50,7 +50,7 @@
     <h2 class="pg-h">Add pieces</h2><p class="hint2">This is the only place pieces are added, to Google Drive or to this device. To practise one, open <b>Piece practice</b>.</p>
     <ol class="pc-steps" aria-label="Steps"><li id="pcS1" class="on" aria-current="step">Add</li><li id="pcS2">Check</li><li id="pcS3">Saved</li></ol>
     <div class="pc-card">
-      <div class="pv-row"><span>Save to</span><div class="seg" id="pcDest" role="group" aria-label="Where to save"><button type="button" data-d="device">This device</button><button type="button" data-d="drive">Google Drive</button></div></div>
+      <div class="seg" id="pcDest" hidden><button type="button" data-d="device">This device</button><button type="button" data-d="drive">Google Drive</button></div>
       <p class="hint2" id="pcDestNote"></p>
       <div class="pv-row"><span>Instrument</span><div class="seg pc-inst" id="pcInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div></div>
     </div>
@@ -513,12 +513,11 @@
       <div class="pc-pop-h"><h2 id="pcPopT">Choose a piece</h2><button type="button" id="pcPopX" class="sec mini" aria-label="Close">✕</button></div>
   <div id="pcHome" class="stack">
     <div class="pc-top">
-      <div class="seg pc-src" id="pcSrc" role="group" aria-label="Where to open a piece from"><button type="button" data-s="drive" class="on">Google Drive</button><button type="button" data-s="device">Library</button></div>
-      <button type="button" id="pcPopFile" class="pc-dev" title="Open a MusicXML file straight from this device; it is not saved anywhere">Open from device</button>
+      <div class="seg pc-src" id="pcSrc" role="group" aria-label="Where to open a piece from"><button type="button" data-s="drive" class="on">Google Drive</button><button type="button" data-s="device" title="Open a MusicXML file from this device now; it is not saved anywhere">This device</button></div>
     </div>
     <div class="seg pc-inst" id="pcLibInst" role="group" aria-label="Instrument"><button type="button" data-i="" class="on">All</button><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="ukulele">Ukulele</button><button type="button" data-i="piano">Piano</button></div>
     <input id="pcSearch" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off">
-    <div class="pc-chips"><div class="pc-filters" id="pcTypes" role="group" aria-label="Kind of file"><button type="button" class="chip on" data-k="">All</button><button type="button" class="chip" data-k="score">Scores</button><button type="button" class="chip" data-k="midi">MIDI</button><button type="button" class="chip" data-k="scale">Scales</button></div><div class="pc-filters" id="pcFilters" role="group" aria-label="Filters"></div></div>
+    <div class="pc-chips"><div class="pc-filters" id="pcTypes" role="group" aria-label="Kind of file"><button type="button" class="chip on" data-k="">All</button><button type="button" class="chip" data-k="score">Scores</button><button type="button" class="chip" data-k="midi">MIDI</button><button type="button" class="chip" data-k="scale" hidden>Scales</button></div><div class="pc-filters" id="pcFilters" role="group" aria-label="Filters"></div></div>
     <div class="pc-count" id="pcCount"></div>
     <div id="pcList"></div>
   </div>

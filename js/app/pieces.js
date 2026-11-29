@@ -16,7 +16,6 @@ const pcPop = on => { $('pcPop').classList.toggle('hide', !on); document.body.st
 function pcView(v) {
   if (v === 'add') { pcPop(false); if (tab !== 'pieces') showTab('pieces'); pcSteps(1); pcSyncInst(); pcRenderDest(); scrollTo(0, 0); return; }
   if (tab !== 'piece') showTab('piece');
-  if (!PC.srcSet) { PC.srcSet = 1; PC.src = typeof driveConnected === 'function' && driveConnected() ? 'drive' : 'device'; }   // Google Drive first when it is connected
   pcPop(true);
   $('pcHome').classList.toggle('hide', v !== 'home'); $('pcPiece').classList.toggle('hide', v !== 'piece');
   if (v === 'home') pcRenderHome();
@@ -128,14 +127,13 @@ $('pcFilters').addEventListener('click', e => {
 });
 $('pcSearch').addEventListener('input', () => { PC.q = $('pcSearch').value; PC.shown = PC_PAGE; pcRenderHome(); });
 $('pcTypes').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return; PC.type = b.dataset.k; PC.shown = PC_PAGE; pcRenderHome(); });
-$('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; PC.src = b.dataset.s; PC.shown = PC_PAGE; pcRenderHome(); });
+$('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; if (b.dataset.s === 'device') { pcPop(false); $('ppFile').click(); return; } PC.src = 'drive'; PC.shown = PC_PAGE; pcRenderHome(); });   // This device = the file picker, one tap; the pieces themselves live in Google Drive
 // Where a new piece is saved: Google Drive when it is connected (unless the player chose this device), otherwise this device.
 const pcDest = () => PC.dest === 'device' || typeof driveConnected !== 'function' || !driveConnected() ? 'device' : 'drive';
 function pcRenderDest() {
   const d = pcDest(), on = typeof driveConnected === 'function' && driveConnected();
-  for (const x of $('pcDest').children) { const sel = x.dataset.d === d; x.classList.toggle('on', sel); x.setAttribute('aria-pressed', sel ? 'true' : 'false'); if (x.dataset.d === 'drive') x.disabled = !on; }
-  $('pcDestNote').textContent = d === 'drive' ? 'Kept in your Google Drive, filed by instrument and named neatly. Every file is checked first; a file that cannot be read, has too few notes or is already in Drive is not uploaded.' : on ? 'Kept in this browser only.' : 'Kept in this browser only. To keep pieces in Google Drive too, sign in under Settings > Google Drive.';
-  $('pcCatWrap').classList.toggle('hide', d === 'drive');
+  $('pcAddView').classList.toggle('nodrive', !on);   // not signed in: the file list can still be checked, but saving is offered only to Google Drive
+  $('pcDestNote').textContent = on ? 'Saved to your Google Drive, filed by instrument and named neatly. Every file is checked first; a file that cannot be read, has too few notes or is already in Drive is not uploaded.' : 'Pieces are kept in Google Drive. Sign in under Settings > Google Drive to add them. To play a file without saving it, use This device in Piece practice.';
 }
 $('pcDest').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (b && !b.disabled) { PC.dest = b.dataset.d; pcRenderDest(); pcRenderQueue(); } });
 
