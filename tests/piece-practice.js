@@ -85,6 +85,23 @@ ok(back.length === px.parts.slice(1).reduce((s, p) => s + p.notes.length, 0) && 
 ok(lib.backingEvents(px.parts, 0, { bpm: 100, startQ: 4, endQ: 8 }).every(e => e.startMs >= 0 && e.startMs < 4 * 600) && lib.backingEvents(px.parts, 0, { bpm: 100, startQ: 4, endQ: 8 }).length === 2, 'backing: only the bars being practised, starting at 0');
 ok(lib.backingEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16, only: [1] }).length === 1, 'backing: the player can pick which parts');
 
+// ---- Hear piece plays both staves of a grand staff (treble and bass), and the chips pick what is heard
+{
+  const n = (step, oct, dur, staff, extra = '') => `<note>${extra}<pitch><step>${step}</step><octave>${oct}</octave></pitch><duration>${dur}</duration><staff>${staff}</staff></note>`;
+  const gx = `<?xml version="1.0"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><staves>2</staves></attributes>${n('E', 5, 2, 1)}${n('D', 5, 2, 1)}<backup><duration>4</duration></backup>${n('C', 3, 4, 2)}</measure></part></score-partwise>`;
+  const g = lib.parseMusicXml(gx), notes = g.parts[0].notes;
+  ok(notes.length === 3 && notes.filter(x => x.staff === 1).length === 2 && notes.filter(x => x.staff === 2).length === 1, 'staff: every parsed note keeps its staff (1 treble, 2 bass)');
+  const o = { bpm: 120, startQ: 0, endQ: 4 };
+  ok(lib.backingEvents(g.parts, 0, o).length === 0, 'hear: the old accompaniment path never played the other staff of the practised part');
+  const all = lib.hearEvents(g.parts, 0, { ...o, mainLine: 'top' });
+  ok(all.length === 1 && all[0].midi === 48 && all[0].startMs === 0 && all[0].durationMs > 1500, 'hear: with the line played by the instrument, the bass staff is the extra sound');
+  ok(lib.hearEvents(g.parts, 0, o).length === 3, 'hear: with the line muted, every chosen note is an event');
+  ok(lib.hearEvents(g.parts, 0, { ...o, sel: (i, s) => s === 2 }).map(e => e.midi).join() === '48', 'hear: Bass chip only');
+  ok(lib.hearEvents(g.parts, 0, { ...o, sel: (i, s) => s === 1 }).map(e => e.midi).join() === '76,74', 'hear: Treble chip only');
+  ok(lib.hearEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16, mainLine: 'top' }).length === lib.backingEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16 }).length, 'hear: with no choice made, the other parts are heard as before');
+  ok(lib.hearEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16, mainLine: 'top', sel: i => i === 1 }).length === 1, 'hear: a part chip picks one part');
+}
+
 // ---- identity
 ok(lib.ppSourceId('Etude', 'Violin', 1, 4) === lib.ppSourceId('Etude', 'Violin', 1, 4) && lib.ppSourceId('Etude', 'Violin', 1, 4) !== lib.ppSourceId('Etude', 'Violin', 1, 8) && /^pc[0-9a-z]+$/.test(lib.ppSourceId('a', 'b', 1, 2)), 'id: stable per piece, part and bars');
 

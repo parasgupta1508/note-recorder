@@ -3,6 +3,9 @@
 
 // ----- settings layout (List / Tabs / Classic) -----
 const SG = [['players', 'Players'], ['instrument', 'Instrument'], ['tuning', 'Tuning'], ['grading', 'Scale drill grading'], ['drive', 'Google Drive'], ['piecetags', 'Piece tags'],['mic', 'Microphone'], ['detect', 'Detection'], ['engines', 'Engines'], ['check', 'Accuracy check'], ['data', 'Backup & restore'], ['layout', 'Settings layout'], ['install', 'Install app'], ['dev', 'Developer'], ['reset', 'Reset']], LAY_KEY = 'tuner-setlayout';
+// The 15 groups are shown five to a page, so every setting is one tap from the menu (and a group key such as 'drive' still opens its page).
+const SP = [['me', 'You & instrument', ['players', 'instrument', 'tuning']], ['practice', 'Practice', ['grading', 'piecetags']], ['listen', 'Microphone & detection', ['mic', 'detect', 'engines', 'check']], ['data', 'Google Drive & backup', ['drive', 'data']], ['app', 'App & advanced', ['install', 'layout', 'dev', 'reset']]];
+const setPage = k => SP.find(p => p[2].includes(k)) || null, setName = k => (SG.find(x => x[0] === k) || [0, k])[1];
 let setLay = 'list', setCur = null; try { setLay = localStorage.getItem(LAY_KEY) || 'list'; } catch {}
 if (!['list', 'tabs', 'classic'].includes(setLay)) setLay = 'list';
 const setSum = k => ({
@@ -27,10 +30,11 @@ function renderSet() {
   if (setLay === 'tabs' && !setCur) setCur = 'instrument';
   if (setLay === 'classic') setCur = null;
   T.classList.toggle('home', setLay === 'list' && !setCur);
-  document.querySelectorAll('.set-group[data-g]').forEach(g => g.classList.toggle('cur', g.dataset.g === setCur));
-  $('setMenu').innerHTML = SG.map(([k, n]) => `<button class="set-row" data-g="${k}"><span><b>${n}</b><small>${setSum(k)}</small></span><i>›</i></button>`).join('');
-  $('setTabs').innerHTML = SG.map(([k, n]) => `<button data-g="${k}" class="${k === setCur ? 'on' : ''}">${n.replace(' check', '').replace(' & reset', '')}</button>`).join('');
-  $('setTitle').textContent = (SG.find(x => x[0] === setCur) || [0, ''])[1];
+  const cp = setPage(setCur);
+  document.querySelectorAll('.set-group[data-g]').forEach(g => g.classList.toggle('cur', !!cp && cp[2].includes(g.dataset.g)));
+  $('setMenu').innerHTML = SP.map(([k, n, gs]) => `<button class="set-row" data-g="${gs[0]}"><span><b>${n}</b><small>${gs.map(setName).join(' · ')}</small></span><i>›</i></button>`).join('');
+  $('setTabs').innerHTML = SP.map(([k, n, gs]) => `<button data-g="${gs[0]}" class="${cp && cp[0] === k ? 'on' : ''}">${n}</button>`).join('');
+  $('setTitle').textContent = cp ? cp[1] : '';
   document.querySelectorAll('#laySeg button').forEach(b => b.classList.toggle('on', b.dataset.l === setLay));
 }
 $('tab-settings').addEventListener('click', e => {

@@ -32,7 +32,7 @@ function refPlay(tl, opts = {}) {
   REF.groups = refGroups(tl); REF.gi = 0; REF.playing = true; REF.onEnd = opts.onEnd || null; REF.inst = opts.inst ? smpKey(opts.inst) : null; if (REF.inst) smpPreload(REF.inst);
   const pump = () => {
     while (REF.gi < REF.groups.length && t0 + REF.groups[REF.gi][0].startMs / 1000 < c.currentTime + 0.35) {
-      const g = REF.groups[REF.gi++]; refSchedule(c, g, t0, A, 0.22);
+      const g = REF.groups[REF.gi++]; if (!opts.mute) refSchedule(c, g, t0, A, 0.22);
       g.forEach(n => REF.ui.push(setTimeout(() => { if (REF.playing && opts.onNote) opts.onNote(n.index); }, Math.max(0, (t0 + n.startMs / 1000 - c.currentTime + (c.outputLatency > 0 && c.outputLatency < 0.5 ? c.outputLatency : 0)) * 1000))));
     }
   };

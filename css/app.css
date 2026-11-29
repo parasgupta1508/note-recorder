@@ -165,8 +165,6 @@
   #setMenu,#setTabs,#setBack{display:none}
   #tab-settings[data-layout=list] .set-group,#tab-settings[data-layout=tabs] .set-group{display:none}
   #tab-settings[data-layout=list] .set-group.cur,#tab-settings[data-layout=tabs] .set-group.cur{display:block}
-  #tab-settings:not([data-layout=classic]) .set-group{background:transparent;border:0;padding:4px 2px}
-  #tab-settings:not([data-layout=classic]) .set-group>h3{display:none}
   #tab-settings[data-layout=list].home #setMenu{display:grid;gap:10px}
   #tab-settings[data-layout=list]:not(.home) #setBack{display:flex}
   #tab-settings[data-layout=tabs] #setTabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}

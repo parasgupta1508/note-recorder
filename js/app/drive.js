@@ -177,9 +177,7 @@ function driveWipe(player, piece) {
 const DRV_INSTS = { violin: 'Violin', guitar: 'Guitar', ukulele: 'Ukulele', piano: 'Piano' };
 function driveCleanName(name) {
   const m = /\.([^.]+)$/.exec(name), ext = (m ? m[1] : '').toLowerCase().replace('midi', 'mid').replace(/^xml$/, 'musicxml');
-  let t = name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*\((\d+|copy)\)\s*$/i, '').replace(/[<>:"/\\|?*]+/g, '').replace(/\s+/g, ' ').trim();
-  t = t.split(' ').map(w => w === w.toLowerCase() || w === w.toUpperCase() ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w).join(' ');
-  return { title: t || 'Untitled', ext };
+  return { title: tidyTitle(name), ext };
 }
 async function driveUniqueName(folder, base, ext) {
   let n = base + '.' + ext, i = 2;
@@ -223,7 +221,7 @@ function driveCheck(item) {
 }
 const driveHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 async function driveUpload(items) {
-  const done = [], skipped = [], sent = [];
+  const done = [], skipped = [], sent = [], warned = [];
   try { await driveToken(true); await driveEnsure(); } catch (e) { pcMsg(e.message || String(e), 'bad-t'); return done; }
   const seen = new Set();
   for (const it of items) {
@@ -234,16 +232,18 @@ async function driveUpload(items) {
       seen.add(sha);
       const dup = (await (await driveFetch(driveQ(`appProperties has { key='sha' and value='${sha}' } and trashed=false`))).json()).files;
       if (dup.length) { skipped.push(`${it.name}: already in your Drive as “${dup[0].name}”`); done.push(it); continue; }
-      const ext = driveCleanName(it.file.name).ext, c = driveCleanName((it.piece.title || it.name) + '.' + ext), inst = driveInst(c.title) || PC.inst || 'piano', folderName = DRV_INSTS[inst] || 'Other', folder = await driveFolder(folderName, DRV.pieces);
-      const title = c.title.replace(/\s*-\s*(violin|guitar|ukulele|piano)$/i, ''), name = await driveUniqueName(folder, title, c.ext), bd = 'tnr' + Date.now() + done.length;
-      const meta = { name, parents: [folder], appProperties: { owner: (typeof profile !== 'undefined' && profile) || '', instrument: inst, sha, original: it.file.name.slice(0, 100) } };
+      const ext = driveCleanName(it.file.name).ext, title = tidyTitle(it.piece.title || it.name), inst = driveInst(it.name) || driveInst(it.piece.title) || driveInst(((it.piece.parts[it.piece.part] || {}).name) || '') || PC.inst || 'piano', folderName = DRV_INSTS[inst] || 'Other', folder = await driveFolder(folderName, DRV.pieces);
+      const name = await driveUniqueName(folder, title, ext), bd = 'tnr' + Date.now() + done.length, tags = pieceTags(Object.assign({}, it.piece, { instrument: inst, title }), { original: it.file.name });
+      const meta = { name, description: [tags.kind === 'midi' ? 'MIDI' : 'Score', DRV_INSTS[inst], tags.key, tags.time && tags.time + ' time', tags.bpm && tags.bpm + ' BPM', tags.notes + ' notes'].filter(Boolean).join(' · '), parents: [folder], appProperties: Object.assign({ owner: (typeof profile !== 'undefined' && profile) || '', sha }, tags) };
+      for (const k of Object.keys(meta.appProperties)) if (!meta.appProperties[k] || k.length + String(meta.appProperties[k]).length > 120) delete meta.appProperties[k];
+      const warn = pieceWarnings(Object.assign({}, it.piece, { instrument: inst })); if (warn.length) warned.push(name + ': ' + warn.join(' and '));
       const head = `--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/octet-stream\r\n\r\n`;
       await driveFetch(DRV_UP + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: new Blob([head, buf, `\r\n--${bd}--`]) });
       done.push(it); sent.push(folderName + ' / ' + name);
     } catch (e) { skipped.push(`${it.name}: ${e.message || e}`); }
   }
   if (sent.length) await driveList().catch(() => {});
-  pcMsg((sent.length ? 'Added to Google Drive: ' + sent.join('; ') + '. ' : '') + (skipped.length ? 'Not uploaded: ' + skipped.join('; ') + '.' : ''), skipped.length && !sent.length ? 'bad-t' : 'ok-t');
+  pcMsg((sent.length ? 'Added to Google Drive: ' + sent.join('; ') + '. ' : '') + (skipped.length ? 'Not uploaded: ' + skipped.join('; ') + '. ' : '') + (warned.length ? 'Check: ' + warned.join('; ') + '.' : ''), skipped.length && !sent.length ? 'bad-t' : 'ok-t');
   return done;
 }
 // Start-up: if Drive was connected before, fetch the list and sync quietly (a quiet renewal can need a tap; the Sync button asks).

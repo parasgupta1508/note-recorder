@@ -143,6 +143,23 @@ function backingEvents(parts, mainIdx, o = {}) {
   return out.slice(0, PP_MAX_BACKING);
 }
 
+// Hear piece: everything that is chosen, as sound. o.sel(partIdx, staff) says which staves are heard (all when missing). The practised part's own line is played by refPlay
+// (the instrument recordings, with the cursor) when o.mainLine is given (the line mode, 'top' or 'bottom'); then only its other notes (the lower staff, inner voices) are events.
+// With o.mainLine missing, every chosen note of the practised part is an event (the line is muted). Same bars, tempo and transposition as backingEvents.
+function hearEvents(parts, mainIdx, o = {}) {
+  const bpm = o.bpm > 0 ? o.bpm : 80, beatMs = 60000 / bpm, shift = o.shift | 0, from = o.startQ, to = o.endQ, sel = o.sel || (() => true), out = [];
+  parts.forEach((p, i) => {
+    const inR = p.notes.filter(n => n.q >= from - 1e-6 && n.q < to - 1e-6);
+    const skip = i === mainIdx && o.mainLine ? new Set(monoLine(inR, o.mainLine).map(n => Math.round(n.q * 1000) + ':' + n.midi)) : null;
+    for (const n of inR) {
+      if (!sel(i, n.staff || 1) || (skip && skip.has(Math.round(n.q * 1000) + ':' + n.midi))) continue;
+      out.push({ midi: n.midi + shift, startMs: (n.q - from) * beatMs, durationMs: Math.max(60, n.dq * beatMs * 0.96) });
+    }
+  });
+  out.sort((a, b) => a.startMs - b.startMs || a.midi - b.midi);
+  return out.slice(0, PP_MAX_BACKING);
+}
+
 // A short id for "this piece, this part, these bars", so a run's history can be compared with the same piece only.
 function ppSourceId(title, partName, fromBar, toBar) {
   let h = 5381; const s = `${title}|${partName}|${fromBar}-${toBar}`; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;

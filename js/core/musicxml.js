@@ -81,7 +81,7 @@ function parseMusicXml(text, opts) {
             const ties = xKids(el, 'tie').map(t => t.attrs.type), key = midi, q = at / div, oct = +xText(pitch, 'octave');
             const nm = !transpose && Math.abs(alter) <= 1 && XML_STEP[xText(pitch, 'step')] != null ? xText(pitch, 'step') + (alter > 0 ? '#' : alter < 0 ? 'b' : '') + oct : '';   // the spelling as written (Db4, not C#4); not kept for a transposing part
             if (ties.includes('stop') && open.has(key)) { const n = open.get(key); n.q2 = q + dur / div; if (!ties.includes('start')) open.delete(key); }
-            else { const n = { midi, q, q2: q + dur / div, bar, name: nm }; notes.push(n); if (ties.includes('start')) open.set(key, n); }
+            else { const n = { midi, q, q2: q + dur / div, bar, name: nm, staff: +xText(el, 'staff') || 1 }; notes.push(n); if (ties.includes('start')) open.set(key, n); }
           }
           if (!isChord) { last = cur; cur += dur; }
         }
@@ -108,7 +108,7 @@ function parseMusicXml(text, opts) {
   for (const t of tempoEv) if (t.q > 0 && t.bpm !== map[map.length - 1].bpm) map.push(t);
   const secs = q => { let s = 0, lq = 0, bpm = map[0].bpm; for (const t of map) { if (t.q > q) break; s += (t.q - lq) * 60 / bpm; lq = t.q; bpm = t.bpm; } return s + (q - lq) * 60 / bpm; };
   const parts = raw.map(p => ({ id: p.id, name: p.name, inst: p.inst, program: p.program, staves: p.staves, bars: p.bars, transposes: p.transposes,
-    notes: p.notes.filter(n => n.midi >= 0 && n.midi <= 127).map(n => ({ midi: n.midi, start: secs(n.q), dur: (secs(n.q2) - secs(n.q)) * 1000, q: n.q, dq: n.q2 - n.q, bar: n.bar, ...(n.name ? { name: n.name } : {}) })).sort((a, b) => a.start - b.start || a.midi - b.midi) })).filter(p => p.notes.length);
+    notes: p.notes.filter(n => n.midi >= 0 && n.midi <= 127).map(n => ({ midi: n.midi, start: secs(n.q), dur: (secs(n.q2) - secs(n.q)) * 1000, q: n.q, dq: n.q2 - n.q, bar: n.bar, staff: n.staff || 1, ...(n.name ? { name: n.name } : {}) })).sort((a, b) => a.start - b.start || a.midi - b.midi) })).filter(p => p.notes.length);
   if (!parts.length) throw new Error('No notes were found in this score.');
   return { title, expanded, hasRepeats, parts, bpm: map[0].bpm, timeSig: timeSig || [4, 4], key: keySig || { fifths: 0, minor: false } };
 }

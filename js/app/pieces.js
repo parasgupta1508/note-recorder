@@ -135,6 +135,7 @@ async function pcAddFiles(files) {
       try {
         if (det.kind === 'midi') item.piece = pieceFromMidi(new Uint8Array(await f.arrayBuffer()), { name: f.name, instrument: PC.inst });
         else item.piece = pieceFromMusicXml(det.kind === 'mxl' ? await mxlToXml(new Uint8Array(await f.arrayBuffer()), pcInflate) : await f.text(), { name: f.name, instrument: PC.inst });
+        if (item.piece) item.piece.title = tidyTitle(item.piece.title && !/^(midi|musicxml) piece$/i.test(item.piece.title) ? item.piece.title : f.name);   // no prefixes, suffixes or site junk
       } catch (err) { item.error = err.message || String(err); }
     }
     PC.adding.push(item);
@@ -153,9 +154,9 @@ function pcRenderQueue() {
     if (q.error) return `<div class="pc-card pc-bad" role="alert">${head}<p>Could not read this file: ${pcEsc(q.error)}</p>${rm}</div>`;
     if (q.det.unsupported || q.det.kind === 'pdf' || q.det.kind === 'video') return `<div class="pc-card">${head}<p class="mut">${pcEsc(pcCap(q.det.unsupported ? q.det.note : 'not read yet; use MusicXML, MIDI, audio or a YouTube link'))}.</p>${rm}</div>`;
     if (q.piece) {
-      const xml = q.det.kind !== 'midi', bad = drive && typeof driveCheck === 'function' && driveCheck(q);
-      return `<div class="pc-card">${head}<p class="hint2">${pcEsc(pcInfo(q.piece))}</p>${bad ? `<p class="hint2 bad-t" role="alert">Cannot be saved to Google Drive: ${pcEsc(bad)}.</p>` : ''}
-        <div class="row">${xml ? `<button type="button" data-act="practise" data-i="${i}">Practise now</button>` : ''}<button type="button" class="sec" data-act="drive" data-i="${i}"${drive && !bad ? '' : ' disabled'}>Save to Google Drive</button>${rm}</div>${drive ? '' : '<p class="hint2">Sign in under Settings > Google Drive to save pieces.</p>'}</div>`;
+      const xml = q.det.kind !== 'midi', bad = drive && typeof driveCheck === 'function' && driveCheck(q), inst = driveInst(q.name) || driveInst(q.piece.title) || PC.inst, warn = pieceWarnings(q.piece), ext = driveCleanName(q.name).ext;
+      return `<div class="pc-card">${head}<p class="hint2">${pcEsc(pcInfo(q.piece))}</p><p class="hint2">Will be saved as <b>${pcEsc((DRV_INSTS[inst] || 'Other') + ' / ' + tidyTitle(q.piece.title) + '.' + ext)}</b>${[keyName(q.piece.key), q.piece.timeSig && q.piece.timeSig.join('/') + ' time', q.piece.bpm && Math.round(q.piece.bpm) + ' BPM'].filter(Boolean).map(x => ' · ' + pcEsc(x)).join('')}</p>${warn.length ? `<p class="hint2 bad-t">Check: ${pcEsc(warn.join(' and '))}.</p>` : ''}${bad ? `<p class="hint2 bad-t" role="alert">Cannot be saved to Google Drive: ${pcEsc(bad)}.</p>` : ''}
+        <div class="row"><button type="button" data-act="hear" data-i="${i}">Hear</button>${xml ? `<button type="button" data-act="practise" data-i="${i}">Practise now</button>` : ''}<button type="button" class="sec" data-act="drive" data-i="${i}"${drive && !bad ? '' : ' disabled'}>Save to Google Drive</button>${rm}</div>${drive ? '' : '<p class="hint2">Sign in under Settings > Google Drive to save pieces.</p>'}</div>`;
     }
     return `<div class="pc-card">${head}<div class="row"><button type="button" data-act="lab" data-i="${i}">Open in Lab</button>${rm}</div><p class="hint2">The Lab turns ${q.link ? 'the video' : 'the recording'} into notes.${q.det.needs === 'helper' ? ' It needs the helper running on your computer.' : ''}</p></div>`;
   }).join('');
@@ -163,7 +164,8 @@ function pcRenderQueue() {
 $('pcQueue').addEventListener('click', async e => {
   const rm = e.target.closest('[data-rm]'); if (rm) { PC.adding.splice(+rm.dataset.rm, 1); pcRenderQueue(); return; }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const q = PC.adding[+b.dataset.i]; if (!q) return;
-  if (b.dataset.act === 'practise') { const ok = await ppOpenBytes(new Uint8Array(await q.file.arrayBuffer()), q.name, 'file'); if (ok !== false) { showTab('piece'); PC.adding.splice(PC.adding.indexOf(q), 1); pcRenderQueue(); } }
+  if (b.dataset.act === 'hear') { const p = q.piece; p.id = 'add:' + p.id.replace(/^add:/, ''); Object.assign(p, { categoryPath: ['Just added'], builtin: false, favourite: false, verified: true, pack: null }); PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pvOpen(p.id, true); }   // plays the notes, nothing else is needed
+  else if (b.dataset.act === 'practise') { const ok = await ppOpenBytes(new Uint8Array(await q.file.arrayBuffer()), q.name, 'file'); if (ok !== false) { showTab('piece'); PC.adding.splice(PC.adding.indexOf(q), 1); pcRenderQueue(); } }
   else if (b.dataset.act === 'drive') { b.disabled = true; try { const done = await driveUpload([q]); PC.adding = PC.adding.filter(x => !done.includes(x)); } finally { pcRenderQueue(); } }
   else if (b.dataset.act === 'lab') { showTab('lab'); if (q.link) $('labYt').value = q.link; else if (typeof labFileChosen === 'function') labFileChosen(q.file); PC.adding.splice(PC.adding.indexOf(q), 1); pcRenderQueue(); }
 });

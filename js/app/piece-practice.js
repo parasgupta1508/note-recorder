@@ -5,7 +5,7 @@
 //
 // A file opened from the device lives in memory until the page is closed or another piece is opened, unless the player saves it (Save to my pieces).
 
-const PP = { parsed: null, sum: [], idx: -1, title: '', from: 1, to: 1, last: 1, line: 'top', oct: 'auto', backing: false, backOff: new Set(), bpm0: 80, src: '', id: 0 };
+const PP = { parsed: null, sum: [], idx: -1, title: '', from: 1, to: 1, last: 1, line: 'top', oct: 'auto', backing: false, backOff: new Set(), hear: null, bpm0: 80, src: '', id: 0 };
 const PP_MAX_FILE = 25 * 1024 * 1024, PP_MAX_XML = 80 * 1024 * 1024;   // bytes in a file / bytes of MusicXML text after un-zipping (a zip bomb stops here)
 const ppActive = () => !!PP.parsed && PP.idx >= 0;
 const ppEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -88,7 +88,7 @@ async function ppOpenFile(file) { if (!file) return; if (file.size > PP_MAX_FILE
 // ================= a score is open: which instrument, which part =================
 function ppLoadParsed(x, name, src, text, cats) {
   if (PE.running || PE.demo >= 0) peStop();
-  PP.parsed = x; PP.xml = text || ''; PP.cats = cats && cats.length ? cats : ['My imports']; PP.saved = src === 'mine'; PP.id++; PP.src = src; PP.title = cleanTitle(x.title || name, 'MusicXML piece'); PP.sum = summariseParts(x); PP.line = 'top'; PP.oct = 'auto'; PP.backing = false; PP.backOff = new Set();
+  PP.parsed = x; PP.xml = text || ''; PP.cats = cats && cats.length ? cats : ['My imports']; PP.saved = src === 'mine'; PP.id++; PP.src = src; PP.title = cleanTitle(x.title || name, 'MusicXML piece'); PP.sum = summariseParts(x); PP.line = 'top'; PP.oct = 'auto'; PP.backing = false; PP.backOff = new Set(); PP.hear = null;
   PP.bpm0 = Math.max(30, Math.min(240, Math.round(x.bpm) || 80)); $('pzBpm').value = PP.bpm0; $('pzSig').value = String(ppSigBeats(x.timeSig));
   PP.idx = -1; ppMemo = { k: '', plan: null }; PE.plan = null; PE.tl = []; PE.seq = [];
   ppShowLib(false); ppSaveUi();
@@ -128,6 +128,7 @@ function ppRender() {
   // Case B: the list of parts in the file
   $('ppParts').hidden = solo; $('ppParts').classList.toggle('chosen', chosen);
   if (!solo) $('ppParts').innerHTML = `<div class="pp-parts-h">${chosen ? 'Parts in this file' : 'Which part will you play?'}</div>` + PP.sum.map(s => `<button type="button" role="radio" aria-checked="${s.i === PP.idx}" class="pp-part${s.i === PP.idx ? ' on' : ''}" data-i="${s.i}"><b>P${s.i + 1}: ${ppEsc(s.name)}</b><span>${ppEsc(s.label)}${s.exact ? '' : ' · piano scoring'} · ${s.notes} notes · ${midiName(s.lo)}–${midiName(s.hi)}${s.polyphonic ? ' · chords' : ''}</span></button>`).join('');
+  ppRenderHear(chosen);
   // accompaniment: the parts that are not being played
   const others = PP.sum.filter(s => s.i !== PP.idx);
   $('ppBackW').hidden = !chosen || !others.length;
@@ -137,6 +138,31 @@ function ppRender() {
     $('ppBackNote').textContent = PE.mode === 'wait' ? 'The accompaniment plays in Tempo mode and in "Hear piece"; in Wait mode the music waits for you.' : 'Use headphones: the microphone would hear the speakers.';
   }
 }
+// ----- Hear piece: which parts / staves are heard (chips; All by default) -----
+// A chip is one staff of one part (the treble and the bass of a piano score are two chips); a one-staff part is one chip.
+function ppHearChips() {
+  if (!PP.parsed) return [];
+  const many = PP.sum.length > 1, out = [];
+  for (const s of PP.sum) {
+    const st = Math.max(1, PP.parsed.parts[s.i].staves || 1);
+    for (let k = 1; k <= st; k++) out.push({ key: s.i + ':' + k, i: s.i, staff: k, label: (many ? 'P' + (s.i + 1) + ' ' + s.name : '') + (st > 1 ? (many ? ' · ' : '') + (st === 2 ? (k === 1 ? 'Treble' : 'Bass') : 'Staff ' + k) : '') || s.name });
+  }
+  return out;
+}
+const ppHearSel = (i, staff) => !PP.hear || PP.hear.has(i + ':' + staff);
+function ppRenderHear(chosen) {
+  const chips = chosen ? ppHearChips() : [];
+  $('ppHearW').hidden = chips.length < 2; if (chips.length < 2) return;
+  const all = !PP.hear;
+  $('ppHear').innerHTML = `<button type="button" data-k="" class="${all ? 'on' : ''}" aria-pressed="${all}">All</button>` + chips.map(c => { const on = !all && PP.hear.has(c.key); return `<button type="button" data-k="${c.key}" class="${on ? 'on' : ''}" aria-pressed="${on}">${ppEsc(c.label)}</button>`; }).join('');
+}
+$('ppHear').onclick = e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k, keys = ppHearChips().map(c => c.key);
+  if (!k) PP.hear = null;
+  else if (!PP.hear) PP.hear = new Set([k]);
+  else { if (PP.hear.has(k)) PP.hear.delete(k); else PP.hear.add(k); if (!PP.hear.size || keys.every(x => PP.hear.has(x))) PP.hear = null; }
+  ppRenderHear(true);
+};
 function ppRange() {
   const f = Math.max(1, Math.min(PP.last, +$('ppFrom').value | 0 || 1)), t = Math.max(f, Math.min(PP.last, +$('ppTo').value | 0 || PP.last));
   if (!PP.parsed.parts[PP.idx].notes.some(n => n.bar >= f && n.bar <= t)) { ppBusy('There are no notes in those bars.', true); ppRender(); return; }
@@ -225,6 +251,14 @@ function ppBackingEvents() {
   const p = PE.plan || ppPlan(), only = PP.sum.map(s => s.i).filter(i => i !== PP.idx && !PP.backOff.has(i));
   const k = [p.key, only.join()].join('/'); if (PPB.key !== k) { PPB.key = k; PPB.events = backingEvents(PP.parsed.parts, PP.idx, { bpm: p.bpm, shift: p.shift, startQ: p.startQ, endQ: p.endQ, only }); }
   return PPB.events;
+}
+// Hear piece: the practised part's line is played by refPlay (the instrument); this schedules everything else that is chosen, on the same pump. Returns true when the line itself is to be muted.
+function ppHearBegin(startAt) {
+  const p = PE.plan || ppPlan(), main = PP.parsed.parts[PP.idx], st = Math.max(1, main.staves || 1);
+  let lineOn = true; for (let k = 1; k <= st; k++) if (!ppHearSel(PP.idx, k)) lineOn = false;
+  PPB.key = ''; PPB.events = hearEvents(PP.parsed.parts, PP.idx, { bpm: p.bpm, shift: p.shift, startQ: p.startQ, endQ: p.endQ, sel: ppHearSel, mainLine: lineOn ? PP.line : null });
+  if (PPB.events.length) { PPB.t0 = startAt; PPB.i = 0; if (!PPB.timer) PPB.timer = setInterval(ppBackingPump, 100); ppBackingPump(); }
+  return !lineOn;
 }
 function ppBackingBegin(startAt, anyMode) {
   if (!ppActive() || !PP.backing || !(anyMode || PE.mode === 'tempo') || !ppBackingEvents().length) return;

@@ -34,3 +34,6 @@ $('a4').onchange = () => { resetTuner(); renderScale(); applyTol(); };
 
 loadPrefs(); applyLimits(); buildInstChips(); resetTuner(); resetPractice(); renderCard(); renderScale(); renderAnalysis(); renderLegend(); recUi(); applyTol(); drawTMeter();
 try { const o = JSON.parse(localStorage.getItem(SET_KEY)); if (o) applySettings(o); } catch {}
+
+// The app opens on the Tuner (the Scale drills are one tap away).
+showTab('tuner');

@@ -39,6 +39,54 @@ function suggestPart(instrument, parts) {
 const pieceId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const cleanTitle = (t, fallback) => String(t || fallback || 'Untitled').replace(/\.(mid|midi|musicxml|xml|mxl)$/i, '').replace(/[_]+/g, ' ').replace(/[<>&"]/g, '').trim().slice(0, 80) || 'Untitled';
 
+// ----- naming: a file name or score title cleaned up for the library / Google Drive -----
+const TIDY_JUNK = /^(copy|final|midi|mid|mxl|musicxml|xml|score|sheet music|sheet|free|download|edit|edited|new|version|ver|v\d+|arr(angement)?|transcri\w*|tab|tabs|tablature|easy|solo|part|parts|violin|guitar|ukulele|uke|piano|musescore|imslp\s*\d*|\d+|www\..*|.*\.(com|org|net)|.*(sheet music|free download).*)$/i;
+const TIDY_SMALL = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'in', 'on', 'for', 'to', 'at', 'by', 'from', 'with', 'de', 'la', 'le', 'du', 'des', 'et', 'el', 'der', 'die', 'das']);
+const TIDY_UPPER = /^(bwv|rv|hob|kv|wwv|ii|iii|iv|vi|vii|viii|ix|xi|xii|dvd|tv|ost|abc)$/i;
+function tidyTitle(raw, fallback) {
+  let t = String(raw == null ? '' : raw).normalize('NFC');
+  t = t.replace(/\.(mid|midi|musicxml|xml|mxl|mp3|wav|m4a|ogg|flac)$/i, '').replace(/\.(mid|midi|musicxml|xml|mxl)$/i, '');
+  t = t.replace(/[<>&"|*?\\/:\u0000-\u001f]+/g, ' ');
+  t = t.replace(/[\[(]([^\])]*)[\])]/g, (m, inner) => TIDY_JUNK.test(inner.trim()) || /^\d+$/.test(inner.trim()) ? ' ' : m);   // (1) [MuseScore] (copy) (www.site.com); a real "(Op. 12)" stays
+  if (!/\s/.test(t.trim())) t = t.replace(/[_]+/g, ' ').replace(/(?<=[a-z])-(?=[a-z])/gi, ' ');        // canon_in_d, canon-in-d
+  t = t.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 6; i++) {                                    // leading numbers and trailing labels, until nothing more comes off
+    const before = t;
+    t = t.replace(/^\s*(\d{1,3}\s*[-._):]+\s*|\d{1,3}\s+(?=\D))/, '').replace(/^(imslp\s*\d+|musescore|sheet music)\s*[-:–—]\s*/i, '');
+    const parts = t.split(/\s+[-–—]\s+/); while (parts.length > 1 && TIDY_JUNK.test(parts[parts.length - 1].trim())) parts.pop(); t = parts.join(' - ');
+    t = t.replace(/\s+(copy|final|midi|musicxml|v\d+|\(\d+\)|violin|guitar|ukulele|piano)$/i, '').replace(/[\s\-–—_.,]+$/, '').replace(/^[\s\-–—_.,]+/, '');
+    if (t === before) break;
+  }
+  t = t.split(' ').map((w, i) => {
+    if (TIDY_UPPER.test(w)) return w.toUpperCase();
+    if (w !== w.toLowerCase() && w !== w.toUpperCase()) return w;                        // already mixed case: the author's own
+    const lw = w.toLowerCase(); if (i > 0 && TIDY_SMALL.has(lw)) return lw;
+    return lw.replace(/(^|[-'(’])([a-zÀ-ɏ])/g, (m, a, b) => a + b.toUpperCase());
+  }).join(' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
+  return t || fallback || 'Untitled';
+}
+const KEY_MAJOR = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'], KEY_MINOR = ['Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#'];
+const keyName = k => k && Number.isFinite(k.fifths) ? (k.minor ? KEY_MINOR : KEY_MAJOR)[k.fifths + 7] + (k.minor ? ' minor' : ' major') : '';
+// Short labels kept with a piece in Google Drive (each value is small: Drive allows 124 bytes per key and value together).
+function pieceTags(p, o = {}) {
+  const part = p.parts[p.part] || p.parts[0] || { notes: [] }, notes = [].concat(...p.parts.map(x => x.notes)), ms = notes.map(n => n.midi).filter(Number.isFinite);
+  const t = { kind: p.source === 'midi' ? 'midi' : 'score', instrument: p.instrument || '', title: String(p.title || '').slice(0, 60), notes: String(notes.length), parts: String(p.parts.length), secs: String(Math.round(pieceSeconds(p))) };
+  if (p.timeSig) t.time = p.timeSig.join('/');
+  if (Number.isFinite(p.bpm) && p.bpm > 0) t.bpm = String(Math.round(p.bpm));
+  const k = keyName(p.key); if (k) t.key = k;
+  if (ms.length) { t.lo = String(Math.min(...ms)); t.hi = String(Math.max(...ms)); }
+  if (o.original) t.original = String(o.original).slice(0, 70);
+  return t;
+}
+// What is wrong with a piece that the Drive check does not already catch (shown as a warning, not a refusal).
+function pieceWarnings(p) {
+  const w = [], notes = [].concat(...p.parts.map(x => x.notes)), r = PIECE_INSTRUMENTS[p.instrument];
+  if (Number.isFinite(p.bpm) && (p.bpm < 20 || p.bpm > 300)) w.push('its tempo (' + Math.round(p.bpm) + ' BPM) looks wrong');
+  if (r && notes.length) { const out = notes.filter(n => n.midi < r[0] - 12 || n.midi > r[1] + 12).length; if (out / notes.length > 0.5) w.push('most notes are far outside the ' + p.instrument + "'s range"); }
+  if (notes.some(n => !(n.dur > 0))) w.push('some notes have no length');
+  return w;
+}
+
 // MIDI bytes -> piece. One part per track and channel that has notes; named from the track name.
 function pieceFromMidi(bytes, o = {}) {
   const m = parseMidi(bytes); if (!m.notes.length) throw new Error('This MIDI file has no notes.');
