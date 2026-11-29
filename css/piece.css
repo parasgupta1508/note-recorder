@@ -117,7 +117,7 @@
 #pzPlayer>*{min-width:0} .pz-id{flex:1 1 220px;max-width:100%}
 
 /* Piece practice uses the shared command bar and display chrome (scale.css: .pl-cmd, .pl-pop, .pl-fs; js/app/player-chrome.js). Only what is the piece's own is here. */
-#pzPlayer.pp-pick .pl-cmd,#pzPlayer.pp-pick .pl-pop{display:none}
+#pzPlayer.pp-pick .pl-pop{display:none}
 #pzSetPop{width:min(720px,calc(100% - 16px))} #pzSetPop .pp-opt{margin:0} #pzSetPop .pp-opts{margin-top:0}
 #pzSetPop #ppLoadedOpts[hidden]{display:none} #pzSetPop #ppLoadedOpts{display:grid;gap:10px}
 #pzPlayer .pl-head{justify-content:flex-start}
@@ -132,3 +132,8 @@
 .pc-pop-h{display:flex;align-items:center;justify-content:space-between;gap:10px} .pc-pop-h h2{margin:0;font-size:20px}
 #pcPop #pcList{max-height:52vh;overflow:auto} #pcPop .pc-top{align-items:center}
 .pc-typ{display:inline-block;font-size:11px;font-weight:650;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin-right:6px}
+
+/* Piece practice before a piece is chosen: the same player as the Scale drills, with a Select piece bar */
+.pz-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;margin-bottom:6px} .pz-pick #ppChange{min-height:44px;padding:8px 16px;font-weight:650} .pz-pick #pzQuick{flex:1 1 180px;min-width:0;min-height:44px;padding:8px 14px;border-radius:12px;font-size:15px}
+.pz-empty{display:none;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:40px 16px;margin-top:8px;border:1px dashed var(--line);border-radius:14px;color:var(--mut)} .pz-empty b{color:var(--fg,inherit);font-size:16px}
+#pzPlayer.pp-pick .pz-empty{display:flex}

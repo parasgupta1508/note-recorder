@@ -166,11 +166,10 @@ function ppOpenLibPiece(id) {
   ppBusy(''); return true;
 }
 // The open screen and the player are two views of this tab.
-function ppShowLib(show) { $('pzLib').hidden = !show; $('pzPlayer').hidden = show; if (show) $('pzLibBack').hidden = !PP.parsed; else ppBusy(''); }
-function ppEnter() { ppInstallBuiltins(); peUi(); if (!PP.parsed && typeof pcView === 'function' && $('pcPop').classList.contains('hide') && !ppEnter.shown) { ppEnter.shown = 1; pcView('home'); } }   // the first visit with no piece chosen opens the chooser   // the screen was opened
-$('pzLibBack').onclick = () => ppShowLib(false);
+function ppShowLib(show) { if (!show) ppBusy(''); }   // there is no separate open screen any more: the player is always there and a refused file's reason is in its message line
+function ppEnter() { ppInstallBuiltins(); peUi(); }   // the screen was opened
 $('ppChange').onclick = () => { if (PE.running || PE.demo >= 0) peStop(); pcView('home'); };   // the chooser
-$('pzLibPieces').onclick = () => pcView('home');
+$('pzQuick').addEventListener('input', () => { const v = $('pzQuick').value; if (!v) return; $('pzQuick').value = ''; PC.q = v; $('pcSearch').value = v; pcView('home'); $('pcSearch').focus(); });   // typing here opens the chooser with the search filled in
 $('pcPopFile').onclick = () => { pcPop(false); $('ppFile').click(); };
 
 // ----- Save to my pieces: the opened score goes into the Pieces library on this device (IndexedDB), filed under its composer or folder, and then works offline -----
@@ -217,7 +216,6 @@ async function ppInstallBuiltins() {
 }
 
 // ----- a file from this device: the button is on the Pieces screen ("Practise a file from this device"); the file opens here, and can then be saved with Save to my pieces -----
-$('pcPractiseFile').onclick = () => $('ppFile').click();
 $('ppFile').onchange = async () => { const f = $('ppFile').files[0]; $('ppFile').value = ''; const ok = await ppOpenFile(f); showTab('piece'); pcPop(false); if (!ok) ppShowLib(true); };   // a refused file: the reason is shown on the open screen
 
 // ================= the other parts, as sound =================
@@ -248,5 +246,5 @@ function ppBackingPump() {
 }
 function ppBackingStop() { clearInterval(PPB.timer); PPB.timer = 0; PPB.i = PPB.events.length; PPB.nodes.forEach(o => { try { o.stop(); } catch {} }); PPB.nodes = []; }
 
-ppFillControls(); $('pzPlayer').hidden = true; ppRender(); peUi();   // the library is the first view; it reads GitHub when the screen is opened (ppEnter)
+ppFillControls(); ppRender(); peUi();   // the player is the first view; the chooser is one tap away
 setTimeout(ppInstallBuiltins, 1500);   // built-in pieces appear in the Pieces screen without having to open this one first

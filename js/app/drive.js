@@ -90,8 +90,6 @@ const driveInst = n => (/violin|fiddle/i.test(n) ? 'violin' : /guitar/i.test(n) 
 // The Practise screen's "Google Drive" source: the same kind of rows as the library, for the instrument chosen above.
 function driveRenderSel() {
   if (!DRV.songs) DRV.songs = [];
-  const btn = document.querySelector('#pcSrc [data-s="drive"]'); if (btn) btn.hidden = !driveConnected();
-  if (!driveConnected() && PC.src === 'drive') PC.src = 'device';
   pcRenderHome(); pcRenderDest();
 }
 function driveRenderRows() {

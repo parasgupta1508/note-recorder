@@ -28,9 +28,9 @@ showTab('piece');
 ck('Piece practice shows its own screen, hides the Scale drills, and lights its own menu item',tab==='piece'&&!$('tab-piece').classList.contains('hide')&&$('tab-scale').classList.contains('hide')&&nav.classList.contains('on'));
 $('ppChange').click(); ck('"☰ Pieces" in Piece practice opens the chooser pop-up',tab==='piece'&&!$('pcPop').classList.contains('hide')&&!$('pcHome').classList.contains('hide')&&!!$('pcTypes')); pcPop(false);
 ck('it is not inside the Scale drills screen',!$('tab-scale').contains($('tab-piece'))&&!$('tab-piece').contains($('tab-scale')));
-ck('before a piece is chosen: the open screen offers Choose a piece and Open from device (no GitHub or library listing anywhere) and there is no player',!$('pzLib').hidden&&$('pzPlayer').hidden&&!!$('pzLibPieces')&&!!$('tab-piece').querySelector('#pcPractiseFile')&&!$('pzLibSearch')&&!$('ppUrl')&&!$('plRepos')&&!document.querySelector('.set-group[data-g=piecelibs]')&&typeof ghParseUrl==='undefined');
-$('pzLibPieces').click(); ck('"Choose a piece" opens the chooser pop-up',tab==='piece'&&!$('pcPop').classList.contains('hide')); pcPop(false);
-ck('Piece practice has "Open from device", and its picker takes .musicxml, .xml and .mxl',!!$('tab-piece').querySelector('#pcPractiseFile')&&$('tab-piece').contains($('ppFile'))&&/\.musicxml/.test($('ppFile').accept)&&/\.xml/.test($('ppFile').accept)&&/\.mxl/.test($('ppFile').accept));
+ck('before a piece is chosen: the player is already there (like the Scale drills) with Select piece, a search bar and a prompt; Start is off; no GitHub or library listing anywhere',!$('pzPlayer').hidden&&!!$('ppChange')&&!!$('pzQuick')&&!!$('pzEmpty')&&$('pzStart').disabled&&!$('pzLibSearch')&&!$('ppUrl')&&!$('plRepos')&&!document.querySelector('.set-group[data-g=piecelibs]')&&typeof ghParseUrl==='undefined');
+$('ppChange').click(); ck('"Select piece" opens the chooser with two sources: Google Drive and This device',tab==='piece'&&!$('pcPop').classList.contains('hide')&&[].map.call(document.querySelectorAll('#pcSrc button'),function(b){return b.dataset.s}).join()==='drive,device'); pcPop(false);
+ck('the chooser has "Open a file from this device" (This device), and the picker takes .musicxml, .xml and .mxl',!!$('pcPopFile')&&$('tab-piece').contains($('ppFile'))&&/\.musicxml/.test($('ppFile').accept)&&/\.xml/.test($('ppFile').accept)&&/\.mxl/.test($('ppFile').accept));
 ck('the instrument list is the drills\\' four',[].map.call($('pzInst').options,function(o){return o.value}).join()==='violin,guitar,chromatic,ukulele');
 
 // ---- Case B: several instruments
@@ -51,7 +51,7 @@ var hw1=$('pzTab').querySelector('#pwHw g.hn[data-i="4"] rect'); ck('Tab places 
 document.querySelector('#pzView button[data-v=roll]').click(); ck('Piano roll: note heights follow the lengths (half note is twice a quarter), falling onto a keyboard',$('pzRoll').querySelectorAll('g.hn').length===8&&$('pzRoll').querySelectorAll('.gk').length>=24&&(function(){var w=function(i){return +$('pzRoll').querySelector('g.hn[data-i="'+i+'"] rect').getAttribute('height')};return w(5)>1.8*w(4)})());
 document.querySelector('#pzView button[data-v=board]').click(); ck('Fingerboard view',!$('pzNeck').hidden&&$('pzNeck').querySelectorAll('circle.dot').length>0&&!!$('pwRead'));
 document.querySelector('#pzView button[data-v=staff]').click();
-ck('no element id is shared with another screen (the Scale drills elements and SVG ids are not reused)',(function(){var mine={},bad=0;[].forEach.call($('tab-piece').querySelectorAll('[id]'),function(e){mine[e.id]=1});[].forEach.call($('pzLib').querySelectorAll('[id]'),function(e){mine[e.id]=1});[].forEach.call(document.querySelectorAll('[id]'),function(e){if(mine[e.id]&&!$('tab-piece').contains(e)&&!$('pzLib').contains(e))bad++});return bad===0})());
+ck('no element id is shared with another screen (the Scale drills elements and SVG ids are not reused)',(function(){var mine={},bad=0;[].forEach.call($('tab-piece').querySelectorAll('[id]'),function(e){mine[e.id]=1});[].forEach.call(document.querySelectorAll('[id]'),function(e){if(mine[e.id]&&!$('tab-piece').contains(e))bad++});return bad===0})());
 ck('violin hand position per note',Array.isArray(PE.plan.posList)&&PE.plan.posList.length===8);
 
 // ---- pieces saved in the Pieces library join the Open a piece list; a score can be saved into it

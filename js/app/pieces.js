@@ -16,6 +16,7 @@ const pcPop = on => { $('pcPop').classList.toggle('hide', !on); document.body.st
 function pcView(v) {
   if (v === 'add') { pcPop(false); if (tab !== 'pieces') showTab('pieces'); pcSteps(1); pcSyncInst(); pcRenderDest(); scrollTo(0, 0); return; }
   if (tab !== 'piece') showTab('piece');
+  if (!PC.srcSet) { PC.srcSet = 1; PC.src = typeof driveConnected === 'function' && driveConnected() ? 'drive' : 'device'; }   // Google Drive first when it is connected
   pcPop(true);
   $('pcHome').classList.toggle('hide', v !== 'home'); $('pcPiece').classList.toggle('hide', v !== 'piece');
   if (v === 'home') pcRenderHome();
@@ -63,7 +64,11 @@ function pcRenderHome() {
   for (const x of $('pcSrc').children) { const on = x.dataset.s === PC.src; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   for (const x of $('pcTypes').children) { const on = (x.dataset.k || '') === PC.type; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   $('pcFilters').hidden = PC.src === 'drive';
-  if (PC.src === 'drive' && typeof driveConnected === 'function' && driveConnected()) { driveRenderRows(); return; }   // the pieces kept in Google Drive (drive.js)
+  $('pcPopFile').hidden = PC.src !== 'device';
+  if (PC.src === 'drive') {
+    if (typeof driveConnected === 'function' && driveConnected()) { driveRenderRows(); return; }
+    $('pcFilters').innerHTML = ''; $('pcCrumb').innerHTML = ''; $('pcList').innerHTML = '<div class="home-card"><b>Google Drive is not connected</b><p class="mut">Sign in once under Settings > Google Drive and your pieces appear here, on every device.</p><button type="button" data-gdrive>Open Settings</button></div>'; return;
+  }   // the pieces kept in Google Drive (drive.js)
   if (PC.f.tag && !PCTAGS.includes(PC.f.tag)) PC.f.tag = '';
   pcRenderFilters();
   const all = pcAllFor(PC.inst).filter(x => !PC.type || pcTypeOf(x) === PC.type), q = PC.q.trim(), active = Object.keys(PC.f).filter(k => PC.f[k]);
@@ -108,6 +113,7 @@ function pcPractiseScale(id) {
 $('pcList').addEventListener('click', e => {
   const fv = e.target.closest('[data-fav]'); if (fv) { const p = pcFind(fv.dataset.fav); if (p) { pcToggleFav(p); pcRenderHome(); } return; }
   const tg = e.target.closest('button[data-tag]'); if (tg) { PC.tagOpen = PC.tagOpen === tg.dataset.tag ? null : tg.dataset.tag; pcRenderHome(); return; }
+  if (e.target.closest('[data-gdrive]')) { pcPop(false); showTab('settings'); if (typeof setLay !== 'undefined' && setLay !== 'classic') { setCur = 'drive'; renderSet(); } scrollTo(0, 0); return; }
   if (e.target.closest('[data-settags]')) { pcPop(false); showTab('settings'); if (typeof setLay !== 'undefined' && setLay !== 'classic') { setCur = 'piecetags'; renderSet(); } scrollTo(0, 0); return; }
   const f = e.target.closest('[data-folder]'); if (f) { PC.path.push(f.dataset.folder); pcRenderHome(); return; }
   const l = e.target.closest('[data-listen]'), pr = e.target.closest('[data-practise]');

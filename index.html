@@ -82,23 +82,15 @@
   <h2 class="pg-h">Piece practice</h2>
   <div class="sc-grid">
     <div class="stack">
-      <!-- Open a piece: every score in the player's GitHub libraries, with search and an instrument filter (js/app/piece-practice.js; the libraries are chosen in Settings) -->
-      <div class="player pz-lib" id="pzLib">
-        <div class="pl-head">
-          <div class="pl-id"><b>OPEN A PIECE</b></div>
-          <div class="pl-tools"><button id="pzLibBack" class="sec" type="button" hidden>← Back to the piece</button></div>
-        </div>
-        <div class="pz-open">
-          <button id="pzLibPieces" type="button">🎼 Choose a piece</button><button id="pcPractiseFile" type="button" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it anywhere">📁 Open from device</button><input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
-        </div>
-        <div class="hint2"><b>Choose a piece</b> opens your list (Google Drive or this browser) with filters for the kind of file. <b>Open from device</b> practises a .mxl or .musicxml file straight from this device without saving it. New pieces are added under <b>Add pieces</b>.</div>
-        <div class="hint2" id="ppMsg" role="status" aria-live="polite"></div>
-      </div>
       <div class="player" id="pzPlayer">
         <!-- one slim line with the piece; then the command bar (the same bar and display chrome as the Scale drills, js/app/player-chrome.js) and the display -->
         <div class="pl-head">
-          <div class="pl-id pz-id"><button type="button" id="ppChange" class="sec mini" aria-label="Choose another piece" title="Choose another piece">☰ Pieces</button><b id="ppTitle"></b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
+          <div class="pz-pick"><button type="button" id="ppChange" aria-haspopup="dialog" title="Choose a piece from Google Drive or from this device">🎼 Select piece ▾</button><input id="pzQuick" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off"></div>
+          <div class="pl-id pz-id"><b id="ppTitle">No piece selected</b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
         </div>
+        <input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
+        <div class="hint2" id="ppMsg" role="status" aria-live="polite"></div>
+        <div class="pz-empty" id="pzEmpty"><b>No piece selected</b><span>Tap <b>Select piece</b> to choose one from Google Drive or from this device, or type in the search bar. New pieces are added under <b>Add pieces</b>.</span></div>
         <div id="ppLoaded" hidden>
           <div id="ppParts" class="pp-parts" role="radiogroup" aria-label="Available parts" hidden></div>
         </div>
@@ -521,7 +513,7 @@
   <div id="pcHome" class="stack">
     <div class="pc-top">
       <div class="seg pc-inst" id="pcLibInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div>
-      <div class="seg pc-src" id="pcSrc" role="group" aria-label="Where the pieces are kept"><button type="button" data-s="device" class="on">Saved in this browser</button><button type="button" data-s="drive" hidden>Google Drive</button></div><button type="button" id="pcPopFile" class="sec" title="Practise a MusicXML file from this device now; it is not kept anywhere">📁 Open a file from this device</button>
+      <div class="seg pc-src" id="pcSrc" role="group" aria-label="Where to open a piece from"><button type="button" data-s="drive" class="on">☁ Google Drive</button><button type="button" data-s="device">💻 This device</button></div><button type="button" id="pcPopFile" title="Practise a MusicXML file from this device now; it is not kept anywhere">📁 Open a file from this device</button>
     </div>
     <div class="pc-filters" id="pcTypes" role="group" aria-label="Kind of file"><button type="button" class="chip on" data-k="">All</button><button type="button" class="chip" data-k="score">Scores (MusicXML)</button><button type="button" class="chip" data-k="midi">MIDI</button><button type="button" class="chip" data-k="scale">Scales</button><button type="button" class="chip" disabled title="Audio recordings are not read yet">Audio (soon)</button></div>
     <input id="pcSearch" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off">
