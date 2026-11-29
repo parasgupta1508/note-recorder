@@ -9,6 +9,31 @@
 - [ ] CREPE: not built (needs a model download). Only worth it if noisy rooms stay a problem.
 - [ ] Compare the Tuner against SoundCorset (Android) on the same notes: settle time and steadiness.
 
+## CURRENT MAIN OBJECTIVE: violin scale detection, evaluation and habit feedback (set 2026-11-30)
+
+**Read this first.** The owner's goal: detect a violin player's scale accurately, grade it well, and tell the player which *habits* to fix. **Violin only for now** (guitar and ukulele stay as they are, do not break them). Everything is still tested on synthesised or speaker-played sound; real violin playing is the missing check.
+
+**What the owner has:** a list of YouTube links of real players playing **Trinity standard scales** (to be pasted in a later message; ask for them if they are not in the repo). The owner sees them as **references** (good playing, not graded marks).
+
+**Ground rules**
+- Clips are copyrighted: keep them in `tests/audio/` only (git-ignored), never commit them or put them in `data/`. Do not paste links or audio into committed files; keep a local-only list in `tests/audio/links.txt`.
+- Fetching: the Lab helper (`tools/lab/`, setup `node tools/lab/setup.js`) uses yt-dlp (`python -m yt_dlp` from `tools/lab/.venv`) and ffmpeg. Decode to mono float32 at 44100 Hz: `ffmpeg -i x.mp3 -ac 1 -ar 44100 -f f32le x.f32`, then `node tests/realclip.js x.f32` (Live detector). `tests/gold.js` runs every clip that has a `.truth.json` through each f0 and segmenter engine.
+- Real recordings may not be at A440 and a video may be sped up: **measure the clip's reference pitch (median offset in cents against equal temperament) before judging any note.**
+- A Trinity-standard clip is "should score well", not "must score 90". Do not tune the grader to hit a number from one clip.
+- Never make detection worse: run the ratchet (`node tests/bench.js`, `node tests/strings.js`, `node tests/scale-scorers.js`) for any change to `yin`, `Segmenter`, the grader or the coach. Details are in CLAUDE.md "Never make detection worse".
+- Code map: detector `js/core/pitch.js` (`yin`), notes `js/core/segmenter.js`, scale grade `js/core/evaluation.js` and `js/core/engines/scorer-practical.js` (Auto = Practical), violin allowances `js/core/instruments.js`, feedback `js/core/coach.js` and `summariseRun` / `coachReview` (`js/app/scale-history.js`, `js/core/scoring.js`), per-note timing habit for pieces `ppHabits` (`js/app/piece-engine.js`).
+
+**Tasks (pick from here; do them in this order)**
+- [ ] 1. **Collect the references.** Get the links and, for each, the scale, key, octaves, bowing (slurred or separate), tempo or grade, and whether the video is a clean solo. Fetch with the Lab helper, trim to the scale, decode to f32 in `tests/audio/`. Note a clip's reference pitch.
+- [ ] 2. **Detection report on the real clips (no code changes).** Per clip: notes found against the notes the scale should have (count, order, octave errors, split or merged notes), onset times against the expected rhythm, pitch spread in cents per note. Compare `yin`, `classic` and Basic Pitch. List where detection fails (shifts, string crossings, slurs, vibrato, harmonic confusion). Show the report to the owner before changing anything.
+- [ ] 3. **Does the grader reward good playing?** Feed each reference clip through the real Scale drill path (the speaker test has a `--direct` silent mode; a file path may need a small adapter) and record the three marks and the total. A clean violin scale should land in Merit or Distinction. If not, find which pillar costs the marks (pitch, fluency, tone) and whether the rule is too strict for violin (12-cent allowance, just/Pythagorean allowance, vibrato wobble, hold time).
+- [ ] 4. **Measure real-player norms** from the references: cents spread of a good violinist per scale degree (sharp leading note, high notes), vibrato rate and width, note-to-note evenness. Use them to check or adjust the Practical grader and `instruments.js` violin constants (the constants are the app's model, not an official mark scheme).
+- [ ] 5. **Flawed clips for the low end.** References only cover the top. Make flawed versions from a reference (one note flat or sharp by 20 to 40 cents, one rushed or late note, a wrong note, uneven tempo) or ask the owner or a teacher for deliberately flawed takes with their own notes on what is wrong. Check that scores drop and that the feedback names the planted fault in the right direction.
+- [ ] 6. **Habit feedback from patterns across notes and runs.** `coach.js` already uses earlier runs. Add habits the data can support: a degree or string that is always sharp or flat, rushing on the way up and dragging on the way down, slowing before a shift, uneven string crossings, drifting tempo. Each habit needs a threshold, a plain sentence and one concrete thing to practise, ordered by the points it costs. Add tests with planted habits (as `psFeedbackCheck` does) so a habit is only named when it is really there.
+- [ ] 7. **Real speaker and microphone check** with the owner's violin (see "Where things stand" below).
+
+**Ideas taken from other apps (decided not to do): a MIDI import options panel (QuickStave). Possible later: Web MIDI keyboard input; a stored latency per audio or MIDI device (Flat does this for MIDI output).**
+
 ## Scale evaluation follow-ups
 
 - [ ] Check the rubric against real microphone recordings (violin, guitar, ukulele, piano) and tune the constants in `js/core/evaluation.js` (6 cents full marks, tone wobble allowance, the 0.08 beat grace on pulse). Synthetic frames only so far.
