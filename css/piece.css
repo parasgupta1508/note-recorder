@@ -163,3 +163,12 @@
 #pcAddView.nodrive #pcSaveRow{display:none}
 #pcPop .pc-top{justify-content:flex-start}
 .pc-chips .chip[hidden]{display:none}
+
+/* row 2 also holds the timer and Result, so row 1 is only Start / Hear / Stop and the display buttons */
+.pz-pick #pzTime{order:2;padding:0 4px;white-space:nowrap} .pz-pick #pzResBtn{order:2;min-height:44px;padding:4px 14px;font-size:13.5px}
+@media (max-width:620px){.pz-pick #pzResBtn{flex:0 0 auto}}
+/* the Options button never grows past a fixed width: its summary is cut with an ellipsis, so Select piece, search, Options, timer and Result stay on one row */
+.pz-pick #pzSetBtn{max-width:300px} .pz-pick #pzSetBtn #ppOptSum{display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;white-space:nowrap}
+.pz-pick #pzQuick{flex:1 1 140px}
+@media (max-width:620px){.pz-pick #pzSetBtn{flex:1 1 0;min-width:0;padding:4px 8px;max-width:none} .pz-pick #pzSetBtn #ppOptSum{display:none} .pz-pick #pzQuick{flex:1 1 100%}}
+@media (max-width:640px){.pz-pick #pzTime{display:none}}
