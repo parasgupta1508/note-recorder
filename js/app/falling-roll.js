@@ -54,7 +54,7 @@ function fallBuild(o) {
     const m = nt.midi, bs = Math.max(8, laneS(m) - (flBlack(m) ? 3 : 5)), b = lane0(m) + (laneS(m) - bs) / 2, d0 = o.onsetMs(i) * ppm, len = Math.max(Math.min(36, Math.max(16, bs * 0.85)), nt.durationMs * ppm - 4);   // as wide as its key (a black key's note is narrower); a fast note is still a small chip you can read
     const r = grp(b, bs, d0, d0 + len), rx = Math.min(bs * 0.2 + 2, 11, len / 2), hand = splitOk ? (m < 60 ? 'l' : 'r') : '';
     const nm = bs < 30 && !horiz ? o.sharp(o.name(i)).replace(/-?\d+$/, '') : o.sharp(o.name(i)), fs = Math.max(9, Math.min(22, bs * 0.52, len - 6));
-    const col = o.color ? ` style="fill:${o.color(i)}"` : '', ex = o.cls ? o.cls(i) : '';
+    const cv = o.color ? o.color(i) : '', col = cv ? ` style="fill:${cv}"` : '', ex = o.cls ? o.cls(i) : '';
     let s = `<g class="hn${ex ? ' ' + ex : ''}" data-i="${i}"${hand ? ` data-h="${hand}"` : ''}>` + R(r, '', col + ` rx="${rx}"`) + '/>' + R(r, 'gl', ` style="fill:url(#${pre}FlGloss)" rx="${rx}"`) + '/>';
     if (nt.vib && len > 22) {
       const amp = Math.min(bs * 0.28, 2 + nt.vib.width / 7), per = Math.max(7, ppm * 1000 / nt.vib.rate), c = b + bs / 2; let d = '';

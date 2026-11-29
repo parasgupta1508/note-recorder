@@ -70,7 +70,7 @@ function peQuietCalib(fresh) {
   });
 }
 function peStart() {
-  peStopDemo(); peReset(); PE.running = true;
+  peStopDemo(); if (typeof ppBeforeStart === 'function') ppBeforeStart(); peReset(); PE.running = true;
   const begin = () => { if (!PE.running) return; if (PE.mode === 'tempo' && calFresh()) peCountIn(); else if (PE.mode === 'tempo') timingCalib(PE.seq, peMsg).then(() => { if (PE.running) setTimeout(() => { if (PE.running) peCountIn(); }, 900); }); else peMsg('Play the first note and hold it in tune; the music waits for you'); };
   const fresh = !listening; peMsg(listening ? '' : 'Starting microphone…'); $('pzStart').textContent = 'Restart'; peUi();
   const go = w => w ? w.then(begin) : begin();
@@ -80,7 +80,7 @@ function peStart() {
 function peStop() {
   const was = PE.running || PE.demo >= 0;
   peStopDemo(); peClickStop(); peFinalize(); if (typeof ppBackingStop === 'function') ppBackingStop();
-  PE.running = false; peDet.cur = null; peDet.lastMidi = null; PE.liveC = []; PE.clock = null;
+  PE.running = false; peDet.cur = null; peDet.lastMidi = null; PE.liveC = []; PE.clock = null; if (typeof ppAfterRun === 'function') ppAfterRun();
   $('pzStart').textContent = 'Start practice'; peMsg(was ? 'Stopped — press Start practice to begin again' : ''); peUi();
 }
 function peLeave() { if (PE.running || PE.demo >= 0) peStop(); }   // called when another screen is opened
@@ -152,7 +152,7 @@ function peEndPass(note) {
     peMsg(`Pass ${PE.pass} done — ${pct.toFixed(0)}% in tune. ${PE.mode === 'tempo' ? 'Next pass starts after one bar of clicks' : 'Play the first note to start pass ' + (PE.pass + 1)}`, 'ok');
     PE.pass++; PE.pos = 0; PE.grades = []; PE.waitFrames = []; PE.waitOk = 0; PE.needGap = false; peUi(); return;
   }
-  PE.running = false; $('pzStart').textContent = 'Start practice';
+  PE.running = false; $('pzStart').textContent = 'Start practice'; if (typeof ppAfterRun === 'function') ppAfterRun();
   peMsg(note ? `${note} — ${pct.toFixed(0)}% in tune` : `Piece complete — ${pct.toFixed(0)}% in tune`, 'ok'); peUi();
 }
 

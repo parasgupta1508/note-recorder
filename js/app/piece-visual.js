@@ -24,11 +24,40 @@ function pwPlan() {
 }
 const pwNoteName = i => pwSharp(PE.tl[i].noteName);
 
+// ================= The other ticked parts, under the practised staff =================
+// While nothing is practised, every ticked part is drawn: its own staff (a grand staff for a piano), its notes in its own colour, no cursor and no grades. Practice shows one part.
+const PW_PART_COLORS = ['#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#38bdf8', '#fb7185'];
+function pwGhostStaff(g, y0, c, k) {
+  const { left, sp, sig, SW, glyph } = c, col = PW_PART_COLORS[k % PW_PART_COLORS.length], grand = g.inst === 'chromatic', TREB = 28;
+  const rows = pwLayout(g.tl, { left, spacing: sp, sig, octaveShift: g.inst === 'guitar' ? 1 : 0 }), row = rows[0] || { notes: [], bars: [] };
+  const nT = grand ? row.notes.filter(n => n.step >= TREB) : row.notes, nB = grand ? row.notes.filter(n => n.step < TREB) : [];
+  const hi = Math.max(VIS_TOP, ...nT.map(n => n.step)), top = y0 + 52 + PW_ST * (hi - VIS_TOP), yS = s => top + (VIS_TOP - s) * PW_ST;
+  let bYS = null, base = yS(Math.min(VIS_BOTTOM, ...nT.map(n => n.step))), bottom = yS(VIS_BOTTOM);
+  if (grand) { const exB = { hi: Math.max(26, ...nB.map(n => n.step)), lo: Math.min(18, ...nB.map(n => n.step)) }, bTop = base + 34 + PW_ST * (exB.hi - 26); bYS = s => bTop + (26 - s) * PW_ST; bottom = bYS(18); base = bYS(Math.min(exB.lo, 18)); }
+  const lines = (t, x2) => { let o = ''; for (let q = 0; q < 5; q++) o += `<line class="sl" x1="4" x2="${x2}" y1="${t + q * PW_LG}" y2="${t + q * PW_LG}"/>`; return o; };
+  let out = lines(top, SW - 4), pre = lines(top, left);
+  if (grand) { out += lines(bYS(26), SW - 4); pre += lines(bYS(26), left); }
+  pre += `<line class="sl" x1="4" x2="4" y1="${top}" y2="${bottom}"/>`;
+  pre += glyph ? `<text class="clef" x="8" y="${yS(32) + 9}" font-family='${pwFont}' font-size="${PW_LG * 5.4}">\u{1D11E}</text>` : `<text class="clef" x="10" y="${yS(32) + 11}" font-family="serif" font-size="38" font-style="italic" font-weight="700">G</text>`;
+  if (grand) pre += glyph ? `<text class="clef" x="8" y="${bYS(24) + 3}" font-family='${pwFont}' font-size="${PW_LG * 4.6}">\u{1D122}</text>` : `<text class="clef" x="10" y="${bYS(24) + 12}" font-family="serif" font-size="34" font-style="italic" font-weight="700">F</text>`;
+  sig.marks.forEach((m, q) => { const t = (y) => `<text class="ks" x="${46 + q * 13}" y="${y + 8}" font-size="26" font-family='${pwFont}'>${sig.kind === 'flat' ? '♭' : '♯'}</text>`; pre += t(yS(m.step)); if (grand) pre += t(bYS(m.step - 14)); });
+  row.bars.forEach(x => { out += `<line class="bar" x1="${x}" x2="${x}" y1="${top}" y2="${bottom}"/>`; });
+  out += `<text x="${left + 4}" y="${top - 12}" font-size="12.5" font-weight="700" style="fill:${col}">${ppEsc(g.name)}</text>`;
+  for (const n of row.notes) {
+    const onB = grand && n.step < TREB, ys = onB ? bYS : yS, cy = ys(n.step), up = n.step < (onB ? 22 : 34), sx = up ? n.x + 6.4 : n.x - 6.4, sy = up ? cy - 33 : cy + 33, dq = g.tl[n.i].dq, whole = dq >= 3.5, hollow = dq >= 1.75;
+    const leds = onB ? (() => { const l = []; for (let e = 16; e >= n.step; e -= 2) l.push(e); return l; })() : n.ledgers;
+    for (const l of leds) out += `<line class="led" x1="${n.x - 12}" x2="${n.x + 12}" y1="${ys(l)}" y2="${ys(l)}"/>`;
+    if (n.acc) out += `<text class="acc" x="${n.x - 19}" y="${cy + 7}" font-size="22" font-family='${pwFont}' style="fill:${col}">${{ '#': '♯', b: '♭', n: '♮' }[n.acc]}</text>`;
+    out += (whole ? '' : `<line class="stem" x1="${sx}" y1="${cy}" x2="${sx}" y2="${sy}" style="stroke:${col}"/>`) + `<ellipse class="head" cx="${n.x}" cy="${cy}" rx="7.4" ry="5.4" transform="rotate(-20 ${n.x} ${cy})" style="fill:${hollow ? 'none' : col};stroke:${col};stroke-width:1.6"/>`;
+  }
+  return { out, pre, y: base + 46 };
+}
+
 // ================= Staff =================
 function pwBuildStaff(W) {
   const p = PE.plan, tl = p.tl, inst = p.inst, strings = pwStrings(inst), sig = visKeySig(p.pc, 'major', p.flats), left = 62 + 14 * sig.n, n = tl.length;
   // one row, never squeezed: at least 54px per note (wider when the screen has room); a longer piece scrolls sideways and the cursor keeps itself centred
-  const zm = plZoom(), sp = Math.min(84 * zm, Math.max(PW_SP * zm, (W - left - 14) / n)), full = left + n * sp + 14, SW = Math.max(W, Math.ceil(full)); PW.sw = SW;
+  const gh = ppGhosts(), nAll = Math.max(n, ...gh.map(g => g.tl.length)), zm = plZoom(), sp = Math.min(84 * zm, Math.max(PW_SP * zm, (W - left - 14) / nAll)), full = left + nAll * sp + 14, SW = Math.max(W, Math.ceil(full)); PW.sw = SW;
   const rows = pwLayout(tl, { left, spacing: sp, sig, octaveShift: inst === 'guitar' ? 1 : 0 });
   const hints = PW.hints, glyph = typeof clefGlyphs === 'function' && clefGlyphs();
   let y = 6, out = '', pre = '';   // pre: clef, key and time signature, drawn in their own layer that stays put while the notes scroll
@@ -81,6 +110,7 @@ function pwBuildStaff(W) {
     }
     y = end + 6;
   });
+  gh.forEach((g, k) => { const r = pwGhostStaff(g, y, { left, sp, sig, SW, glyph }, k); out += r.out; pre += r.pre; y = r.y; });   // the other ticked parts, under it
   out = `<rect id="pwBand" class="bandhl" x="-18" width="36" y="0" height="0" rx="4" style="display:none"/>` + out + `<line id="pwCur" class="cur" x1="0" x2="0" y1="0" y2="0" style="display:none"/>`;
   $('pzStaff').innerHTML = `<div class="stin" style="width:${SW}px"><svg class="stk" style="width:${left}px;height:${y}px" viewBox="0 0 ${left} ${y}" aria-hidden="true"><rect class="stbg" width="${left}" height="${y}"/>${pre}</svg><svg class="stm" viewBox="0 0 ${SW} ${y}" style="width:${SW}px;height:${y}px;margin-top:-${y}px" role="img" aria-label="Piece notation: ${tl.length} notes">${out}</svg></div>`;
   PW.nodes = [...$('pzStaff').querySelectorAll('g.nh')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
@@ -147,7 +177,8 @@ function pwBuildTab(W) {
 function pwBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): a note starts on its own beat
   const p = PE.plan, tl = p.tl, beat = 60000 / PE.bpm;
-  const fr = fallBuild({ tl, ppm: FL_PPB / beat * plZoom(), W, pre: 'pw', onsetMs: i => pwBeatAt(tl, i) * beat, grid: { stepMs: beat, count: pwBeats() }, name: pwNoteName, sharp: pwSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
+  const gh = ppGhosts(), all = tl.concat(...gh.map(g => g.tl)), own = []; gh.forEach((g, k) => g.tl.forEach(() => own.push(k)));   // the other ticked parts fall too, one colour each
+  const fr = fallBuild({ tl: all, ppm: FL_PPB / beat * plZoom(), W, pre: 'pw', onsetMs: i => pwBeatAt(all, i) * beat, grid: { stepMs: beat, count: pwBeats() }, name: i => i < tl.length ? pwNoteName(i) : all[i].noteName, sharp: pwSharp, hands: p.inst === 'chromatic' && !gh.length, color: i => i < tl.length ? '' : PW_PART_COLORS[own[i - tl.length] % PW_PART_COLORS.length], tag: `Piano roll: ${all.length} notes` });
   PW.fall = fallMount($('pzRoll'), fr); PW.hw = $('pzRoll').querySelector('#pwHw');
   PW.hwNodes = [...$('pzRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
@@ -175,7 +206,7 @@ function pwPaint() {
   PW.paintIdx = idx;
   if (v === 'staff' && pwEng()) pgPaint('pz', idx, grade);   // the engraved staff (piece-engrave.js)
   else if (v === 'staff') PW.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
-  if (v === 'tab' || v === 'roll') PW.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`));
+  if (v === 'tab' || v === 'roll') PW.hwNodes.forEach((g, i) => g && i < PE.tl.length && g.setAttribute('class', `hn ${cls(i)}`));
   if (v === 'roll') fallLight($('pzRoll'), idx >= 0 && idx < PE.tl.length ? PE.tl[idx].midi : null);
   if (v === 'staff' || v === 'board') {
     if (PW.neckDot) {
@@ -254,7 +285,7 @@ function pwRender() {
   const eng = v === 'staff' && pwEng(); $('pzStaff').hidden = v !== 'staff' || eng; $('pzEngBox').hidden = !eng; $('pzEngBtn').hidden = v !== 'staff' || !!(PP.parsed && PP.parsed.expanded); $('pzCurBtn').hidden = v !== 'staff'; $('pzEngBtn').classList.toggle('on', !!PW.eng); $('pzEngBtn').setAttribute('aria-pressed', String(!!PW.eng));
   $('pzTab').hidden = v !== 'tab'; $('pzNeck').hidden = !(v === 'board' || (v === 'staff' && PW.showNeck));
   { const nb = $('pzNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!PW.showNeck); nb.setAttribute('aria-pressed', PW.showNeck ? 'true' : 'false'); } $('pzRoll').hidden = v !== 'roll'; $('pzNeck').style.zoom = plZoom();
-  const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.pos, p.bow, p.timeSig.join('/'), W, p.key, plZoom()].join('|');
+  const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.pos, p.bow, p.timeSig.join('/'), W, p.key, plZoom(), ppGhosts().map(g => g.j + ':' + g.tl.length + ':' + g.tl[0].midi).join()].join('|');
   if (base !== PW.key) { PW.key = base; pwPlan(); PW.staffKey = PW.neckKey = PW.hwKey = ''; }
   if (v === 'staff' && !eng && PW.staffKey !== base) { PW.staffKey = base; pwBuildStaff(W); }
   if (eng) pgRender('pz', W, pgPieceSource());

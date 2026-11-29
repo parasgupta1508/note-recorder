@@ -92,18 +92,18 @@ function ppLoadParsed(x, name, src, text, cats) {
   PP.bpm0 = Math.max(30, Math.min(240, Math.round(x.bpm) || 80)); $('pzBpm').value = PP.bpm0; $('pzSig').value = String(ppSigBeats(x.timeSig));
   PP.idx = -1; ppMemo = { k: '', plan: null }; PE.plan = null; PE.tl = []; PE.seq = [];
   ppShowLib(false); ppSaveUi();
-  if (PP.sum.length === 1) ppChoosePart(0); else { $('pzInst').disabled = false; ppRender(); }
+  ppChoosePart(0);   // the first part is shown at once; the chips below tick what else is shown and heard
 }
-function ppChoosePart(i) {
+function ppChoosePart(i, keep) {   // keep: only the ticked chips changed, so the bars and the display the player chose stay
   PP.idx = i; const s = PP.sum[i], part = PP.parsed.parts[i], r = ppDefaultRange(part, PP.line);
-  PP.from = r.from; PP.to = r.to; PP.last = r.last; ppMemo = { k: '', plan: null };
+  if (keep && PP.last) { PP.last = r.last; PP.from = Math.min(PP.from, r.last); PP.to = Math.min(PP.to, r.last); } else { PP.from = r.from; PP.to = r.to; PP.last = r.last; }
+  ppMemo = { k: '', plan: null };
   // the instrument configures the scoring (vibrato allowance, hold time) and the fingering hints; a lone, recognised instrument is locked
   $('pzInst').value = s.key; $('pzInst').disabled = PP.sum.length === 1 && s.exact;
   ppFillControls(); if (ruleFor(s.key).positions === 'fretted' && [...$('pzPos').options].some(o => o.value === 'auto')) $('pzPos').value = 'auto';
-  PW.view = 'staff'; PW.showNeck = true;   // Staff with the instrument under it (not saved: the player's own choice of display is kept for next time)
+  if (!keep) { PW.view = 'staff'; PW.showNeck = true; }   // Staff with the instrument under it (not saved: the player's own choice of display is kept for next time)
   peReset(); ppRender(); peUi();
 }
-$('ppParts').onclick = e => { const b = e.target.closest('button[data-i]'); if (b && PP.idx !== +b.dataset.i) { if (PE.running || PE.demo >= 0) peStop(); ppChoosePart(+b.dataset.i); } };
 
 // ================= the panel =================
 function ppRender() {
@@ -125,10 +125,7 @@ function ppRender() {
     $('ppInfo').innerHTML = `${ppEsc(kn)} · ${ts} · ♩ = ${Math.round(x.bpm)} in the score · ${p.tl.length} notes in bars ${p.from}–${p.to}` + (p.warnings.length ? '<br>' + p.warnings.map(w => `<span class="warn-t">${ppEsc(w)}</span>`).join(' ') : '');
     $('ppOptSum').textContent = `Options · ${kn} · ${ts} · bars ${p.from}–${p.to} · ${p.tl.length} notes` + (p.warnings.length ? ' · ⚠' : '');
   } else { $('ppBadge').textContent = ''; $('ppInfo').textContent = ''; $('ppOptSum').textContent = 'Options'; }
-  // Case B: the list of parts in the file
-  $('ppParts').hidden = solo; $('ppParts').classList.toggle('chosen', chosen);
-  if (!solo) $('ppParts').innerHTML = `<div class="pp-parts-h">${chosen ? 'Parts in this file' : 'Which part will you play?'}</div>` + PP.sum.map(s => `<button type="button" role="radio" aria-checked="${s.i === PP.idx}" class="pp-part${s.i === PP.idx ? ' on' : ''}" data-i="${s.i}"><b>P${s.i + 1}: ${ppEsc(s.name)}</b><span>${ppEsc(s.label)}${s.exact ? '' : ' · piano scoring'} · ${s.notes} notes · ${midiName(s.lo)}–${midiName(s.hi)}${s.polyphonic ? ' · chords' : ''}</span></button>`).join('');
-  ppRenderHear(chosen);
+  ppRenderChips();   // every instrument in the file, as chips
   // accompaniment: the parts that are not being played
   const others = PP.sum.filter(s => s.i !== PP.idx);
   $('ppBackW').hidden = !chosen || !others.length;
@@ -138,31 +135,70 @@ function ppRender() {
     $('ppBackNote').textContent = PE.mode === 'wait' ? 'The accompaniment plays in Tempo mode and in "Hear piece"; in Wait mode the music waits for you.' : 'Use headphones: the microphone would hear the speakers.';
   }
 }
-// ----- Hear piece: which parts / staves are heard (chips; All by default) -----
-// A chip is one staff of one part (the treble and the bass of a piano score are two chips); a one-staff part is one chip.
-function ppHearChips() {
+// ----- the parts of the file as chips: Violin 1, Violin 2, Piano 1 (treble), Piano 2 (bass) -----
+// Before practice every chip can be ticked (all are, by default): what is ticked is shown in the displays and heard in Hear piece. While practising exactly one chip is on:
+// the line that is played and scored. A chip is one staff of one part; the first ticked part is the one the Tab and the Fingerboard show.
+function ppChips() {
   if (!PP.parsed) return [];
-  const many = PP.sum.length > 1, out = [];
+  const raw = [];
   for (const s of PP.sum) {
-    const st = Math.max(1, PP.parsed.parts[s.i].staves || 1);
-    for (let k = 1; k <= st; k++) out.push({ key: s.i + ':' + k, i: s.i, staff: k, label: (many ? 'P' + (s.i + 1) + ' ' + s.name : '') + (st > 1 ? (many ? ' · ' : '') + (st === 2 ? (k === 1 ? 'Treble' : 'Bass') : 'Staff ' + k) : '') || s.name });
+    const st = Math.max(1, PP.parsed.parts[s.i].staves || 1), base = s.exact ? s.label : (s.name || s.label);
+    for (let k = 1; k <= st; k++) raw.push({ key: s.i + ':' + k, i: s.i, staff: k, staves: st, base });
+  }
+  const total = {}, seen = {}; raw.forEach(c => { total[c.base] = (total[c.base] || 0) + 1; });
+  return raw.map(c => {
+    const nm = c.base + (total[c.base] > 1 ? ' ' + (seen[c.base] = (seen[c.base] || 0) + 1) : '');
+    return { ...c, base: nm, label: nm + (c.staves > 1 ? ' (' + (c.staves === 2 ? (c.staff === 1 ? 'treble' : 'bass') : 'staff ' + c.staff) + ')' : '') };
+  });
+}
+const ppHearSel = (i, staff) => !PP.hear || PP.hear.has(i + ':' + staff);
+const ppSelParts = () => { const out = []; for (const c of ppChips()) if (ppHearSel(c.i, c.staff) && !out.includes(c.i)) out.push(c.i); return out; };
+function ppRenderChips() {
+  const chips = ppChips(), box = $('ppParts'); box.hidden = chips.length < 2; if (chips.length < 2) return;
+  box.className = 'pp-parts chosen'; box.setAttribute('role', 'group');
+  box.innerHTML = `<div class="pp-parts-h">${PP.selSaved !== undefined ? 'Practising: one part at a time' : 'Parts in this file: tick the ones to show and hear'}</div>` + chips.map(c => { const on = ppHearSel(c.i, c.staff); return `<button type="button" class="pp-part${on ? ' on' : ''}" data-k="${c.key}" aria-pressed="${on}"><b>${ppEsc(c.label)}</b></button>`; }).join('');
+}
+function ppSelChanged() {
+  if (PE.demo >= 0) peStop();
+  const parts = ppSelParts(), idx = PE.running && parts.includes(PP.idx) ? PP.idx : parts[0];
+  if (idx !== PP.idx) ppChoosePart(idx, true); else { ppRender(); if (typeof pwRender === 'function') pwRender(); }
+}
+$('ppParts').onclick = e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k, chips = ppChips(); if (!chips.some(c => c.key === k)) return;
+  if (PE.running) { peStop(); PP.selSaved = undefined; PP.hear = new Set([k]); }   // while practising it is one at a time: the chip becomes the line played
+  else { const cur = new Set(PP.hear || chips.map(c => c.key)); if (!cur.has(k)) cur.add(k); else if (cur.size > 1) cur.delete(k); PP.hear = cur.size === chips.length ? null : cur; }
+  ppSelChanged();
+};
+// Start practice: exactly one chip. One ticked: that one. Several: the part practised last time if it is still ticked, else the first ticked. The ticks come back when the run ends.
+let ppPracticed = -1;
+function ppBeforeStart() {
+  if (!PP.parsed) return; const chips = ppChips(); if (chips.length < 2) { ppPracticed = PP.idx; return; }
+  const parts = ppSelParts(), idx = parts.length === 1 ? parts[0] : parts.includes(ppPracticed) ? ppPracticed : parts[0], mine = chips.filter(c => c.i === idx && ppHearSel(c.i, c.staff)), one = mine[0];
+  if (PP.selSaved === undefined) PP.selSaved = PP.hear ? new Set(PP.hear) : null;
+  if (mine.length === 1 && one.staves === 2) PP.line = one.staff === 1 ? 'top' : 'bottom';   // a piano's bass staff chip: its lowest line
+  PP.hear = new Set([one.key]); ppPracticed = idx;
+  if (idx !== PP.idx) ppChoosePart(idx, true); else ppRender();
+}
+function ppAfterRun() {
+  if (PP.selSaved === undefined) return; const s = PP.selSaved; PP.selSaved = undefined; PP.hear = s; ppRender(); if (typeof pwRender === 'function') pwRender();
+}
+// The other ticked parts, drawn next to the practised one while nothing is being practised: [{ j, name, inst, tl }] on the same bars, tempo and transposition as the plan.
+let ppGhostMemo = {};
+function ppGhosts() {
+  if (!ppActive() || PE.running || !PE.plan || !PP.parsed) return [];
+  const p = PE.plan, out = [], chips = ppChips();
+  for (const j of ppSelParts()) {
+    if (j === PP.idx) continue; const part = PP.parsed.parts[j], s = PP.sum[j]; if (!part.notes.some(n => n.bar >= p.from && n.bar <= p.to)) continue;
+    const k = p.key + '|' + j; let g = ppGhostMemo[k];
+    if (g === undefined) {
+      if (Object.keys(ppGhostMemo).length > 24) ppGhostMemo = {};
+      try { const T = timelineFromPart(part, { bpm: p.bpm, line: PP.line, shift: p.shift, flats: p.flats, timeSig: p.timeSig, range: ruleFor(s.key).range, fromBar: p.from, toBar: p.to }); g = T.tl.length ? { j, name: (chips.find(c => c.i === j) || {}).base || s.name, inst: s.key, tl: T.tl } : null; } catch { g = null; }
+      ppGhostMemo[k] = g;
+    }
+    if (g) out.push(g);
   }
   return out;
 }
-const ppHearSel = (i, staff) => !PP.hear || PP.hear.has(i + ':' + staff);
-function ppRenderHear(chosen) {
-  const chips = chosen ? ppHearChips() : [];
-  $('ppHearW').hidden = chips.length < 2; if (chips.length < 2) return;
-  const all = !PP.hear;
-  $('ppHear').innerHTML = `<button type="button" data-k="" class="${all ? 'on' : ''}" aria-pressed="${all}">All</button>` + chips.map(c => { const on = !all && PP.hear.has(c.key); return `<button type="button" data-k="${c.key}" class="${on ? 'on' : ''}" aria-pressed="${on}">${ppEsc(c.label)}</button>`; }).join('');
-}
-$('ppHear').onclick = e => {
-  const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k, keys = ppHearChips().map(c => c.key);
-  if (!k) PP.hear = null;
-  else if (!PP.hear) PP.hear = new Set([k]);
-  else { if (PP.hear.has(k)) PP.hear.delete(k); else PP.hear.add(k); if (!PP.hear.size || keys.every(x => PP.hear.has(x))) PP.hear = null; }
-  ppRenderHear(true);
-};
 function ppRange() {
   const f = Math.max(1, Math.min(PP.last, +$('ppFrom').value | 0 || 1)), t = Math.max(f, Math.min(PP.last, +$('ppTo').value | 0 || PP.last));
   if (!PP.parsed.parts[PP.idx].notes.some(n => n.bar >= f && n.bar <= t)) { ppBusy('There are no notes in those bars.', true); ppRender(); return; }
@@ -254,12 +290,14 @@ function ppBackingEvents() {
 }
 // Hear piece: the practised part's line is played by refPlay (the instrument); this schedules everything else that is chosen, on the same pump. Returns true when the line itself is to be muted.
 function ppHearBegin(startAt) {
-  const p = PE.plan || ppPlan(), main = PP.parsed.parts[PP.idx], st = Math.max(1, main.staves || 1);
+  const p = PE.plan || ppPlan(), main = PP.parsed.parts[PP.idx], st = Math.max(1, main.staves || 1), bank = i => ppBankOf(PP.sum[i].key);
   let lineOn = true; for (let k = 1; k <= st; k++) if (!ppHearSel(PP.idx, k)) lineOn = false;
-  PPB.key = ''; PPB.events = hearEvents(PP.parsed.parts, PP.idx, { bpm: p.bpm, shift: p.shift, startQ: p.startQ, endQ: p.endQ, sel: ppHearSel, mainLine: lineOn ? PP.line : null });
+  new Set(PP.sum.map(s => bank(s.i))).forEach(b => smpPreload(b));   // every ticked part sounds like its own instrument
+  PPB.key = ''; PPB.events = hearEvents(PP.parsed.parts, PP.idx, { bpm: p.bpm, shift: p.shift, startQ: p.startQ, endQ: p.endQ, sel: ppHearSel, mainLine: lineOn ? PP.line : null, instOf: bank });
   if (PPB.events.length) { PPB.t0 = startAt; PPB.i = 0; if (!PPB.timer) PPB.timer = setInterval(ppBackingPump, 100); ppBackingPump(); }
   return !lineOn;
 }
+const ppBankOf = key => ({ violin: 'violin', guitar: 'guitar', ukulele: 'ukulele' })[key] || 'piano';   // the sampler banks; any other instrument is heard as a piano
 function ppBackingBegin(startAt, anyMode) {
   if (!ppActive() || !PP.backing || !(anyMode || PE.mode === 'tempo') || !ppBackingEvents().length) return;
   PPB.t0 = startAt; PPB.i = 0; if (!PPB.timer) PPB.timer = setInterval(ppBackingPump, 100); ppBackingPump();
@@ -269,7 +307,7 @@ function ppBackingPump() {
   while (PPB.i < PPB.events.length) {
     const e = PPB.events[PPB.i], at = PPB.t0 + e.startMs / 1000; if (at > c.currentTime + 0.8) break; PPB.i++;
     const d = e.durationMs / 1000; if (at + d < c.currentTime) continue;
-    if (smpBank('piano')) { const node = smpPlay(c, 'piano', e.midi, Math.max(at, c.currentTime), d, { vol: 0.7 }); if (node) { PPB.nodes.push(node); node.onended = () => { PPB.nodes = PPB.nodes.filter(x => x !== node); }; continue; } }   // the accompaniment is a piano
+    const bk = e.inst || 'piano'; if (smpBank(bk)) { const node = smpPlay(c, bk, e.midi, Math.max(at, c.currentTime), d, { vol: 0.7 }); if (node) { PPB.nodes.push(node); node.onended = () => { PPB.nodes = PPB.nodes.filter(x => x !== node); }; continue; } }   // the accompaniment is a piano
     const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), a = Math.max(at, c.currentTime);
     o.type = 'triangle'; o.frequency.value = noteToFreq(e.midi, A); lp.type = 'lowpass'; lp.frequency.value = 2600;
     g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(0.09, a + 0.02); g.gain.setValueAtTime(0.09, Math.max(a + 0.02, at + d - 0.06)); g.gain.linearRampToValueAtTime(0.0001, at + d);

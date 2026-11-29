@@ -100,6 +100,9 @@ ok(lib.backingEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16, only: [1] }).
   ok(lib.hearEvents(g.parts, 0, { ...o, sel: (i, s) => s === 1 }).map(e => e.midi).join() === '76,74', 'hear: Treble chip only');
   ok(lib.hearEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16, mainLine: 'top' }).length === lib.backingEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16 }).length, 'hear: with no choice made, the other parts are heard as before');
   ok(lib.hearEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16, mainLine: 'top', sel: i => i === 1 }).length === 1, 'hear: a part chip picks one part');
+  { const ev = lib.hearEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16, sel: () => true, instOf: i => 'bank' + i }), part = i => ev.filter(e => e.inst === 'bank' + i).length;
+    ok(ev.length && ev.every(e => /^bank\d$/.test(e.inst)) && px.parts.every((p, i) => part(i) > 0), 'hear: every note says which instrument sounds it, one per part (violin parts keep the violin sound)');
+    ok(lib.hearEvents(px.parts, 0, { bpm: 100, startQ: 0, endQ: 16 }).every(e => e.inst === undefined), 'hear: without instOf the sound is left to the caller (piano)'); }
 }
 
 // ---- identity
@@ -107,6 +110,7 @@ ok(lib.ppSourceId('Etude', 'Violin', 1, 4) === lib.ppSourceId('Etude', 'Violin',
 
 // ---- one part of a score, for the engraved view
 const xml = score(), one = lib.ppPartXml(xml, 'P3'), onep = lib.parseMusicXml(one);
+ok(lib.parseMusicXml(lib.ppPartXml(xml, ['P1', 'P3'])).parts.length === 2, 'engraved: several ticked parts can be kept together (a full score)');
 ok(onep.parts.length === 1 && onep.parts[0].id === 'P3' && onep.parts[0].notes.length === px.parts[2].notes.length && (one.match(/<score-part /g) || []).length === 1 && !/<part id="P1"/.test(one), 'engraved: a score cut down to one part keeps the notes of that part and its part-list entry');
 ok(lib.ppPartXml("<score-partwise><part-list><part-group type='start' number='1'/><score-part id='A'><part-name>x</part-name></score-part><score-part id='B'></score-part><part-group type='stop' number='1'/></part-list><part id='A'><measure number='1'/></part><part id='B'><measure number='1'/></part></score-partwise>", 'B') === "<score-partwise><part-list><score-part id='B'></score-part></part-list><part id='B'><measure number='1'/></part></score-partwise>", 'engraved: single-quoted ids work and part groups are dropped');
 

@@ -35,10 +35,18 @@ ck('the instrument list is the drills\\' four',[].map.call($('pzInst').options,f
 
 // ---- Case B: several instruments
 open(${multi});
-ck('several parts: the list of available parts is shown and no part is chosen yet',PP.sum.length===5&&PP.idx===-1&&!$('ppParts').hidden&&$('ppParts').querySelectorAll('button').length===5&&$('pzPlayer').classList.contains('pp-pick'));
-ck('the part list names the instrument it found',/P1: Violin/.test($('ppParts').textContent)&&/Guitar/.test($('ppParts').textContent)&&/Cello[^]*piano scoring/.test($('ppParts').textContent));
-ck('nothing can be started before a part is chosen',!ppActive()&&$('pzStart').disabled&&$('pzDemo').disabled);
-$('ppParts').querySelector('button[data-i="0"]').click();
+var only=function(i){PP.hear=new Set([i+':1']);ppSelChanged()};
+ck('several parts: every instrument is a chip, all ticked, the first part is shown at once',PP.sum.length===5&&ppActive()&&PP.idx===0&&!$('ppParts').hidden&&$('ppParts').querySelectorAll('button').length>=5&&$('ppParts').querySelectorAll('button.on').length===$('ppParts').querySelectorAll('button').length&&PP.hear===null);
+ck('the chips name the instruments they found',/Violin/.test($('ppParts').textContent)&&/Guitar/.test($('ppParts').textContent)&&/Cello/.test($('ppParts').textContent));
+ck('Start and Hear are available at once',!$('pzStart').disabled&&!$('pzDemo').disabled);
+ck('with every part ticked the other parts are drawn: more staves in the Staff, more bars in the Piano roll',ppGhosts().length>=1&&$('pzStaff').querySelectorAll('.clef').length>1);
+var tk=$('ppParts').querySelector('button[data-k="1:1"]'); tk.click();
+ck('a chip can be switched off before practice, and the parts left stay ticked',PP.hear instanceof Set&&!PP.hear.has('1:1')&&PP.hear.has('0:1')&&$('ppParts').querySelectorAll('button.on').length===$('ppParts').querySelectorAll('button').length-1);
+ppBeforeStart();
+ck('Start practice leaves exactly one chip (the first ticked part)',PP.hear.size===1&&PP.hear.has('0:1')&&PP.selSaved instanceof Set&&ppGhosts().length===0);
+ppAfterRun();
+ck('the ticks come back when the run ends',PP.selSaved===undefined&&PP.hear instanceof Set&&PP.hear.size>1);
+only(0);
 ck('choosing the violin part loads it: instrument, badge, notes',ppActive()&&$('pzInst').value==='violin'&&!$('pzInst').disabled&&/Violin/.test($('ppBadge').textContent)&&PE.tl.length===8&&!$('pzPlayer').classList.contains('pp-pick')&&!$('pzStart').disabled);
 ck('tempo and beats come from the score',+$('pzBpm').value===100&&$('pzSig').value==='4'&&PE.bpm===100);
 ck('violin controls: bowing and position',!$('pzBowWrap').hidden&&!$('pzPosWrap').hidden&&$('pzBow').options.length===4&&$('pzPos').options.length===5);
@@ -146,9 +154,9 @@ ck('accompaniment: offered when there are other parts, off by default',!$('ppBac
 PP.backing=true; var ev=ppBackingEvents(); ck('accompaniment: the other four parts become '+ev.length+' timed notes',ev.length===8&&ev[0].startMs===0); PP.backing=false;
 
 // ---- piano: a grand staff (treble and bass)
-ppChoosePart(2); ck('piano part: instrument and chords note',$('pzInst').value==='chromatic'&&PE.tl.length===4&&/chords/.test($('ppParts').textContent));
+ppChoosePart(2); only(2); ck('piano part: instrument and chords note',$('pzInst').value==='chromatic'&&PE.tl.length===4&&!$('ppLineW').hidden);
 ck('piano: a grand staff has two clefs, two key signatures, and the G3 is on the bass staff below the treble notes',$('pzStaff').querySelectorAll('.clef').length===2&&$('pzStaff').querySelectorAll('.stk line.sl').length>=11&&(function(){var n=$('pzStaff').querySelectorAll('g.nh .head');var y=function(i){return +n[i].getAttribute('cy')};return n.length===4&&y(3)>y(0)+40})());
-ppChoosePart(0); ck('violin: still one treble staff',$('pzStaff').querySelectorAll('.clef').length===1);
+ppChoosePart(0); only(0); ck('violin: still one treble staff',$('pzStaff').querySelectorAll('.clef').length===1);
 
 // ---- a file with one instrument: locked badge, loaded at once
 open(${solo},'solo.musicxml');

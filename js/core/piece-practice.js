@@ -74,7 +74,7 @@ function fitOctaveShift(midis, range) {
 
 // The score with only one part left (for the engraved view, which draws every part it is given). Plain text work, so it needs no XML parser.
 function ppPartXml(text, partId) {
-  const keep = (m, q, id) => id === partId ? m : '';
+  const ids = [].concat(partId), keep = (m, q, id) => ids.includes(id) ? m : '';   // one part id, or several (the full score of the chosen parts)
   return String(text)
     .replace(/<part\s+id=(["'])(.*?)\1[^>]*>[\s\S]*?<\/part>/g, keep)
     .replace(/<score-part\s+id=(["'])(.*?)\1[^>]*>[\s\S]*?<\/score-part>/g, keep)
@@ -153,7 +153,7 @@ function hearEvents(parts, mainIdx, o = {}) {
     const skip = i === mainIdx && o.mainLine ? new Set(monoLine(inR, o.mainLine).map(n => Math.round(n.q * 1000) + ':' + n.midi)) : null;
     for (const n of inR) {
       if (!sel(i, n.staff || 1) || (skip && skip.has(Math.round(n.q * 1000) + ':' + n.midi))) continue;
-      out.push({ midi: n.midi + shift, startMs: (n.q - from) * beatMs, durationMs: Math.max(60, n.dq * beatMs * 0.96) });
+      out.push({ midi: n.midi + shift, startMs: (n.q - from) * beatMs, durationMs: Math.max(60, n.dq * beatMs * 0.96), inst: o.instOf ? o.instOf(i) : undefined });   // inst: which instrument's sound plays it (o.instOf(partIdx))
     }
   });
   out.sort((a, b) => a.startMs - b.startMs || a.midi - b.midi);

@@ -26,8 +26,8 @@ const pgOpts = (W, scale = 40) => ({ scale, pageWidth: Math.round(W * 100 / scal
 // pgPieceSource() / pgScaleSource() build it. Called by pwRender / svRender while the engraved staff is on; does nothing when nothing changed.
 function pgPieceSource() {
   const p = PE.plan; if (!p || !PP.xml) return null;
-  const part = PP.parsed.parts[PP.idx], last = ppLastBar(part);
-  return { key: [p.key, PP.id, PP.idx].join('|'), xml: ppPartXml(PP.xml, part.id), tl: p.tl, shift: p.shift, from: p.from, to: p.to, last, byOrder: false };
+  const part = PP.parsed.parts[PP.idx], last = ppLastBar(part), gh = ppGhosts(), ids = [part.id].concat(gh.map(g => PP.parsed.parts[g.j].id));   // nothing practised: every ticked part is drawn (a full score); practising: the one part
+  return { key: [p.key, PP.id, PP.idx, ids.join()].join('|'), xml: ppPartXml(PP.xml, ids), tl: p.tl, shift: p.shift, from: p.from, to: p.to, last, byOrder: false };
 }
 async function pgRender(pre, W, src) {
   if (!src) return;
