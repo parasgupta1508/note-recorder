@@ -4,7 +4,7 @@
 // Part of the app. Scripts in js/app load in the order listed in index.html and share one scope.
 
 // One drawing state per screen, by id prefix ('pz', 'sc'): PGS[pre] = { key, els, cls, mapped }.
-const PG = { tk: null, loading: null }, PGS = {};
+const PG = { tk: null, loading: null, failed: false }, PGS = {}, PG_SCALE = 58;   // PG_SCALE: Verovio scale of a piece (a staff space of about 12 pixels at zoom 1)
 const pgS = pre => PGS[pre] || (PGS[pre] = { key: '', els: [], cls: [], mapped: 0 });
 const PG_FILES = ['vendor/verovio/verovio-module.mjs', 'vendor/verovio/verovio.mjs'];
 const pgMsg = (pre, t, bad) => { const m = $(pre + 'EngMsg'); m.textContent = t; m.className = 'hint2' + (bad ? ' bad-t' : ''); };
@@ -35,13 +35,15 @@ async function pgRender(pre, W, src) {
   const first = !PG.tk; pgMsg(pre, first ? 'Loading the engraving engine (about 2.4 MB, only the first time)…' : 'Drawing…');
   try {
     const tk = await pgLoad(); if (st.key !== key) return;
-    tk.setOptions(pgOpts(W, (src.scale || 40) * plZoom())); tk.loadData(src.xml);
+    tk.setOptions(pgOpts(W, (src.scale || PG_SCALE) * plZoom())); tk.loadData(src.xml);
     if (src.from > 1 || src.to < src.last) { tk.select({ measureRange: `${src.from}-${src.to}` }); tk.redoLayout(); }
     const n = Math.min(tk.getPageCount(), 12); let svg = ''; for (let i = 1; i <= n; i++) svg += tk.renderToSVG(i);
     $(pre + 'Eng').innerHTML = svg;
     pgMap(pre, tk, src); pgMsg(pre, st.mapped < src.tl.length ? `${st.mapped} of ${src.tl.length} notes could be matched to the drawing; the rest are not coloured.` : '');
     pgPaint(pre, -1, () => 'pend', true);
-  } catch (e) { st.key = ''; pgMsg(pre, 'The engraved staff could not be drawn: ' + (e && e.message || e), true); $(pre + 'Eng').innerHTML = ''; }
+  } catch (e) { st.key = ''; pgMsg(pre, 'The engraved staff could not be drawn: ' + (e && e.message || e), true); $(pre + 'Eng').innerHTML = '';
+    if (pre === 'pz') { PG.failed = true; PW.key = ''; if (typeof pwRender === 'function') pwRender(); }   // the simple staff takes over, the message stays
+  }
 }
 // Which drawn note is each timeline note: Verovio's timemap gives the notes that start at each moment (in quarter notes); ours carry their beat. The two clocks may start at different
 // places (a pickup bar), so the offset is taken from the first note that matches, then every note is found by moment and pitch.

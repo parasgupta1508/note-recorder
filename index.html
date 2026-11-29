@@ -80,7 +80,7 @@
           <div class="pz-pick"><button type="button" id="ppChange" aria-haspopup="dialog" title="Choose a piece from Google Drive or from this device">🎼 Select piece ▾</button><input id="pzQuick" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off"><button id="pzSetBtn" class="sec pl-set" type="button" aria-expanded="false" aria-controls="pzSetPop" title="Instrument, tempo, bars, practice mode and more">⚙ <span id="ppOptSum" class="pl-chip">Options</span><span class="pl-bpmtxt" id="pzSetBpm"></span> ▾</button><span id="pzTime" class="pl-time">0:00 / 0:00</span><button id="pzResBtn" class="sec" type="button" aria-expanded="false" aria-controls="pzResult" title="Show or hide the result of the last run" disabled>Result</button></div>
           <div class="pl-id pz-id"><b id="ppTitle"></b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
         </div>
-        <input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
+        <input type="file" id="ppFile" accept=".mid,.midi,audio/midi,.musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
         <div class="hint2" id="ppMsg" role="status" aria-live="polite"></div>
         <div id="ppLoaded" hidden>
           <div id="ppParts" class="pp-parts" role="radiogroup" aria-label="Available parts" hidden></div>
@@ -551,6 +551,7 @@
 <script src="js/core/listening.js"></script>
 <script src="js/core/detailed.js"></script>
 <script src="js/core/midi.js"></script>
+<script src="js/core/midi-xml.js"></script>
 <script src="js/core/musicxml.js"></script>
 <script src="js/core/piece.js"></script>
 <script src="js/core/piece-practice.js"></script>

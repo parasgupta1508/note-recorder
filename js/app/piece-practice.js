@@ -77,9 +77,9 @@ async function ppOpenBytes(bytes, name, src, cats) {
   try {
     if (bytes.length > PP_MAX_FILE) throw new Error('This file is larger than 25 MB.');
     const det = detectInput({ name, type: '' }, bytes.subarray(0, 8));
-    if (det.kind === 'midi') throw new Error('That is a MIDI file. Piece practice reads MusicXML (.musicxml, .xml or .mxl).');
-    if (det.kind !== 'musicxml' && det.kind !== 'mxl') throw new Error(`Piece practice reads MusicXML (.musicxml, .xml or .mxl), not ${det.label === 'unknown file' ? 'this kind of file' : det.label}.`);
-    const text = det.kind === 'mxl' || (bytes[0] === 0x50 && bytes[1] === 0x4b) ? await mxlToXml(bytes, ppInflate) : ppDecode(bytes);
+    if (det.kind !== 'midi' && det.kind !== 'musicxml' && det.kind !== 'mxl') throw new Error(`Piece practice reads MusicXML (.musicxml, .xml or .mxl) and MIDI (.mid), not ${det.label === 'unknown file' ? 'this kind of file' : det.label}.`);
+    // a MIDI file is written out as MusicXML first (midiToMusicXml), then goes the same way as a score: bars, staves, the engraved staff
+    const text = det.kind === 'midi' ? midiToMusicXml(bytes, { title: String(name || '').replace(/\.[^.]*$/, '').replace(/[_-]+/g, ' ').trim() || 'MIDI file' }) : det.kind === 'mxl' || (bytes[0] === 0x50 && bytes[1] === 0x4b) ? await mxlToXml(bytes, ppInflate) : ppDecode(bytes);
     ppLoadParsed(parseMusicXml(text, { expandRepeats: ppFollowRep() }), name, src, text, cats); ppBusy(''); return true;
   } catch (e) { ppBusy(e && e.message ? e.message : String(e), true); return false; }
 }

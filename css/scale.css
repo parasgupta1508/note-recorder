@@ -7,6 +7,7 @@
 .staffbox{min-height:80px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3a4a78 transparent}
 /* one palette for all four displays: navy card, cyan = "now", green / amber / red = in tune / close / off, finger colours on the neck */
 .player{--sv-bg:#0b1020;--sv-line:rgba(170,190,235,.5);--sv-cy:#22d3ee;--sv-cy-d:#0e7490;--sv-note:#eef2ff;--sv-dim:#a9b6d6}
+.staffbox .sl,.staffbox .bar,.staffbox .led{shape-rendering:crispEdges} .staffbox .clef,.staffbox .ks,.staffbox .acc,.staffbox .ts{text-rendering:geometricPrecision}
 .staffbox .sl,.staffbox .bar{stroke:var(--sv-line);stroke-width:1.3}
 .staffbox .bar{stroke-width:1.6}
 .staffbox .clef,.staffbox .ks,.staffbox .acc,.staffbox .ts{fill:var(--fg)} .staffbox .oct{fill:var(--sv-dim)} .staffbox .ts{font-family:Georgia,serif}
@@ -207,7 +208,7 @@
 .engbox[hidden],#pzEngMsg:empty,#scEngMsg:empty{display:none}
 .vis-bar [id$="EngBtn"]{min-height:36px;min-width:42px;padding:2px 10px;font-size:19px;line-height:1;flex:0 0 auto} .vis-bar [id$="EngBtn"][hidden]{display:none} .vis-bar [id$="EngBtn"].on{background:var(--acc)}
 .engbox{position:relative;max-height:440px;overflow:auto;border-radius:10px;background:#0d1429;color:#eef2ff;scrollbar-width:thin}
-.eng svg{display:block;width:100%;height:auto;color:#eef2ff;fill:currentColor}
+.eng svg{display:block;width:100%;height:auto;color:#eef2ff;fill:currentColor;shape-rendering:geometricPrecision;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased}
 .engcur{position:absolute;display:none;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--sv-cy,#22d3ee);box-shadow:0 0 8px var(--sv-cy,#22d3ee);pointer-events:none;z-index:2}
 .eng g.note.pg-ok,.eng g.note.pg-ok *{fill:var(--ok);stroke:var(--ok)} .eng g.note.pg-close,.eng g.note.pg-close *{fill:var(--warn);stroke:var(--warn)} .eng g.note.pg-bad,.eng g.note.pg-bad *{fill:var(--bad);stroke:var(--bad)}
 .eng g.note.pg-cur,.eng g.note.pg-cur *{fill:#22d3ee;stroke:#22d3ee} .eng g.note.pg-cur.pg-ok *{fill:var(--ok);stroke:var(--ok)}

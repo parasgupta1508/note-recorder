@@ -132,3 +132,6 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 - Chooser is Google Drive + This device only (v135). Dormant: the browser library list, generated scales, favourites and tags (Settings > Piece tags is now unused); remove or revive later. Maybe: save generated scales and arpeggios to Google Drive as MusicXML (js/core/scale-xml.js) if wanted.
 
 - [ ] Scale Trainer: keep its per-scale progress (tuner-trainer-v1) in the backup file, and show the best clean tempo per scale in Progress.
+- [x] MIDI opens in Piece practice (MIDI to MusicXML, `js/core/midi-xml.js`); engraved grand staff is the default and sharper (v146).
+- [ ] MIDI to MusicXML: write tempo and time-signature changes, split overlapping notes into voices (today they are cut at the next onset), tuplets other than eighth-note triplets, grace and ornament detection. Add MIDI imported through Pieces (`pieceFromMidi`) to Practise as well (only Drive and Open file do today).
+- [ ] Engraved staff: a repeat-expanded piece still falls back to the simple staff; the simple staff draws no ties, slurs or beams.

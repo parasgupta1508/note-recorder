@@ -4,12 +4,12 @@
 // element ids (here pz...) and their own SVG ids (here pw...), so the two screens can never disturb each other. The geometry (js/core/visual.js) is shared.
 // Part of the app. Scripts in js/app load in the order listed in index.html and share one scope.
 
-const PW = { key: '', nodes: [], where: [], rows: [], geo: [], hints: [], places: [], neckDot: null, dotAt: [], raf: 0, curRow: -1, view: 'staff', showNeck: true, hw: null, hwNodes: [], hwCur: 0, hwKey: '', neckKey: '', staffKey: '', glide: null, glideT: 0, demoT0: null, playX: 84, sw: 0, paintIdx: -2, ppb: 72, tabV: false };
+const PW = { key: '', nodes: [], where: [], rows: [], geo: [], hints: [], places: [], neckDot: null, dotAt: [], raf: 0, curRow: -1, view: 'staff', showNeck: true, eng: true, hw: null, hwNodes: [], hwCur: 0, hwKey: '', neckKey: '', staffKey: '', glide: null, glideT: 0, demoT0: null, playX: 84, sw: 0, paintIdx: -2, ppb: 72, tabV: false };
 const PW_LG = 10, PW_ST = PW_LG / 2, PW_SP = 54, PW_PPB = 72;   // staff line gap, pixels per step, space per note, pixels per beat in Tab and Roll
 const PW_VIEWS = ['staff', 'tab', 'board', 'roll'], PW_VIEW_KEY = 'tuner-pzview', PW_NECK_KEY = 'tuner-pzneck', PW_ENG_KEY = 'tuner-pzeng';
 const pwSharp = n => n.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
 const pwFont = '"Noto Music","Segoe UI Symbol","Apple Symbols",serif';
-try { const v = localStorage.getItem(PW_VIEW_KEY); if (PW_VIEWS.includes(v)) PW.view = v; const n = localStorage.getItem(PW_NECK_KEY); if (n != null) PW.showNeck = n === '1'; PW.eng = localStorage.getItem(PW_ENG_KEY) === '1'; } catch {}
+try { const v = localStorage.getItem(PW_VIEW_KEY); if (PW_VIEWS.includes(v)) PW.view = v; const n = localStorage.getItem(PW_NECK_KEY); if (n != null) PW.showNeck = n === '1'; PW.eng = localStorage.getItem(PW_ENG_KEY) !== '0'; } catch {}   // the engraved staff is the default; the simple staff is the fallback (and a choice)
 
 const pwStrings = inst => (PRESETS[inst] && PRESETS[inst].strings || []).map(nameToMidi);
 const pwBowed = inst => ruleFor(inst).fingering === 'bowed', pwTabOk = inst => !!ruleFor(inst).fingering;
@@ -302,8 +302,8 @@ document.querySelectorAll('#pzView button').forEach(b => b.onclick = () => { PW.
 $('pzShow').onchange = pwRender;
 document.addEventListener('fall-orient', () => { if (PE.plan && tab === 'piece') pwRender(); });   // the piano roll was flipped (horizontal / vertical)
 // The engraved staff cuts the score by its printed bar numbers; a score unfolded for its repeats has different ones, so it uses the simple staff.
-function pwEng() { return PW.eng && !(PP.parsed && PP.parsed.expanded); }
-$('pzEngBtn').onclick = () => { PW.eng = !PW.eng; try { localStorage.setItem(PW_ENG_KEY, PW.eng ? '1' : '0'); } catch {} PW.key = ''; pwRender(); };
+function pwEng() { return PW.eng && !!PP.xml && !PG.failed && !(PP.parsed && PP.parsed.expanded); }   // no score text kept (a very large file), no engine (offline, first use) or repeats expanded: the simple staff
+$('pzEngBtn').onclick = () => { PW.eng = !PW.eng; PG.failed = false; try { localStorage.setItem(PW_ENG_KEY, PW.eng ? '1' : '0'); } catch {} PW.key = ''; pwRender(); };
 $('pzNeckBtn').onclick = () => { PW.showNeck = !PW.showNeck; try { localStorage.setItem(PW_NECK_KEY, PW.showNeck ? '1' : '0'); } catch {} pwRender(); };
 if (window.ResizeObserver) new ResizeObserver(() => { if (tab === 'piece' && PE.plan) pwRender(); }).observe($('pzVis'));
 

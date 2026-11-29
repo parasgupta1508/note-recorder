@@ -15,6 +15,7 @@ function play(t,m,c,n){for(var k=0;k<n;k++){pieceFrame(fq(m,c),t+k/60)}return t+
 function quiet(t,n){for(var k=0;k<n;k++){pieceFrame(0,t+k/60)}return t+n/60}
 var open=function(x,name){ppOpenBytes(new TextEncoder().encode(x),name||'etude.musicxml','file')};
 try{
+var defaultEng=PW.eng; PW.eng=false;   // the engraved staff is the default now; these checks are about the simple staff (and need Verovio over http), so it starts off here
 // ---- the Scale drills, before anything: their state, to compare at the end
 showTab('scale'); var scaleRuns=RUNS.length, scalePlan=JSON.stringify(sc.tl.map(function(n){return n.midi})), scaleHtml=$('tab-scale').innerHTML.length;
 setGradeMode('strict', true);
@@ -92,9 +93,11 @@ $('ptList').querySelector('[data-rmtag=Exam]').click(); ck('Settings: removing a
 PC.lib=[]; PC.q=''; PC.f={}; $('pcSearch').value=''; PCMETA={}; PCTAGS=[]; pcSaveMeta(); showTab('piece');
 
 // ---- the engraved staff (Verovio loads as a module, which a file:// page cannot do: here it must fail politely and the simple staff must come back)
-ck('engraved: a button next to the instrument button, off by default',!!$('pzEngBtn')&&!PW.eng&&$('pzEngBox').hidden);
+PP.xml=${multi}; /* this saved piece kept no score text (a reopened old save); the engraved staff needs it, so the same score is given back for these checks */
+ck('engraved: a button next to the instrument button, and the engraved staff is the default',!!$('pzEngBtn')&&defaultEng===true&&!PW.eng&&$('pzEngBox').hidden);
 $('pzEngBtn').click(); ck('engraved: switching it on shows the engraved box and hides the simple staff',PW.eng&&!$('pzEngBox').hidden&&$('pzStaff').hidden&&$('pzEngBtn').getAttribute('aria-pressed')==='true');
 $('pzEngBtn').click(); ck('engraved: switching it off brings the simple staff back with its notes',!PW.eng&&$('pzEngBox').hidden&&!$('pzStaff').hidden&&$('pzStaff').querySelectorAll('.nh').length===8);
+PP.xml='';
 
 // ---- Wait mode through the engine: a pause between notes, the repeated A needs it
 peSetMode('wait'); pick('pzBpm',100); $('pzRepeat').checked=false; peReset(); PE.running=true; var t=0,i;

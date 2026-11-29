@@ -102,7 +102,7 @@ function driveRenderRows() {
     if ((V.inst && PC.flt && V.inst !== PC.flt) || (q && !S.song.toLowerCase().includes(q)) || (PC.type && PC.type !== (V.xml ? 'score' : 'midi'))) return;
     const small = [V.label, V.by ? 'added by ' + V.by : '', V.xml ? '' : 'listen only'].filter(Boolean).join(' · ') || 'Google Drive';
     const fid = (V.xml || V.mid).id, fav = DRV_FAV.has(fid); if (PC.src === 'fav' && !fav) return;
-    rows.push(`<div class="pc-item"><div><b>${pcEsc(S.song)}</b><small><span class="pc-typ">${V.xml ? 'Score' : 'MIDI'}</span>${pcEsc(small)}</small></div><div class="pc-acts"><button type="button" class="pc-ic${fav ? ' on' : ''}" data-dfav="${pcEsc(fid)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favourites' : 'Add to favourites'}" title="Favourite">${fav ? '♥' : '♡'}</button>${V.xml ? `<button type="button" class="sec" data-dp="${i}|${j}">Practise</button>` : `<button type="button" class="sec" data-dl="${i}|${j}">▶ Hear</button>`}</div></div>`);
+    rows.push(`<div class="pc-item"><div><b>${pcEsc(S.song)}</b><small><span class="pc-typ">${V.xml ? 'Score' : 'MIDI'}</span>${pcEsc(small)}</small></div><div class="pc-acts"><button type="button" class="pc-ic${fav ? ' on' : ''}" data-dfav="${pcEsc(fid)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favourites' : 'Add to favourites'}" title="Favourite">${fav ? '♥' : '♡'}</button>${V.xml ? '' : `<button type="button" class="sec" data-dl="${i}|${j}">▶ Hear</button>`}<button type="button" class="sec" data-dp="${i}|${j}">Practise</button></div></div>`);
   }));
   $('pcCount').textContent = rows.length ? `${rows.length} piece${rows.length === 1 ? '' : 's'}` : '';
   const more = rows.length - PC.shown;
@@ -117,7 +117,7 @@ $('pcList').addEventListener('click', e => {
 async function driveBytes(f) { return new Uint8Array(await (await driveFetch(DRV_API + '/files/' + f.id + '?alt=media')).arrayBuffer()); }
 // listen: the MIDI when there is one, otherwise the notes of the score. practise: the score, with scoring.
 async function driveGo(listen) {
-  const c = DRV.cur; if (!c) return; const V = c.V, f = listen ? (V.mid || V.xml) : V.xml; if (!f) return;
+  const c = DRV.cur; if (!c) return; const V = c.V, f = listen ? (V.mid || V.xml) : (V.xml || V.mid);   // a MIDI-only piece is practised too: it is written out as MusicXML on the way in if (!f) return;
   try { await driveToken(true); } catch (e) { pcMsg(e.message || String(e), 'bad-t'); return; }
   pcMsg('Opening “' + f.name + '” from Google Drive…');
   try {
