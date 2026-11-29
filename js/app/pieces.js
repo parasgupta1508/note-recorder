@@ -69,7 +69,7 @@ function pcRenderHome() {
   for (const x of $('pcSrc').children) { const on = x.dataset.s === PC.src; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   for (const x of $('pcTypes').children) { const on = (x.dataset.k || '') === PC.type; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   if (PC.f.tag && !PCTAGS.includes(PC.f.tag)) PC.f.tag = '';
-  const drive = PC.src === 'drive';
+  const drive = PC.src === 'drive' || PC.src === 'fav';
   $('pcFilters').hidden = drive;
   if (drive) {
     if (typeof driveConnected === 'function' && driveConnected()) { driveRenderRows(); return; }   // the pieces kept in Google Drive (drive.js)
@@ -124,7 +124,7 @@ $('pcFilters').addEventListener('click', e => {
 });
 $('pcSearch').addEventListener('input', () => { PC.q = $('pcSearch').value; PC.shown = PC_PAGE; pcRenderHome(); });
 $('pcTypes').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return; PC.type = b.dataset.k; PC.shown = PC_PAGE; pcRenderHome(); });
-$('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; if (b.dataset.s === 'device') { pcPop(false); $('ppFile').click(); return; } PC.src = 'drive'; PC.shown = PC_PAGE; pcRenderHome(); });   // This device = the file picker, one tap; the pieces themselves live in Google Drive
+$('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; if (b.dataset.s === 'device') { pcPop(false); $('ppFile').click(); return; } PC.src = b.dataset.s === 'fav' ? 'fav' : 'drive'; PC.shown = PC_PAGE; pcRenderHome(); });   // This device = the file picker, one tap; the pieces themselves live in Google Drive
 // ----- Add pieces: one drop zone; what can be done with the input depends on its type -----
 async function pcAddFiles(files) {
   pcMsg('');

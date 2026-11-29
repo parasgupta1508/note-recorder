@@ -92,19 +92,24 @@ function driveRenderSel() {
   if (!DRV.songs) DRV.songs = [];
   pcRenderHome();
 }
+// Favourites: the Drive files the player hearted (by file id), kept on this device.
+const DRV_FAV = new Set((() => { try { return JSON.parse(localStorage.getItem('tuner-drive-fav-v1')) || []; } catch { return []; } })());
+const driveFavSave = () => { try { localStorage.setItem('tuner-drive-fav-v1', JSON.stringify([...DRV_FAV])); } catch {} };
 function driveRenderRows() {
   $('pcFilters').innerHTML = '';
   const q = PC.q.trim().toLowerCase(), rows = [];
   DRV.songs.forEach((S, i) => S.vers.forEach((V, j) => {
     if ((V.inst && PC.flt && V.inst !== PC.flt) || (q && !S.song.toLowerCase().includes(q)) || (PC.type && PC.type !== (V.xml ? 'score' : 'midi'))) return;
     const small = [V.label, V.by ? 'added by ' + V.by : '', V.xml ? '' : 'listen only'].filter(Boolean).join(' · ') || 'Google Drive';
-    rows.push(`<div class="pc-item"><div><b>${pcEsc(S.song)}</b><small><span class="pc-typ">${V.xml ? 'Score' : 'MIDI'}</span>${pcEsc(small)}</small></div><div class="pc-acts"><button type="button" class="sec" data-dl="${i}|${j}">${V.mid ? '▶ Listen' : '▶ Hear'}</button>${V.xml ? `<button type="button" class="sec" data-dp="${i}|${j}">Practise</button>` : ''}</div></div>`);
+    const fid = (V.xml || V.mid).id, fav = DRV_FAV.has(fid); if (PC.src === 'fav' && !fav) return;
+    rows.push(`<div class="pc-item"><div><b>${pcEsc(S.song)}</b><small><span class="pc-typ">${V.xml ? 'Score' : 'MIDI'}</span>${pcEsc(small)}</small></div><div class="pc-acts"><button type="button" class="pc-ic${fav ? ' on' : ''}" data-dfav="${pcEsc(fid)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favourites' : 'Add to favourites'}" title="Favourite">${fav ? '♥' : '♡'}</button>${V.xml ? `<button type="button" class="sec" data-dp="${i}|${j}">Practise</button>` : `<button type="button" class="sec" data-dl="${i}|${j}">▶ Hear</button>`}</div></div>`);
   }));
   $('pcCount').textContent = rows.length ? `${rows.length} piece${rows.length === 1 ? '' : 's'}` : '';
   const more = rows.length - PC.shown;
-  $('pcList').innerHTML = rows.length ? rows.slice(0, PC.shown).join('') + (more > 0 ? `<button type="button" class="sec pc-more" data-more>Show more (${more} more)</button>` : '') : '<div class="home-card"><b>Nothing in your Google Drive' + (PC.flt || PC.type || q ? ' for this choice' : ' yet') + '</b><p class="mut">Add pieces on the Add pieces screen and save them to Google Drive.</p></div>';
+  $('pcList').innerHTML = rows.length ? rows.slice(0, PC.shown).join('') + (more > 0 ? `<button type="button" class="sec pc-more" data-more>Show more (${more} more)</button>` : '') : '<div class="home-card"><b>' + (PC.src === 'fav' && !PC.flt && !PC.type && !q ? 'No favourites yet</b><p class="mut">Tap the heart on a piece to keep it here.</p></div>' : 'Nothing in your Google Drive' + (PC.flt || PC.type || q ? ' for this choice' : ' yet') + '</b><p class="mut">Add pieces on the Add pieces screen and save them to Google Drive.</p></div>');
 }
 $('pcList').addEventListener('click', e => {
+  const hb = e.target.closest('[data-dfav]'); if (hb) { const id = hb.dataset.dfav; DRV_FAV.has(id) ? DRV_FAV.delete(id) : DRV_FAV.add(id); driveFavSave(); driveRenderRows(); return; }
   const l = e.target.closest('[data-dl]'), p = e.target.closest('[data-dp]'), x = l || p; if (!x) return;
   const [i, j] = (l ? l.dataset.dl : p.dataset.dp).split('|'), S = DRV.songs[+i], V = S && S.vers[+j]; if (!V) return;
   DRV.cur = { S, V }; driveGo(!!l);
