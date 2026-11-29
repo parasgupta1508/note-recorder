@@ -47,32 +47,16 @@
 <!-- ============ PIECES ============ -->
 <section id="tab-pieces" class="panel stack hide" role="tabpanel" aria-labelledby="nav-pieces">
   <div id="pcAddView" class="stack">
-    <h2 class="pg-h">Add pieces</h2><p class="hint2">This is the only place pieces are added, to Google Drive or to this device. To practise one, open <b>Piece practice</b>.</p>
-    <ol class="pc-steps" aria-label="Steps"><li id="pcS1" class="on" aria-current="step">Add</li><li id="pcS2">Check</li><li id="pcS3">Saved</li></ol>
-    <div class="pc-card">
-      <div class="seg" id="pcDest" hidden><button type="button" data-d="device">This device</button><button type="button" data-d="drive">Google Drive</button></div>
-      <p class="hint2" id="pcDestNote"></p>
-      <div class="pv-row"><span>Instrument</span><div class="seg pc-inst" id="pcInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div></div>
-    </div>
+    <h2 class="pg-h">Add pieces</h2>
     <div class="pc-card">
       <div id="pcDrop" class="pc-drop" tabindex="0" role="button" aria-label="Drop a file here, or press Enter to choose one">
-        <b>Drop sheet music or a MIDI file here</b><span class="mut">MusicXML (.mxl, .musicxml, .xml) or MIDI (.mid). Audio, video and PDF are not read yet.</span>
-        <button type="button" id="pcUpload">Choose files</button>
-        <input type="file" id="pcFile" class="hide" multiple accept=".mid,.midi,.musicxml,.xml,.mxl,.pdf,audio/*,video/*" aria-label="Choose files">
+        <b>Drop a file here</b><span class="mut">MusicXML, MIDI, audio, or paste a YouTube link below</span>
+        <button type="button" id="pcUpload">Choose a file</button>
+        <input type="file" id="pcFile" class="hide" multiple accept=".mid,.midi,.musicxml,.xml,.mxl,audio/*" aria-label="Choose files">
       </div>
-      <label class="pc-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><input id="pcLink" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link (YouTube): coming soon" aria-label="Paste a link"></label>
+      <label class="pc-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><input id="pcLink" type="url" inputmode="url" autocomplete="off" placeholder="Paste a YouTube link" aria-label="Paste a YouTube link"></label>
     </div>
-    <button type="button" id="pcRec" class="pc-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span><b>Record audio</b><small>Coming soon: play into your microphone</small></span><i aria-hidden="true">›</i></button>
-    <div id="pcDetect" role="status"></div>
     <div id="pcQueue" class="stack"></div>
-    <div class="stack hide" id="pcSaveRow"><label class="field" id="pcCatWrap"><span>Category</span><input id="pcCat" value="My imports" maxlength="60" list="pcCatList" autocomplete="off"><datalist id="pcCatList"></datalist></label><div class="row"><button type="button" id="pcSaveAll">Save to my pieces</button></div></div>
-    <details class="more"><summary>Import many (this device only)</summary>
-      <div class="stack">
-        <p class="mut">A folder such as Violin / Mozart / Volume 1 with MIDI or MusicXML files becomes categories automatically.</p>
-        <div class="row"><button type="button" id="pcDirBtn" class="sec">Import a folder</button><button type="button" id="pcZipBtn" class="sec">Import a .zip</button></div>
-        <input type="file" id="pcPackDir" class="hide" webkitdirectory multiple aria-label="Choose a folder"><input type="file" id="pcPackZip" class="hide" accept=".zip,application/zip" aria-label="Choose a zip">
-        <div id="pcPacks"></div></div>
-    </details>
   </div>
   <p id="pcMsg" class="hint2" role="status"></p>
 </section>
