@@ -137,5 +137,10 @@
 .pz-empty{display:none;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:40px 16px;margin-top:8px;border:1px dashed var(--line);border-radius:14px;color:var(--mut)} .pz-empty b{color:var(--fg,inherit);font-size:16px}
 #pzPlayer.pp-pick .pz-empty{display:flex}
 
-/* the command bar (Start practice, Hear, Stop, Options) is the top row, as in the Scale drills; the piece picker sits under it */
-#pzPlayer .pl-cmd{order:-2} #pzPlayer .pl-head{order:-1}
+/* row 1: Start practice, Hear, Stop and the display buttons (shared bar); row 2: Select piece, search and Options. Wraps cleanly on a phone. */
+.pz-pick #pzSetBtn{order:2;flex:0 1 auto;min-width:0;max-width:100%;min-height:44px;padding:4px 14px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:620px){.pz-pick #pzQuick{order:3;flex:1 1 100%} .pz-pick #ppChange{flex:0 0 auto} .pz-pick #pzSetBtn{flex:1 1 0}}
+@media (max-width:620px){
+  #pzPlayer .pl-cmd .pl-btns{flex:1 1 100%} #pzPlayer .pl-cmd .pl-btns button{flex:1 1 0;min-width:0;padding:6px 4px;font-size:13px;white-space:nowrap}
+  #pzPlayer .pl-cmd .pl-sp{display:none} #pzPlayer #pzResBtn{margin-left:auto}
+}

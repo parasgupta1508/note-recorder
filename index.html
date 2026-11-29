@@ -84,26 +84,25 @@
     <div class="stack">
       <div class="player" id="pzPlayer">
         <!-- one slim line with the piece; then the command bar (the same bar and display chrome as the Scale drills, js/app/player-chrome.js) and the display -->
-        <div class="pl-head">
-          <div class="pz-pick"><button type="button" id="ppChange" aria-haspopup="dialog" title="Choose a piece from Google Drive or from this device">🎼 Select piece ▾</button><input id="pzQuick" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off"></div>
-          <div class="pl-id pz-id"><b id="ppTitle"></b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
-        </div>
-        <input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
-        <div class="hint2" id="ppMsg" role="status" aria-live="polite"></div>
-        <div id="ppLoaded" hidden>
-          <div id="ppParts" class="pp-parts" role="radiogroup" aria-label="Available parts" hidden></div>
-        </div>
         <div class="pl-cmd">
           <div class="pl-btns">
             <button id="pzStart" type="button" disabled>Start practice</button>
             <button id="pzDemo" class="sec" type="button" disabled>▶ Hear</button>
             <button id="pzStop" class="sec" type="button" disabled>Stop</button>
           </div>
-          <button id="pzSetBtn" class="sec pl-set" type="button" aria-expanded="false" aria-controls="pzSetPop" title="Instrument, tempo, bars, practice mode and more">⚙ <span id="ppOptSum" class="pl-chip">Options</span><span class="pl-bpmtxt" id="pzSetBpm"></span> ▾</button>
+          <div class="vis-bar" data-chrome="pz" data-eng="1" data-show="Piece notes"></div>
           <span class="pl-sp"></span>
           <span id="pzTime" class="pl-time">0:00 / 0:00</span>
           <button id="pzResBtn" class="sec" type="button" aria-expanded="false" aria-controls="pzResult" title="Show or hide the result of the last run" disabled>Result</button>
-          <div class="vis-bar" data-chrome="pz" data-eng="1" data-show="Piece notes"></div>
+        </div>
+        <div class="pl-head">
+          <div class="pz-pick"><button type="button" id="ppChange" aria-haspopup="dialog" title="Choose a piece from Google Drive or from this device">🎼 Select piece ▾</button><input id="pzQuick" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off"><button id="pzSetBtn" class="sec pl-set" type="button" aria-expanded="false" aria-controls="pzSetPop" title="Instrument, tempo, bars, practice mode and more">⚙ <span id="ppOptSum" class="pl-chip">Options</span><span class="pl-bpmtxt" id="pzSetBpm"></span> ▾</button></div>
+          <div class="pl-id pz-id"><b id="ppTitle"></b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
+        </div>
+        <input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
+        <div class="hint2" id="ppMsg" role="status" aria-live="polite"></div>
+        <div id="ppLoaded" hidden>
+          <div id="ppParts" class="pp-parts" role="radiogroup" aria-label="Available parts" hidden></div>
         </div>
         <div id="pzSetPop" class="pl-pop" hidden>
           <div class="pl-tools">
