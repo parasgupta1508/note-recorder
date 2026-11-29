@@ -161,16 +161,17 @@ const plUsable = p => !p.generator && p.source === 'musicxml' && Array.isArray(p
 // A Pieces-library piece -> opened here. Returns false when it cannot be practised with scoring (the Pieces screen then opens it as before).
 function ppOpenLibPiece(id) {
   const p = (typeof PC !== 'undefined' ? PC.lib : []).find(x => x.id === id); if (!p || !plUsable(p)) return false;
-  showTab('piece');
+  showTab('piece'); pcPop(false);
   ppLoadParsed({ title: p.title, parts: p.parts, bpm: p.bpm || 80, timeSig: p.timeSig || [4, 4], key: p.key || { fifths: 0, minor: false } }, p.title, 'mine', p.xml || '');
   ppBusy(''); return true;
 }
 // The open screen and the player are two views of this tab.
 function ppShowLib(show) { $('pzLib').hidden = !show; $('pzPlayer').hidden = show; if (show) $('pzLibBack').hidden = !PP.parsed; else ppBusy(''); }
-function ppEnter() { ppInstallBuiltins(); peUi(); }   // the screen was opened
+function ppEnter() { ppInstallBuiltins(); peUi(); if (!PP.parsed && typeof pcView === 'function' && $('pcPop').classList.contains('hide') && !ppEnter.shown) { ppEnter.shown = 1; pcView('home'); } }   // the first visit with no piece chosen opens the chooser   // the screen was opened
 $('pzLibBack').onclick = () => ppShowLib(false);
-$('ppChange').onclick = () => { if (PE.running || PE.demo >= 0) peStop(); showTab('pieces'); };   // back to the Pieces screen, where pieces are chosen
-$('pzLibPieces').onclick = () => showTab('pieces');
+$('ppChange').onclick = () => { if (PE.running || PE.demo >= 0) peStop(); pcView('home'); };   // the chooser
+$('pzLibPieces').onclick = () => pcView('home');
+$('pcPopFile').onclick = () => { pcPop(false); $('ppFile').click(); };
 
 // ----- Save to my pieces: the opened score goes into the Pieces library on this device (IndexedDB), filed under its composer or folder, and then works offline -----
 const ppFolders = path => path.split('/').slice(0, -1).filter(x => x !== '_' && x.toLowerCase() !== 'scores').map(x => x.replace(/_/g, ' ')).slice(0, 2);   // "scores/Haydn,_Joseph/Quartet/x.mxl" -> [Haydn, Joseph; Quartet]
@@ -217,7 +218,7 @@ async function ppInstallBuiltins() {
 
 // ----- a file from this device: the button is on the Pieces screen ("Practise a file from this device"); the file opens here, and can then be saved with Save to my pieces -----
 $('pcPractiseFile').onclick = () => $('ppFile').click();
-$('ppFile').onchange = async () => { const f = $('ppFile').files[0]; $('ppFile').value = ''; const ok = await ppOpenFile(f); showTab('piece'); if (!ok) ppShowLib(true); };   // a refused file: the reason is shown on the open screen
+$('ppFile').onchange = async () => { const f = $('ppFile').files[0]; $('ppFile').value = ''; const ok = await ppOpenFile(f); showTab('piece'); pcPop(false); if (!ok) ppShowLib(true); };   // a refused file: the reason is shown on the open screen
 
 // ================= the other parts, as sound =================
 // While a piece runs in Tempo mode (or "Hear piece"), the parts the player is not playing are played by the app's own synth, scheduled just ahead on the audio clock.

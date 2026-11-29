@@ -68,9 +68,9 @@
 .staffbox .nh.cur.pend .flag{stroke:#fff} .staffbox .nh.cur.pend .dotn{fill:#fff}
 
 /* ---------- the main menu has six items (Scale drills, Pieces, Free record, Tuner, Progress, Settings) (app.css counted five columns) ---------- */
-.tabs{grid-template-columns:repeat(6,1fr)}
-@media (max-width:719px){.tabs button{font-size:11px;padding:6px 0}} @media (max-width:380px){.tabs button{font-size:10px}}
-@media (min-width:720px){.tabs{grid-template-columns:repeat(6,auto)} .tabs button{padding:8px 11px;font-size:13px;gap:6px}}
+.tabs{grid-template-columns:repeat(7,1fr)}
+@media (max-width:719px){.tabs button{font-size:10px;padding:6px 0}} @media (max-width:380px){.tabs button{font-size:9px}}
+@media (min-width:720px){.tabs{grid-template-columns:repeat(7,auto)} .tabs button{padding:8px 11px;font-size:13px;gap:6px}}
 @media (min-width:1000px){.tabs button{font-size:14px;padding:8px 15px;gap:8px}}
 
 /* ---------- Open a piece (the library view) and Settings > Piece libraries ---------- */
@@ -124,3 +124,11 @@
 
 /* Pieces: the two sections (Practise / Add pieces) and the source switch */
 .pc-tabs{display:flex;margin-bottom:6px}.pc-tabs button{flex:1}.pc-src{margin-left:auto}.pv-row .seg{flex-wrap:wrap}
+
+/* ---------- the piece chooser pop-up (Piece practice > Choose a piece) ---------- */
+#pcPop{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:12px;background:rgba(5,7,12,.82);overflow:auto}
+#pcPop.hide{display:none}
+.pc-pop{width:100%;max-width:700px;margin:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.pc-pop-h{display:flex;align-items:center;justify-content:space-between;gap:10px} .pc-pop-h h2{margin:0;font-size:20px}
+#pcPop #pcList{max-height:52vh;overflow:auto} #pcPop .pc-top{align-items:center}
+.pc-typ{display:inline-block;font-size:11px;font-weight:650;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin-right:6px}

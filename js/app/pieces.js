@@ -3,22 +3,26 @@
 // recognised and explained, and wait for the importers of the next phase. Pieces live only on this device (IndexedDB, see library-db.js), never in the code.
 // The pure logic is in js/core/piece.js, musicxml.js and library.js. The piece view (listen, loop, transpose) is in piece-view.js. Part of the app: shared scope.
 
-const PC = { lib: [], packs: [], src: 'device', dest: '', inst: 'violin', path: [], q: '', f: {}, adding: [], tagOpen: null };
+const PC = { lib: [], packs: [], src: 'device', type: '', dest: '', inst: 'violin', path: [], q: '', f: {}, adding: [], tagOpen: null };
 const pcEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pcMin = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const pcInfo = p => { const n = pieceNotes(p); return `${n.length} notes · ${pcMin(pieceSeconds(p))}${p.bpm ? ' · ' + Math.round(p.bpm) + ' BPM' : ''}${p.timeSig ? ' · ' + p.timeSig.join('/') : ''}`; };
 async function pcInflate(b) { const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(b); w.close(); return new Uint8Array(await new Response(ds.readable).arrayBuffer()); }
 const pcInstKey = () => 'tuner-libinst-' + (profile || '');
-const pcMsg = (t, cls) => { $('pcMsg').textContent = t; $('pcMsg').className = 'hint2 ' + (cls || ''); };
+const pcMsg = (t, cls) => { for (const id of ['pcMsg', 'pcMsg2']) { const e = $(id); if (e) { e.textContent = t; e.className = 'hint2 ' + (cls || ''); } } };   // one line on the Add pieces screen, one in the chooser
 
-// ----- views: home (library), add, piece -----
+// ----- views: the chooser pop-up (home = the list, piece = one piece's own page) on Piece practice, and the Add pieces screen -----
+const pcPop = on => { $('pcPop').classList.toggle('hide', !on); document.body.style.overflow = on ? 'hidden' : ''; };
 function pcView(v) {
-  for (const [k, id] of [['home', 'pcHome'], ['add', 'pcAddView'], ['piece', 'pcPiece']]) $(id).classList.toggle('hide', v !== k);
-  $('pcTabs').classList.toggle('hide', v === 'piece');   // the two sections; a piece's own page has its back button
-  for (const b of $('pcTabs').children) { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-  if (v === 'home') pcRenderHome(); else if (v === 'add') { pcSteps(1); pcSyncInst(); pcRenderDest(); }
-  scrollTo(0, 0);
+  if (v === 'add') { pcPop(false); if (tab !== 'pieces') showTab('pieces'); pcSteps(1); pcSyncInst(); pcRenderDest(); scrollTo(0, 0); return; }
+  if (tab !== 'piece') showTab('piece');
+  pcPop(true);
+  $('pcHome').classList.toggle('hide', v !== 'home'); $('pcPiece').classList.toggle('hide', v !== 'piece');
+  if (v === 'home') pcRenderHome();
 }
+$('pcPopX').onclick = () => pcPop(false);
+$('pcPop').addEventListener('click', e => { if (e.target === $('pcPop')) pcPop(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pcPop').classList.contains('hide')) pcPop(false); });
 function pcSteps(n) { [1, 2, 3].forEach(i => { const li = $('pcS' + i); li.classList.toggle('on', i <= n); if (i === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); }); }
 
 // ----- the library -----
@@ -57,10 +61,12 @@ function pcRenderFilters() {
 function pcRenderHome() {
   for (const x of $('pcLibInst').children) { const on = x.dataset.i === PC.inst; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   for (const x of $('pcSrc').children) { const on = x.dataset.s === PC.src; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  for (const x of $('pcTypes').children) { const on = (x.dataset.k || '') === PC.type; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  $('pcFilters').hidden = PC.src === 'drive';
   if (PC.src === 'drive' && typeof driveConnected === 'function' && driveConnected()) { driveRenderRows(); return; }   // the pieces kept in Google Drive (drive.js)
   if (PC.f.tag && !PCTAGS.includes(PC.f.tag)) PC.f.tag = '';
   pcRenderFilters();
-  const all = pcAllFor(PC.inst), q = PC.q.trim(), active = Object.keys(PC.f).filter(k => PC.f[k]);
+  const all = pcAllFor(PC.inst).filter(x => !PC.type || pcTypeOf(x) === PC.type), q = PC.q.trim(), active = Object.keys(PC.f).filter(k => PC.f[k]);
   // A filter (Built-in, Scales, Pieces, Favourites, a tag) keeps the folder view: the tree is built from the matching pieces only, so you still choose folder by folder.
   // Only typing in the search box turns the list flat. Scales alone starts inside the "Scales and arpeggios" folder, as before.
   const onlyScales = !q && active.length === 1 && PC.f.scales, searching = !!q, base = onlyScales ? [LIB_SCALES_CAT] : [], tree = buildTree(active.length ? searchPieces(all, '', PC.f) : all, PC.inst);
@@ -80,13 +86,15 @@ function pcRenderHome() {
   $('pcPacks').innerHTML = PC.packs.length ? PC.packs.map(p => `<div class="pc-item"><div><b>${pcEsc(p.name)}</b><small>${p.itemCount} pieces</small></div><button type="button" class="sec" data-rmpack="${pcEsc(p.id)}">Remove pack</button></div>`).join('') : '';
 }
 // A row: title and where it is filed; the favourite heart, the tag button and Practise. (No Listen on built-in and MusicXML pieces: Piece practice has Hear piece, the Scale drills Hear scale.)
+const pcTypeOf = p => p.generator ? 'scale' : p.source === 'midi' ? 'midi' : 'score';
+const PC_TYPE_NAME = { score: 'Score', midi: 'MIDI', scale: 'Scale' };
 const pcRow = p => {
   const listen = p.builtin || (typeof plUsable === 'function' && plUsable(p)) ? '' : `<button type="button" data-listen="${pcEsc(p.id)}">Listen</button>`, tags = (p.tags || []).map(t => ` · #${pcEsc(t)}`).join('');
   const menu = PC.tagOpen === p.id ? `<div class="pc-tagmenu">${PCTAGS.length ? PCTAGS.map(t => `<label class="check"><input type="checkbox" data-tg="${pcEsc(p.id)}" data-tag="${pcEsc(t)}"${(p.tags || []).includes(t) ? ' checked' : ''}> <span>#${pcEsc(t)}</span></label>`).join('') : '<span class="mut">No tags yet.</span>'} <button type="button" class="lnk" data-settags>${PCTAGS.length ? 'Manage tags' : 'Add tags in Settings'}</button></div>` : '';
-  return `<div class="pc-item"><div><b>${pcEsc(p.title)}</b><small>${pcEsc((p.categoryPath || []).join(' › '))}${p.generator ? '' : ' · ' + pcEsc(p.verified || p.exact ? 'Verified' : 'Draft')}${tags}</small></div><div class="pc-acts">${listen}`
+  return `<div class="pc-item"><div><b>${pcEsc(p.title)}</b><small><span class="pc-typ">${PC_TYPE_NAME[pcTypeOf(p)]}</span>${pcEsc((p.categoryPath || []).join(' › '))}${p.generator ? '' : ' · ' + pcEsc(p.verified || p.exact ? 'Verified' : 'Draft')}${tags}</small></div><div class="pc-acts">${listen}`
     + `<button type="button" class="pc-ic${p.favourite ? ' on' : ''}" data-fav="${pcEsc(p.id)}" aria-pressed="${!!p.favourite}" aria-label="${p.favourite ? 'Remove from favourites' : 'Add to favourites'}" title="Favourite">${p.favourite ? '♥' : '♡'}</button>`
     + `<button type="button" class="pc-ic${(p.tags || []).length || PC.tagOpen === p.id ? ' on' : ''}" data-tag="${pcEsc(p.id)}" aria-expanded="${PC.tagOpen === p.id}" aria-label="Tags" title="Tags">🏷</button>`
-    + `<button type="button" class="sec" data-practise="${pcEsc(p.id)}">Practise</button></div>${menu}</div>`;
+    + `<button type="button" class="sec" data-practise="${pcEsc(p.id)}">${pcTypeOf(p) === 'midi' ? 'Play along' : 'Practise'}</button></div>${menu}</div>`;
 };
 // A generated scale or arpeggio is practised in the Scale drills (which score it and play it), set to that instrument, root, type and span. Returns false for any other piece.
 function pcPractiseScale(id) {
@@ -100,7 +108,7 @@ function pcPractiseScale(id) {
 $('pcList').addEventListener('click', e => {
   const fv = e.target.closest('[data-fav]'); if (fv) { const p = pcFind(fv.dataset.fav); if (p) { pcToggleFav(p); pcRenderHome(); } return; }
   const tg = e.target.closest('button[data-tag]'); if (tg) { PC.tagOpen = PC.tagOpen === tg.dataset.tag ? null : tg.dataset.tag; pcRenderHome(); return; }
-  if (e.target.closest('[data-settags]')) { showTab('settings'); if (typeof setLay !== 'undefined' && setLay !== 'classic') { setCur = 'piecetags'; renderSet(); } scrollTo(0, 0); return; }
+  if (e.target.closest('[data-settags]')) { pcPop(false); showTab('settings'); if (typeof setLay !== 'undefined' && setLay !== 'classic') { setCur = 'piecetags'; renderSet(); } scrollTo(0, 0); return; }
   const f = e.target.closest('[data-folder]'); if (f) { PC.path.push(f.dataset.folder); pcRenderHome(); return; }
   const l = e.target.closest('[data-listen]'), pr = e.target.closest('[data-practise]');
   if (l) pvOpen(l.dataset.listen, true); else if (pr) { if (pcPractiseScale(pr.dataset.practise)) return; if (typeof ppOpenLibPiece === 'function' && ppOpenLibPiece(pr.dataset.practise)) return; pvOpen(pr.dataset.practise, false); }   // a MusicXML piece is practised with scoring in Piece practice
@@ -115,7 +123,7 @@ $('pcFilters').addEventListener('click', e => {
   PC.path = []; pcRenderHome();   // every filter starts again at the top folder
 });
 $('pcSearch').addEventListener('input', () => { PC.q = $('pcSearch').value; pcRenderHome(); });
-$('pcTabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { pcView(b.dataset.v); pcMsg(''); } });
+$('pcTypes').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return; PC.type = b.dataset.k; PC.path = []; pcRenderHome(); });
 $('pcSrc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; PC.src = b.dataset.s; PC.path = []; pcRenderHome(); });
 // Where a new piece is saved: Google Drive when it is connected (unless the player chose this device), otherwise this device.
 const pcDest = () => PC.dest === 'device' || typeof driveConnected !== 'function' || !driveConnected() ? 'device' : 'drive';

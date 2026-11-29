@@ -98,9 +98,9 @@ function driveRenderRows() {
   $('pcFilters').innerHTML = ''; $('pcCrumb').innerHTML = '';
   const q = PC.q.trim().toLowerCase(), rows = [];
   DRV.songs.forEach((S, i) => S.vers.forEach((V, j) => {
-    if ((V.inst && V.inst !== PC.inst) || (q && !S.song.toLowerCase().includes(q))) return;
+    if ((V.inst && V.inst !== PC.inst) || (q && !S.song.toLowerCase().includes(q)) || (PC.type && PC.type !== (V.xml ? 'score' : 'midi'))) return;
     const small = [V.label, V.by ? 'added by ' + V.by : '', V.xml ? '' : 'listen only'].filter(Boolean).join(' · ') || 'Google Drive';
-    rows.push(`<div class="pc-item"><div><b>${pcEsc(S.song)}</b><small>${pcEsc(small)}</small></div><div class="pc-acts"><button type="button" class="sec" data-dl="${i}|${j}">${V.mid ? '▶ Listen' : '▶ Hear'}</button>${V.xml ? `<button type="button" class="sec" data-dp="${i}|${j}">Practise</button>` : ''}</div></div>`);
+    rows.push(`<div class="pc-item"><div><b>${pcEsc(S.song)}</b><small><span class="pc-typ">${V.xml ? 'Score' : 'MIDI'}</span>${pcEsc(small)}</small></div><div class="pc-acts"><button type="button" class="sec" data-dl="${i}|${j}">${V.mid ? '▶ Listen' : '▶ Hear'}</button>${V.xml ? `<button type="button" class="sec" data-dp="${i}|${j}">Practise</button>` : ''}</div></div>`);
   }));
   $('pcList').innerHTML = rows.length ? rows.join('') : '<div class="home-card"><b>Nothing in your Google Drive for this instrument yet</b><p class="mut">Open the “Add pieces” tab and save to Google Drive.</p></div>';
 }
@@ -117,10 +117,10 @@ async function driveGo(listen) {
   pcMsg('Opening “' + f.name + '” from Google Drive…');
   try {
     const bytes = await driveBytes(f), inst = driveInst(V.name) || driveInst(c.S.song) || PC.inst;
-    if (!listen) { pcMsg(''); const ok = await ppOpenBytes(bytes, f.name, 'file'); showTab('piece'); if (!ok) ppShowLib(true); return; }
+    if (!listen) { pcMsg(''); const ok = await ppOpenBytes(bytes, f.name, 'file'); showTab('piece'); if (!ok) ppShowLib(true); else pcPop(false); return; }
     const opt = { name: f.name, instrument: inst }, p = DRV_MIDI.test(f.name) ? pieceFromMidi(bytes, opt) : pieceFromMusicXml(/\.mxl$/i.test(f.name) ? await mxlToXml(bytes, pcInflate) : new TextDecoder().decode(bytes), opt);
     Object.assign(p, { id: 'drive:' + f.id, title: cleanTitle(c.S.song + (V.name !== 'Score' ? ' — ' + V.name : ''), 'Untitled'), categoryPath: ['Google Drive'], instrument: inst, builtin: false, favourite: false, verified: true, pack: null });
-    PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pcMsg(''); pvOpen(p.id, true);
+    PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pcMsg(''); pvOpen(p.id, true);   // the piece's own page opens inside the chooser
   } catch (e) { pcMsg('Could not open it from Google Drive: ' + (e.message || e), 'bad-t'); }
 }
 

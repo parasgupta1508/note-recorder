@@ -34,7 +34,8 @@
 <div class="wrap">
 <div class="tabs-wrap"><nav class="tabs" id="mainTabs" role="tablist" aria-label="Main">
   <button type="button" role="tab" id="nav-scale" data-tab="scale" aria-controls="tab-scale" aria-selected="true" tabindex="0" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h4v-4h4v-4h4V6h4"/></svg>Scale drills</button>
-  <button type="button" role="tab" id="nav-pieces" data-tab="pieces" aria-controls="tab-pieces" aria-selected="false" tabindex="-1" class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Pieces</button>
+  <button type="button" role="tab" id="nav-piece" data-tab="piece" aria-controls="tab-piece" aria-selected="false" tabindex="-1" class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Piece practice</button>
+  <button type="button" role="tab" id="nav-pieces" data-tab="pieces" aria-controls="tab-pieces" aria-selected="false" tabindex="-1" class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add pieces</button>
   <button type="button" role="tab" id="nav-rec" data-tab="rec" aria-controls="tab-rec" aria-selected="false" tabindex="-1" class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Free record</button>
   <button type="button" role="tab" id="nav-tuner" data-tab="tuner" aria-controls="tab-tuner" aria-selected="false" tabindex="-1" class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></svg>Tuner</button>
   <button type="button" role="tab" id="nav-analysis" data-tab="analysis" aria-controls="tab-analysis" aria-selected="false" tabindex="-1" class=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
@@ -45,20 +46,8 @@
 
 <!-- ============ PIECES ============ -->
 <section id="tab-pieces" class="panel stack hide" role="tabpanel" aria-labelledby="nav-pieces">
-  <div id="pcTabs" class="seg pc-tabs" role="group" aria-label="Pieces sections"><button type="button" id="pcTabHome" data-v="home" class="on">Practise</button><button type="button" id="pcAdd" data-v="add">Add pieces</button></div>
-  <div id="pcHome" class="stack">
-    <h2 class="pg-h">Practise a piece</h2>
-    <div class="pc-top">
-      <div class="seg pc-inst" id="pcLibInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div>
-      <div class="seg pc-src" id="pcSrc" role="group" aria-label="Where the pieces are kept"><button type="button" data-s="device" class="on">On this device</button><button type="button" data-s="drive" hidden>Google Drive</button></div>
-    </div>
-    <input id="pcSearch" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off">
-    <div class="pc-filters" id="pcFilters" role="group" aria-label="Filters"></div>
-    <div id="pcCrumb" class="pc-crumb"></div>
-    <div id="pcList"></div>
-  </div>
-  <div id="pcAddView" class="stack hide">
-    <h2 class="pg-h">Add pieces</h2>
+  <div id="pcAddView" class="stack">
+    <h2 class="pg-h">Add pieces</h2><p class="hint2">This is the only place pieces are added, to Google Drive or to this device. To practise one, open <b>Piece practice</b>.</p>
     <ol class="pc-steps" aria-label="Steps"><li id="pcS1" class="on" aria-current="step">Add</li><li id="pcS2">Check</li><li id="pcS3">Saved</li></ol>
     <div class="pc-card">
       <div class="pv-row"><span>Save to</span><div class="seg" id="pcDest" role="group" aria-label="Where to save"><button type="button" data-d="device">This device</button><button type="button" data-d="drive">Google Drive</button></div></div>
@@ -77,40 +66,19 @@
     <div id="pcDetect" role="status"></div>
     <div id="pcQueue" class="stack"></div>
     <div class="stack hide" id="pcSaveRow"><label class="field" id="pcCatWrap"><span>Category</span><input id="pcCat" value="My imports" maxlength="60" list="pcCatList" autocomplete="off"><datalist id="pcCatList"></datalist></label><div class="row"><button type="button" id="pcSaveAll">Save to my pieces</button></div></div>
-    <details class="more"><summary>More ways to add</summary>
-      <div class="stack"><p class="mut"><b>Practise without saving.</b> Open one MusicXML file now; it is not kept anywhere.</p>
-        <div class="row"><button type="button" id="pcPractiseFile" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it to the library" aria-label="Practise a file from this device">📁 Open file</button></div>
-        <input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
-        <p class="mut"><b>Import many (this device only).</b> A folder such as Violin / Mozart / Volume 1 with MIDI or MusicXML files becomes categories automatically.</p>
+    <details class="more"><summary>Import many (this device only)</summary>
+      <div class="stack">
+        <p class="mut">A folder such as Violin / Mozart / Volume 1 with MIDI or MusicXML files becomes categories automatically.</p>
         <div class="row"><button type="button" id="pcDirBtn" class="sec">Import a folder</button><button type="button" id="pcZipBtn" class="sec">Import a .zip</button></div>
         <input type="file" id="pcPackDir" class="hide" webkitdirectory multiple aria-label="Choose a folder"><input type="file" id="pcPackZip" class="hide" accept=".zip,application/zip" aria-label="Choose a zip">
         <div id="pcPacks"></div></div>
     </details>
   </div>
-  <div id="pcPiece" class="stack hide">
-    <div class="row"><button type="button" id="pvBack" class="sec">‹ Pieces</button></div>
-    <h2 class="pg-h" id="pvTitle"></h2><p class="mut" id="pvMeta"></p>
-    <div class="pc-card">
-      <label class="field" id="pvPartWrap"><span>Your part</span><select id="pvPart"></select></label>
-      <label class="pc-check hide" id="pvAccWrap"><input type="checkbox" id="pvAcc"> Play the other parts too</label>
-      <div class="pv-row"><span>Transpose</span><div class="row"><button type="button" id="pvDown" class="sec ic" aria-label="Down one semitone">－</button><b id="pvShift"></b><button type="button" id="pvUp" class="sec ic" aria-label="Up one semitone">＋</button><button type="button" id="pvFit" class="sec">Fit to my instrument</button></div></div>
-      <p id="pvRange" class="hint2"></p>
-    </div>
-    <div class="pc-card">
-      <div class="pv-bars"><label class="field"><span>From bar</span><input id="pvFrom" type="number" min="1" value="1" inputmode="numeric"></label><label class="field"><span>To bar</span><input id="pvTo" type="number" min="1" value="1" inputmode="numeric"></label></div>
-      <label class="pc-check"><input type="checkbox" id="pvLoop"> Loop these bars</label>
-      <label class="field"><span>Speed</span><select id="pvSpeed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select></label>
-      <p id="pvGrid" class="hint2"></p>
-    </div>
-    <div class="pv-actions"><button type="button" id="pvListen">▶ Listen</button><button type="button" id="pvRec" class="sec">Open in Free record</button></div>
-    <p class="hint2" id="pvNote">To get scored on this piece, use its Practise button on the Practise tab (MusicXML pieces). Here you can listen, loop the hard bars at a slow speed and play along. “Open in Free record” shows the notes as Sheet or Falling notes.</p>
-    <div class="row"><button type="button" id="pvFav" class="sec">♡ Favourite</button><button type="button" id="pvDel" class="sec">Delete</button></div>
-  </div>
   <p id="pcMsg" class="hint2" role="status"></p>
 </section>
 
 <!-- ============ PIECE PRACTICE ============ -->
-<section id="tab-piece" class="panel hide" role="tabpanel" aria-labelledby="nav-pieces">
+<section id="tab-piece" class="panel hide" role="tabpanel" aria-labelledby="nav-piece">
   <h2 class="pg-h">Piece practice</h2>
   <div class="sc-grid">
     <div class="stack">
@@ -121,15 +89,15 @@
           <div class="pl-tools"><button id="pzLibBack" class="sec" type="button" hidden>← Back to the piece</button></div>
         </div>
         <div class="pz-open">
-          <button id="pzLibPieces" type="button">🎼 Choose a piece in Pieces</button>
+          <button id="pzLibPieces" type="button">🎼 Choose a piece</button><button id="pcPractiseFile" type="button" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it anywhere">📁 Open from device</button><input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
         </div>
-        <div class="hint2">Pieces is where you choose: pick the instrument, search, and tap Practise. To practise a .mxl or .musicxml file from your device, use "Open file" (next to the instruments) there, or add it with + Add a piece.</div>
+        <div class="hint2"><b>Choose a piece</b> opens your list (Google Drive or this browser) with filters for the kind of file. <b>Open from device</b> practises a .mxl or .musicxml file straight from this device without saving it. New pieces are added under <b>Add pieces</b>.</div>
         <div class="hint2" id="ppMsg" role="status" aria-live="polite"></div>
       </div>
       <div class="player" id="pzPlayer">
         <!-- one slim line with the piece; then the command bar (the same bar and display chrome as the Scale drills, js/app/player-chrome.js) and the display -->
         <div class="pl-head">
-          <div class="pl-id pz-id"><button type="button" id="ppChange" class="sec mini" aria-label="Back to Pieces" title="Back to Pieces">←</button><b id="ppTitle"></b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
+          <div class="pl-id pz-id"><button type="button" id="ppChange" class="sec mini" aria-label="Choose another piece" title="Choose another piece">☰ Pieces</button><b id="ppTitle"></b><span id="ppBadge" class="pl-chip"></span><span id="pzVisTitle" hidden></span><button type="button" id="ppSave" class="sec mini" hidden aria-label="Save to my pieces">Save</button></div>
         </div>
         <div id="ppLoaded" hidden>
           <div id="ppParts" class="pp-parts" role="radiogroup" aria-label="Available parts" hidden></div>
@@ -547,6 +515,42 @@
     <button id="defaults" class="sec">Restore default settings</button></div>
   <p id="appVer" class="app-ver" aria-live="polite">Version …</p>
 </section>
+  <div id="pcPop" class="hide" role="dialog" aria-modal="true" aria-labelledby="pcPopT">
+    <div class="pc-pop">
+      <div class="pc-pop-h"><h2 id="pcPopT">Choose a piece</h2><button type="button" id="pcPopX" class="sec mini" aria-label="Close">✕</button></div>
+  <div id="pcHome" class="stack">
+    <div class="pc-top">
+      <div class="seg pc-inst" id="pcLibInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div>
+      <div class="seg pc-src" id="pcSrc" role="group" aria-label="Where the pieces are kept"><button type="button" data-s="device" class="on">Saved in this browser</button><button type="button" data-s="drive" hidden>Google Drive</button></div><button type="button" id="pcPopFile" class="sec" title="Practise a MusicXML file from this device now; it is not kept anywhere">📁 Open a file from this device</button>
+    </div>
+    <div class="pc-filters" id="pcTypes" role="group" aria-label="Kind of file"><button type="button" class="chip on" data-k="">All</button><button type="button" class="chip" data-k="score">Scores (MusicXML)</button><button type="button" class="chip" data-k="midi">MIDI</button><button type="button" class="chip" data-k="scale">Scales</button><button type="button" class="chip" disabled title="Audio recordings are not read yet">Audio (soon)</button></div>
+    <input id="pcSearch" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off">
+    <div class="pc-filters" id="pcFilters" role="group" aria-label="Filters"></div>
+    <div id="pcCrumb" class="pc-crumb"></div>
+    <div id="pcList"></div>
+  </div>
+  <div id="pcPiece" class="stack hide">
+    <div class="row"><button type="button" id="pvBack" class="sec">‹ Pieces</button></div>
+    <h2 class="pg-h" id="pvTitle"></h2><p class="mut" id="pvMeta"></p>
+    <div class="pc-card">
+      <label class="field" id="pvPartWrap"><span>Your part</span><select id="pvPart"></select></label>
+      <label class="pc-check hide" id="pvAccWrap"><input type="checkbox" id="pvAcc"> Play the other parts too</label>
+      <div class="pv-row"><span>Transpose</span><div class="row"><button type="button" id="pvDown" class="sec ic" aria-label="Down one semitone">－</button><b id="pvShift"></b><button type="button" id="pvUp" class="sec ic" aria-label="Up one semitone">＋</button><button type="button" id="pvFit" class="sec">Fit to my instrument</button></div></div>
+      <p id="pvRange" class="hint2"></p>
+    </div>
+    <div class="pc-card">
+      <div class="pv-bars"><label class="field"><span>From bar</span><input id="pvFrom" type="number" min="1" value="1" inputmode="numeric"></label><label class="field"><span>To bar</span><input id="pvTo" type="number" min="1" value="1" inputmode="numeric"></label></div>
+      <label class="pc-check"><input type="checkbox" id="pvLoop"> Loop these bars</label>
+      <label class="field"><span>Speed</span><select id="pvSpeed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select></label>
+      <p id="pvGrid" class="hint2"></p>
+    </div>
+    <div class="pv-actions"><button type="button" id="pvListen">▶ Listen</button><button type="button" id="pvRec" class="sec">Open in Free record</button></div>
+    <p class="hint2" id="pvNote">To get scored on this piece, use its Practise button on the Practise tab (MusicXML pieces). Here you can listen, loop the hard bars at a slow speed and play along. “Open in Free record” shows the notes as Sheet or Falling notes.</p>
+    <div class="row"><button type="button" id="pvFav" class="sec">♡ Favourite</button><button type="button" id="pvDel" class="sec">Delete</button></div>
+  </div>
+      <p id="pcMsg2" class="hint2" role="status"></p>
+    </div>
+  </div>
 </main>
 </div>
 
