@@ -117,3 +117,7 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 
 - Merge `js/app/scale-visual.js` and `js/app/piece-visual.js` into one renderer (neck, tab, roll, readout, highway are near-identical; the staff differs: grand staff, note lengths, hand positions). The command bar and display chrome are already shared (`player-chrome.js`). Guard it with `smoke-piece.js` and a screenshot of both screens.
 - [x] Piece practice result: octave slips named, notes cut short or held too long (bowed notes), "not played" caveat, and a per-note timing habit (`ppHabits`). Pieces only: the shared coach and the Scale drills are unchanged. Still to do for the Scale drills if wanted.
+
+## Google Drive (js/app/drive.js)
+- Built: optional Drive storage for pieces (Pieces dropdown) and per-player history.json. Needs the owner to create a Google OAuth Web client ID and paste it in Settings > Google Drive; not yet tested against real Drive.
+- To do: piece runs are not keyed by player (all synced under the current player); Drive pieces are not cached offline; settings (tags, favourites) are not synced.

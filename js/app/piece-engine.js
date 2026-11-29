@@ -263,6 +263,7 @@ function peSaveRun(rec) {
   if (window.stActive) return;   // the speaker test runs the real piece practice on a scratch player: its runs are not kept
   const all = peRuns(); all.push(rec);
   all.slice(0, Math.max(0, all.length - PE_KEEP_NOTES)).forEach(r => { r.notes = []; });
+  if (typeof driveRunSaved === 'function') driveRunSaved();   // Google Drive history sync (only when connected)
   try { localStorage.setItem(PE_RUNS_KEY, JSON.stringify(all.slice(-120))); } catch { try { all.forEach(r => { r.notes = []; }); localStorage.setItem(PE_RUNS_KEY, JSON.stringify(all.slice(-120))); } catch {} }   // storage full: keep the summaries
 }
 function peQueueRun() { PE.runPass = PE.pass; clearTimeout(PE.runTimer); if (!PE.hold) peFlushRun(); else PE.runTimer = setTimeout(() => { peFinalize(); peFlushRun(); }, 1500); }   // the last note is still being held

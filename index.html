@@ -49,7 +49,7 @@
     <h2 class="pg-h">Pieces</h2>
     <div class="pc-top">
       <div class="seg pc-inst" id="pcLibInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div>
-      <button type="button" id="pcPractiseFile" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it to the library" aria-label="Practise a file from this device">📁 Open file</button><input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
+      <button type="button" id="pcPractiseFile" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it to the library" aria-label="Practise a file from this device">📁 Open file</button><select id="drvSel" class="sec" hidden aria-label="Pieces in your Google Drive" title="Pieces in your Google Drive folder"></select><input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
     </div>
     <input id="pcSearch" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off">
     <div class="pc-filters" id="pcFilters" role="group" aria-label="Filters"></div>
@@ -470,6 +470,10 @@
     </div>
     <p class="hint2" id="sgNote" style="margin:8px 0 0"></p>
     <div class="row" style="margin-top:8px"><button type="button" class="sec" id="sgReset">Reset this instrument</button></div></div>
+  <div class="set-group" data-g="drive"><h3>Google Drive</h3><p>Keep your pieces in your own Google Drive and your practice history per player, so both follow you to any device. Without Drive, everything stays in this browser as before. Drive folder: <b>Tuner &amp; Scale Trainer</b> (drop .mid, .midi, .mxl, .musicxml files into its <b>Pieces</b> folder; history goes to <b>Players &rarr; your name</b>).</p>
+    <label class="field"><span>Google client ID (made once in Google Cloud Console, type Web application, with this site's address as an authorised JavaScript origin)</span><input id="drvId" autocomplete="off" spellcheck="false" placeholder="1234-abc.apps.googleusercontent.com"></label>
+    <div class="row" style="margin-top:8px"><button type="button" id="drvConnect">Connect Google Drive</button><button type="button" class="sec" id="drvSync" hidden>Sync now</button><a id="drvOpen" class="sec" target="_blank" rel="noopener" hidden>Open folder</a><button type="button" class="sec" id="drvOff" hidden>Disconnect</button></div>
+    <p class="hint2" id="drvStatus" role="status" style="margin:8px 0 0"></p></div>
   <div class="set-group" data-g="piecetags"><h3>Piece tags</h3><p>Names you can put on any piece with the 🏷 button in Pieces, to find them again with a filter. They are kept on this device.</p>
     <div id="ptList"></div>
     <form id="ptForm" class="pl-add"><input id="ptName" maxlength="24" autocomplete="off" placeholder="New tag, for example Exam" aria-label="New tag"><button type="submit" class="sec">Add tag</button></form>
@@ -610,6 +614,7 @@
 <script src="js/app/engines/ui.js"></script>
 <script src="js/app/library-db.js"></script>
 <script src="js/app/pieces.js"></script>
+<script src="js/app/drive.js"></script>
 <script src="js/app/piece-view.js"></script>
 <script src="js/app/lab.js"></script>
 <script src="js/app/main.js"></script>

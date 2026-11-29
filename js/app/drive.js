@@ -1,0 +1,151 @@
+// Google Drive (optional): pieces stored in the user's Drive, and practice history kept per player in Drive so it follows them to any device.
+// Without Drive (not set up, not connected, offline) nothing changes: pieces and history stay in this browser exactly as before.
+// Part of the app. Scripts in js/app load in the order listed in index.html and share one scope. Loaded after pieces.js; the hooks in scale-history.js
+// (runsAdd) and piece-engine.js (peSaveRun) call driveRunSaved() inside functions, so the load order is fine.
+//
+// Layout in the user's Drive:   Tuner & Scale Trainer /  Pieces /  (drop .mid .midi .mxl .musicxml .xml files here)
+//                                                         Players / <player name> / history.json   ({scale: [...runs], piece: [...runs]})
+// Sign-in uses Google Identity Services (token flow, no server). It needs an OAuth "Web application" client ID, which the owner makes once in Google Cloud
+// Console (Authorised JavaScript origin = the site address) and pastes into Settings > Google Drive. Scopes: drive.readonly (see the files the user drops
+// in the folder) and drive.file (create the folders and the history files).
+
+const DRV = { id: '', tok: '', exp: 0, root: '', pieces: '', files: [], busy: false, status: '', syncT: 0, gis: null };
+const DRV_KEY = 'tuner-drive-v1', DRV_ROOT = 'Tuner & Scale Trainer', DRV_API = 'https://www.googleapis.com/drive/v3', DRV_UP = 'https://www.googleapis.com/upload/drive/v3';
+const DRV_SCOPE = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
+const DRV_EXT = /\.(mid|midi|mxl|musicxml|xml)$/i;
+try { const s = JSON.parse(localStorage.getItem(DRV_KEY) || '{}'); DRV.id = s.id || ''; if (s.exp > Date.now()) { DRV.tok = s.tok || ''; DRV.exp = s.exp; } DRV.on = !!s.on; } catch {}
+const driveSave = () => { try { localStorage.setItem(DRV_KEY, JSON.stringify({ id: DRV.id, tok: DRV.tok, exp: DRV.exp, on: !!DRV.on })); } catch {} };
+const driveConnected = () => !!(DRV.id && DRV.on);
+const driveStatus = t => { DRV.status = t; const e = $('drvStatus'); if (e) e.textContent = t; };
+
+// ---- sign-in
+function driveLoadGis() {
+  return DRV.gis || (DRV.gis = new Promise((res, rej) => {
+    if (window.google && google.accounts && google.accounts.oauth2) return res();
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = () => res(); s.onerror = () => { DRV.gis = null; rej(new Error('Google sign-in could not load. Check the internet connection.')); }; document.head.appendChild(s);
+  }));
+}
+// interactive: true shows Google's sign-in window (needs a tap); false tries to renew quietly.
+async function driveToken(interactive) {
+  if (DRV.tok && DRV.exp - 60000 > Date.now()) return DRV.tok;
+  if (!DRV.id) throw new Error('Add your Google client ID in Settings > Google Drive first.');
+  await driveLoadGis();
+  return new Promise((res, rej) => {
+    const c = google.accounts.oauth2.initTokenClient({
+      client_id: DRV.id, scope: DRV_SCOPE,
+      callback: r => { if (r.error || !r.access_token) return rej(new Error(r.error_description || r.error || 'Sign-in was not completed.')); DRV.tok = r.access_token; DRV.exp = Date.now() + (+r.expires_in || 3600) * 1000; DRV.on = true; driveSave(); res(DRV.tok); },
+      error_callback: e => rej(new Error(e && e.type === 'popup_closed' ? 'The sign-in window was closed.' : 'Sign-in was not completed.')),
+    });
+    c.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
+  });
+}
+async function driveFetch(url, opt, retry) {
+  const tok = await driveToken(false);
+  const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + tok }, opt && opt.headers) }));
+  if (r.status === 401 && !retry) { DRV.tok = ''; DRV.exp = 0; return driveFetch(url, opt, true); }
+  if (!r.ok) throw new Error('Google Drive said ' + r.status + '.');
+  return r;
+}
+const driveQ = q => DRV_API + '/files?fields=files(id,name,modifiedTime)&pageSize=200&orderBy=name&q=' + encodeURIComponent(q);
+const driveEsc = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+// ---- folders
+async function driveFolder(name, parent) {
+  const q = `mimeType='application/vnd.google-apps.folder' and name='${driveEsc(name)}' and trashed=false` + (parent ? ` and '${parent}' in parents` : " and 'root' in parents");
+  const got = (await (await driveFetch(driveQ(q))).json()).files;
+  if (got && got[0]) return got[0].id;
+  const r = await driveFetch(DRV_API + '/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: parent ? [parent] : [] }) });
+  return (await r.json()).id;
+}
+async function driveEnsure() {
+  if (!DRV.root) DRV.root = await driveFolder(DRV_ROOT);
+  if (!DRV.pieces) DRV.pieces = await driveFolder('Pieces', DRV.root);
+}
+
+// ---- pieces
+async function driveList() {
+  await driveEnsure();
+  DRV.files = (await (await driveFetch(driveQ(`'${DRV.pieces}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`))).json()).files.filter(f => DRV_EXT.test(f.name));
+  driveRenderSel(); return DRV.files;
+}
+function driveRenderSel() {
+  const s = $('drvSel'); if (!s) return; s.hidden = !driveConnected();
+  s.innerHTML = `<option value="">☁ Drive pieces (${DRV.files.length})</option>` + DRV.files.map(f => `<option value="${pcEsc(f.id)}">${pcEsc(f.name.replace(DRV_EXT, ''))}</option>`).join('') + '<option value="~refresh">↻ Refresh list</option>';
+}
+async function driveOpen(id) {
+  const f = DRV.files.find(x => x.id === id); if (!f) return;
+  pcMsg('Opening “' + f.name + '” from Google Drive…');
+  try {
+    const bytes = new Uint8Array(await (await driveFetch(DRV_API + '/files/' + id + '?alt=media')).arrayBuffer());
+    if (/\.midi?$/i.test(f.name)) {
+      const p = pieceFromMidi(bytes, { name: f.name, instrument: PC.inst }); p.id = 'drive:' + id; p.title = cleanTitle(f.name.replace(DRV_EXT, ''), 'Untitled');
+      Object.assign(p, { categoryPath: ['Google Drive'], instrument: PC.inst, builtin: false, favourite: false, verified: true, pack: null });
+      PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pcMsg(''); if (!ppOpenLibPiece(p.id)) pvOpen(p.id, false); return;
+    }
+    pcMsg(''); const ok = await ppOpenBytes(bytes, f.name, 'file'); showTab('piece'); if (!ok) ppShowLib(true);
+  } catch (e) { pcMsg('Could not open it from Google Drive: ' + (e.message || e), 'bad-t'); }
+}
+
+// ---- history: one history.json per player, merged both ways (a run is identified by its time)
+async function driveHistFile(create) {
+  await driveEnsure();
+  const players = await driveFolder('Players', DRV.root), who = await driveFolder((typeof profile !== 'undefined' && profile) || 'Player', players);
+  const got = (await (await driveFetch(driveQ(`name='history.json' and '${who}' in parents and trashed=false`))).json()).files;
+  return { who, id: got && got[0] ? got[0].id : '' };
+}
+const driveMerge = (a, b) => { const m = new Map(); for (const r of (a || []).concat(b || [])) if (r && Number.isFinite(+r.t) && !m.has(r.t + '|' + (r.sid || r.type || ''))) m.set(r.t + '|' + (r.sid || r.type || ''), r); return [...m.values()].sort((x, y) => x.t - y.t); };
+async function driveSync() {
+  if (!driveConnected() || DRV.busy || !navigator.onLine) return;
+  DRV.busy = true;
+  try {
+    driveStatus('Syncing history…');
+    const player = (typeof profile !== 'undefined' && profile) || '';
+    const f = await driveHistFile(), remote = f.id ? await (await driveFetch(DRV_API + '/files/' + f.id + '?alt=media')).json() : { scale: [], piece: [] };
+    const myScale = RUNS.filter(r => r.p === player), myPiece = peRuns().filter(r => !r.p || r.p === player);
+    const scale = driveMerge(myScale, runsClean(remote.scale || [], player)), piece = driveMerge(myPiece, remote.piece || []);
+    const newScale = scale.filter(r => !myScale.some(x => x.t === r.t));   // runs this device had not seen yet
+    newScale.forEach(r => { RUNS = histAdd(RUNS, r); }); if (newScale.length) { if (RUNS_LS) lsSet(RUNS_KEY, RUNS); else runsTx('readwrite', st => { newScale.forEach(r => st.add(r)); }).catch(runsPersistFail); if (typeof renderAnalysis === 'function') renderAnalysis(); }
+    if (piece.length > myPiece.length) { try { localStorage.setItem(PE_RUNS_KEY, JSON.stringify(driveMerge(peRuns().filter(r => !(!r.p || r.p === player)), []).concat(piece).slice(-120))); } catch {} }
+    const body = JSON.stringify({ v: 1, player, saved: Date.now(), scale: scale.map(r => { const c = Object.assign({}, r); delete c.id; return c; }), piece });
+    const meta = JSON.stringify(f.id ? {} : { name: 'history.json', parents: [f.who], mimeType: 'application/json' }), bd = 'tnr' + Date.now();
+    await driveFetch(`${DRV_UP}/files${f.id ? '/' + f.id : ''}?uploadType=multipart&fields=id`, { method: f.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: `--${bd}\r\nContent-Type: application/json\r\n\r\n${meta}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--` });
+    driveStatus(`Connected. History synced ${new Date().toLocaleTimeString()}.`);
+  } catch (e) { driveStatus('Not synced: ' + (e.message || e) + ' It stays safe on this device and will sync next time.'); }
+  DRV.busy = false;
+}
+// Called after every finished run (hooks in scale-history.js and piece-engine.js). Waits a few seconds so a burst of runs is one upload.
+function driveRunSaved() { if (!driveConnected()) return; clearTimeout(DRV.syncT); DRV.syncT = setTimeout(driveSync, 4000); }
+
+// ---- screens
+async function driveConnect() {
+  DRV.id = $('drvId').value.trim(); if (!DRV.id) { driveStatus('Paste the Google client ID first.'); return; }
+  driveSave(); driveStatus('Waiting for Google…');
+  try { await driveToken(true); DRV.root = DRV.pieces = ''; await driveList(); driveStatus('Connected.'); await driveSync(); } catch (e) { DRV.on = false; driveSave(); driveStatus(e.message || String(e)); }
+  driveRenderSettings();
+}
+function driveDisconnect() {
+  try { if (DRV.tok && window.google) google.accounts.oauth2.revoke(DRV.tok, () => {}); } catch {}
+  DRV.tok = ''; DRV.exp = 0; DRV.on = false; DRV.root = DRV.pieces = ''; DRV.files = []; driveSave(); driveStatus('Not connected. Pieces and history stay in this browser.'); driveRenderSettings(); driveRenderSel();
+}
+function driveRenderSettings() {
+  const on = driveConnected(); if (!$('drvId')) return;
+  $('drvId').value = DRV.id; $('drvConnect').hidden = on; $('drvOff').hidden = !on; $('drvSync').hidden = !on; $('drvOpen').hidden = !on || !DRV.root;
+  if (DRV.root) $('drvOpen').href = 'https://drive.google.com/drive/folders/' + DRV.root;
+  driveStatus(DRV.status || (on ? 'Connected.' : 'Not connected. Pieces and history stay in this browser.'));
+}
+$('drvConnect').onclick = driveConnect; $('drvOff').onclick = driveDisconnect;
+$('drvSync').onclick = async () => { try { await driveToken(true); await driveList(); } catch (e) { driveStatus(e.message || String(e)); return; } driveSync(); };
+$('drvSel').onchange = async e => {
+  const v = e.target.value; e.target.value = ''; if (!v) return;
+  if (v === '~refresh') { try { await driveToken(true); await driveList(); pcMsg('Drive list updated.', 'ok-t'); } catch (er) { pcMsg(er.message || String(er), 'bad-t'); } return; }
+  try { await driveToken(true); } catch (er) { pcMsg(er.message || String(er), 'bad-t'); return; }
+  driveOpen(v);
+};
+// Start-up: if Drive was connected before, fetch the list and sync quietly (a quiet renewal can need a tap; the Sync button asks).
+function driveStart() {
+  driveRenderSettings(); driveRenderSel();
+  if (driveConnected() && navigator.onLine && DRV.tok && DRV.exp > Date.now()) driveList().then(driveSync).catch(e => driveStatus('Drive: ' + (e.message || e)));
+  else if (driveConnected()) driveStatus('Connected. Tap “Sync now” to refresh the Drive list.');
+}
+setTimeout(driveStart, 2500);
