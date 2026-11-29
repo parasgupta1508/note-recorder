@@ -123,3 +123,4 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 - To do: piece runs are not keyed by player (all synced under the current player); Drive pieces are not cached offline; settings (tags, favourites) are not synced.
 - Google sign-in: put the owner client ID in DRV_CLIENT_ID (js/app/drive.js); then players only tap Sign in with Google.
 - Drive v124: uploads are renamed and filed as Pieces/<Instrument>/<Title>.<ext> with an owner tag; player folders made on add; reset/remove clears Drive history; list refreshes on return. Untested against real Drive. Ideas: piece runs keyed by player, Drive recordings, piece-score graphs.
+- Progress > Piece scores view added (js/app/piece-progress.js). Piece runs were already keyed by player (p). Not yet checked in a browser with real piece runs.
