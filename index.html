@@ -49,7 +49,8 @@
     <h2 class="pg-h">Pieces</h2>
     <div class="pc-top">
       <div class="seg pc-inst" id="pcLibInst" role="group" aria-label="Instrument"><button type="button" data-i="violin">Violin</button><button type="button" data-i="guitar">Guitar</button><button type="button" data-i="piano">Piano</button><button type="button" data-i="ukulele">Ukulele</button></div>
-      <button type="button" id="pcPractiseFile" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it to the library" aria-label="Practise a file from this device">📁 Open file</button><select id="drvSel" class="sec" hidden aria-label="Pieces in your Google Drive" title="Pieces in your Google Drive folder"></select><input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
+      <button type="button" id="pcPractiseFile" class="sec" title="Practise a .musicxml, .xml or .mxl file from this device now, without adding it to the library" aria-label="Practise a file from this device">📁 Open file</button><select id="drvSel" class="sec" hidden aria-label="Pieces in your Google Drive" title="Pieces in your Google Drive folder"></select>
+      <span id="drvPick" class="row" hidden><b id="drvPickTitle"></b><button type="button" id="drvListen" class="sec">▶ Listen</button><button type="button" id="drvPractise">Practise</button></span><input type="file" id="ppFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" hidden>
     </div>
     <input id="pcSearch" type="search" placeholder="Search pieces" aria-label="Search pieces" autocomplete="off">
     <div class="pc-filters" id="pcFilters" role="group" aria-label="Filters"></div>

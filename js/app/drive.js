@@ -64,26 +64,48 @@ async function driveEnsure() {
 }
 
 // ---- pieces
+// A song is a folder (Pieces/Canon in D/violin.mxl) or a name before " - " (Canon in D - violin.mxl). A .mid and a .mxl/.musicxml/.xml with the same name in the same
+// folder are one version: the score is practised, the MIDI is listened to. A MIDI with no score is "listen only".
+const DRV_SCORE = /\.(mxl|musicxml|xml)$/i, DRV_MIDI = /\.midi?$/i, DRV_FOLDER = 'application/vnd.google-apps.folder';
+async function driveKids(folder) { return (await (await driveFetch(driveQ(`'${folder}' in parents and trashed=false`))).json()).files; }
 async function driveList() {
   await driveEnsure();
-  DRV.files = (await (await driveFetch(driveQ(`'${DRV.pieces}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`))).json()).files.filter(f => DRV_EXT.test(f.name));
-  driveRenderSel(); return DRV.files;
+  const top = await driveKids(DRV.pieces), raw = top.filter(f => f.mimeType !== DRV_FOLDER).map(f => Object.assign(f, { dir: '' }));
+  for (const d of top.filter(f => f.mimeType === DRV_FOLDER).slice(0, 40)) raw.push(...(await driveKids(d.id)).filter(f => f.mimeType !== DRV_FOLDER).map(f => Object.assign(f, { dir: d.name })));
+  const songs = new Map();
+  for (const f of raw.filter(f => DRV_EXT.test(f.name))) {
+    const base = f.name.replace(DRV_EXT, '').trim(), cut = base.lastIndexOf(' - ');
+    const song = f.dir || (cut > 0 ? base.slice(0, cut).trim() : base), ver = f.dir ? base : (cut > 0 ? base.slice(cut + 3).trim() : ''), key = f.dir + '|' + base.toLowerCase();
+    const S = songs.get(song.toLowerCase()) || { song, vers: new Map() }; songs.set(song.toLowerCase(), S);
+    const V = S.vers.get(key) || { name: ver || 'Score', xml: null, mid: null }; S.vers.set(key, V);
+    if (DRV_MIDI.test(f.name)) V.mid = f; else V.xml = f;
+  }
+  DRV.songs = [...songs.values()].sort((x, y) => x.song.localeCompare(y.song)).map(S => ({ song: S.song, vers: [...S.vers.values()].sort((x, y) => x.name.localeCompare(y.name)) }));
+  DRV.files = raw.filter(f => DRV_EXT.test(f.name)); driveRenderSel(); return DRV.files;
 }
+const driveInst = n => (/violin|fiddle/i.test(n) ? 'violin' : /guitar/i.test(n) ? 'guitar' : /ukulele|uke/i.test(n) ? 'ukulele' : /piano|keys/i.test(n) ? 'piano' : '');
 function driveRenderSel() {
-  const s = $('drvSel'); if (!s) return; s.hidden = !driveConnected();
-  s.innerHTML = `<option value="">☁ Drive pieces (${DRV.files.length})</option>` + DRV.files.map(f => `<option value="${pcEsc(f.id)}">${pcEsc(f.name.replace(DRV_EXT, ''))}</option>`).join('') + '<option value="~refresh">↻ Refresh list</option>';
+  const s = $('drvSel'); if (!s) return; s.hidden = !driveConnected(); $('drvPick').hidden = true; if (!DRV.songs) DRV.songs = [];
+  s.innerHTML = `<option value="">☁ Drive pieces (${DRV.songs.length})</option>` + DRV.songs.map((S, i) => `<optgroup label="${pcEsc(S.song)}">` + S.vers.map((V, j) => `<option value="${i}|${j}">${pcEsc(S.song + (S.vers.length > 1 || V.name !== 'Score' ? ' — ' + V.name : ''))}${V.xml ? '' : ' (listen only)'}</option>`).join('') + '</optgroup>').join('') + '<option value="~refresh">↻ Refresh list</option>';
 }
-async function driveOpen(id) {
-  const f = DRV.files.find(x => x.id === id); if (!f) return;
+async function driveBytes(f) { return new Uint8Array(await (await driveFetch(DRV_API + '/files/' + f.id + '?alt=media')).arrayBuffer()); }
+function driveChoose(i, j) {
+  const S = DRV.songs[i], V = S && S.vers[j]; if (!V) return; DRV.cur = { S, V };
+  $('drvPickTitle').textContent = S.song + (V.name !== 'Score' ? ' — ' + V.name : '') + (V.xml ? '' : ' · listen only');
+  $('drvListen').disabled = false; $('drvPractise').hidden = !V.xml; $('drvPick').hidden = false;
+  if (!V.xml) driveGo(true);   // a MIDI alone can only be listened to: start it
+}
+// listen: the MIDI when there is one, otherwise the notes of the score. practise: the score, with scoring.
+async function driveGo(listen) {
+  const c = DRV.cur; if (!c) return; const V = c.V, f = listen ? (V.mid || V.xml) : V.xml; if (!f) return;
+  try { await driveToken(true); } catch (e) { pcMsg(e.message || String(e), 'bad-t'); return; }
   pcMsg('Opening “' + f.name + '” from Google Drive…');
   try {
-    const bytes = new Uint8Array(await (await driveFetch(DRV_API + '/files/' + id + '?alt=media')).arrayBuffer());
-    if (/\.midi?$/i.test(f.name)) {
-      const p = pieceFromMidi(bytes, { name: f.name, instrument: PC.inst }); p.id = 'drive:' + id; p.title = cleanTitle(f.name.replace(DRV_EXT, ''), 'Untitled');
-      Object.assign(p, { categoryPath: ['Google Drive'], instrument: PC.inst, builtin: false, favourite: false, verified: true, pack: null });
-      PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pcMsg(''); if (!ppOpenLibPiece(p.id)) pvOpen(p.id, false); return;
-    }
-    pcMsg(''); const ok = await ppOpenBytes(bytes, f.name, 'file'); showTab('piece'); if (!ok) ppShowLib(true);
+    const bytes = await driveBytes(f), inst = driveInst(V.name) || driveInst(c.S.song) || PC.inst;
+    if (!listen) { pcMsg(''); const ok = await ppOpenBytes(bytes, f.name, 'file'); showTab('piece'); if (!ok) ppShowLib(true); return; }
+    const opt = { name: f.name, instrument: inst }, p = DRV_MIDI.test(f.name) ? pieceFromMidi(bytes, opt) : pieceFromMusicXml(/\.mxl$/i.test(f.name) ? await mxlToXml(bytes, pcInflate) : new TextDecoder().decode(bytes), opt);
+    Object.assign(p, { id: 'drive:' + f.id, title: cleanTitle(c.S.song + (V.name !== 'Score' ? ' — ' + V.name : ''), 'Untitled'), categoryPath: ['Google Drive'], instrument: inst, builtin: false, favourite: false, verified: true, pack: null });
+    PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pcMsg(''); pvOpen(p.id, true);
   } catch (e) { pcMsg('Could not open it from Google Drive: ' + (e.message || e), 'bad-t'); }
 }
 
@@ -139,9 +161,9 @@ $('drvSync').onclick = async () => { try { await driveToken(true); await driveLi
 $('drvSel').onchange = async e => {
   const v = e.target.value; e.target.value = ''; if (!v) return;
   if (v === '~refresh') { try { await driveToken(true); await driveList(); pcMsg('Drive list updated.', 'ok-t'); } catch (er) { pcMsg(er.message || String(er), 'bad-t'); } return; }
-  try { await driveToken(true); } catch (er) { pcMsg(er.message || String(er), 'bad-t'); return; }
-  driveOpen(v);
+  const [i, j] = v.split('|'); driveChoose(+i, +j);
 };
+$('drvListen').onclick = () => driveGo(true); $('drvPractise').onclick = () => driveGo(false);
 // Start-up: if Drive was connected before, fetch the list and sync quietly (a quiet renewal can need a tap; the Sync button asks).
 function driveStart() {
   driveRenderSettings(); driveRenderSel();
