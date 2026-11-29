@@ -121,3 +121,4 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 ## Google Drive (js/app/drive.js)
 - Built: optional Drive storage for pieces (Pieces dropdown) and per-player history.json. Needs the owner to create a Google OAuth Web client ID and paste it in Settings > Google Drive; not yet tested against real Drive.
 - To do: piece runs are not keyed by player (all synced under the current player); Drive pieces are not cached offline; settings (tags, favourites) are not synced.
+- Google sign-in: put the owner client ID in DRV_CLIENT_ID (js/app/drive.js); then players only tap Sign in with Google.

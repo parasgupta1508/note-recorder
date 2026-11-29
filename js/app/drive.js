@@ -10,10 +10,13 @@
 // in the folder) and drive.file (create the folders and the history files).
 
 const DRV = { id: '', tok: '', exp: 0, root: '', pieces: '', files: [], busy: false, status: '', syncT: 0, gis: null };
+// The app's own Google client ID (the owner makes it once; see TODO.md). When it is filled in, players only tap "Sign in with Google".
+const DRV_CLIENT_ID = '';
 const DRV_KEY = 'tuner-drive-v1', DRV_ROOT = 'Tuner & Scale Trainer', DRV_API = 'https://www.googleapis.com/drive/v3', DRV_UP = 'https://www.googleapis.com/upload/drive/v3';
 const DRV_SCOPE = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
 const DRV_EXT = /\.(mid|midi|mxl|musicxml|xml)$/i;
 try { const s = JSON.parse(localStorage.getItem(DRV_KEY) || '{}'); DRV.id = s.id || ''; if (s.exp > Date.now()) { DRV.tok = s.tok || ''; DRV.exp = s.exp; } DRV.on = !!s.on; } catch {}
+if (DRV_CLIENT_ID) DRV.id = DRV_CLIENT_ID;
 const driveSave = () => { try { localStorage.setItem(DRV_KEY, JSON.stringify({ id: DRV.id, tok: DRV.tok, exp: DRV.exp, on: !!DRV.on })); } catch {} };
 const driveConnected = () => !!(DRV.id && DRV.on);
 const driveStatus = t => { DRV.status = t; const e = $('drvStatus'); if (e) e.textContent = t; };
@@ -141,7 +144,7 @@ function driveRunSaved() { if (!driveConnected()) return; clearTimeout(DRV.syncT
 
 // ---- screens
 async function driveConnect() {
-  DRV.id = $('drvId').value.trim(); if (!DRV.id) { driveStatus('Paste the Google client ID first.'); return; }
+  if (!DRV_CLIENT_ID) DRV.id = $('drvId').value.trim(); if (!DRV.id) { driveStatus('Google sign-in is not set up in this app yet (the owner adds the client ID under Advanced).'); return; }
   driveSave(); driveStatus('Waiting for Google…');
   try { await driveToken(true); DRV.root = DRV.pieces = ''; await driveList(); driveStatus('Connected.'); await driveSync(); } catch (e) { DRV.on = false; driveSave(); driveStatus(e.message || String(e)); }
   driveRenderSettings();
@@ -152,7 +155,7 @@ function driveDisconnect() {
 }
 function driveRenderSettings() {
   const on = driveConnected(); if (!$('drvId')) return;
-  $('drvId').value = DRV.id; $('drvConnect').hidden = on; $('drvOff').hidden = !on; $('drvSync').hidden = !on; $('drvOpen').hidden = !on || !DRV.root;
+  $('drvId').value = DRV.id; $('drvAdv').hidden = !!DRV_CLIENT_ID; $('drvConnect').hidden = on; $('drvOff').hidden = !on; $('drvSync').hidden = !on; $('drvOpen').hidden = !on || !DRV.root;
   if (DRV.root) $('drvOpen').href = 'https://drive.google.com/drive/folders/' + DRV.root;
   driveStatus(DRV.status || (on ? 'Connected.' : 'Not connected. Pieces and history stay in this browser.'));
 }
