@@ -103,6 +103,24 @@ Read: README, folder map, the sequencer wrapper (`sequencer.ts` and its README),
   4. A Web MIDI keyboard as an input: it can send notes into the app (Web MIDI, which their `external_midi` folder wraps). Not our focus (violin, guitar, ukulele), so only if the owner ever wants it.
 - **Skip:** SoundFont editing, DLS conversion, tracker modules (MOD, XM), XG effects, split per-channel rendering.
 
+### AudioWorklet (a browser feature, not an app) - deep scan done
+Read: MDN's AudioWorklet page and Chrome's "Audio worklet design patterns" article, and our own microphone code (`js/app/audio.js`, `js/app/profiles.js`). The MDN page covered only the basics; the quantum, parameter and global-scope points below are general knowledge I did not verify there.
+- **What it is:** a small script that runs on the browser's audio thread. The browser calls its `process()` once per block of **128 samples** (about 3 ms at 44.1 kHz). Set up with `await ctx.audioWorklet.addModule('file.js')`, then `new AudioWorkletNode(ctx, 'name')`. Talks to the page through `node.port` messages. Needs a secure page (https or localhost), supported by every current browser since 2021. It replaces `ScriptProcessorNode`, which runs on the page's own thread and is deprecated.
+- **Design rules from Chrome's article:** blocks are always 128, so anything wanting bigger blocks (a 512 or 4096 window) collects blocks in a ring buffer first. `process()` must finish in the 3 ms budget and should not create garbage. Heavy work belongs in a normal Web Worker, fed by a `SharedArrayBuffer` and `Atomics`. Messages work but allocate.
+  - **Catch for us:** `SharedArrayBuffer` needs cross-origin isolation (special server headers), and GitHub Pages cannot send them. So we would use `postMessage` with transferred `Float32Array` chunks instead (about 90 messages a second of 512 samples; fine).
+- **What our app does now:**
+  - Microphone path: mic, high-pass, boost, two low-pass filters, an `AnalyserNode` (4096 samples) that the main loop reads with `getFloatTimeDomainData` on every `requestAnimationFrame` (`profiles.js`).
+  - Recording tap: a `ScriptProcessorNode` (4096 samples, `audio.js` line 30), which is the deprecated one. Also one in `speaker-test.js`.
+- **What AudioWorklet would fix, in order of value:**
+  1. **Recording without gaps (small, self-contained).** A `ScriptProcessorNode` shares the page's thread, so a busy moment (drawing the engraved staff, Verovio loading, garbage collection) can drop a block and leave a gap in the recording that the analysis then reads as silence or a pitch jump. A worklet recorder posts its blocks from the audio thread and is not delayed by the page. Replace the tap in `audio.js` (and the copy in `speaker-test.js`), with the old node as the fallback if `addModule` fails (for example from a `file://` page). Add the new file to `index.html`? No: a worklet file is loaded by URL, so list it in `FILES` in `sw.js` (offline) and check `tests/structure.js`.
+  2. **Frames stamped with the audio clock (medium).** Today a detection frame happens when the screen happens to redraw (about 40 to 60 a second, uneven, paused when the tab is hidden), and we had to build `pracTickT`, `fixedRate`, `pracDt` and `systemLagMs` to cope with that. A worklet can hand the page a fixed-size block (for example every 512 samples) with its exact sample position, so every frame has a true time and a steady rate, whatever the screen does. That would simplify the timing code and make the timing check and "ahead or behind the click" more exact. It is also the base for running `yin` in a Web Worker so detection never blocks drawing.
+  3. **Level meter, peak and clipping in the worklet (small),** so they are measured on every sample instead of one frame in several.
+- **Risks and honesty:**
+  - Changing how frames arrive touches the detector loop, the drills' frame gate, the attempt logic and many tests (`bench`, `strings`, `sync`, the speaker tests). Do step 1 alone first; step 2 only with the full ratchet and the real-sound tests run before and after.
+  - Our tests that feed fake audio in headless Edge must still work (they use Chrome's fake microphone flags; a worklet reads that stream the same way).
+  - A worklet cannot start without a user tap on some phones (same as `resume()`); our flow already starts from a button.
+  - Added latency: none if blocks are 128; a 512-sample hop adds about 12 ms at 44.1 kHz, which our timing check already measures and removes.
+
 ## Combined shortlist (update after each review)
 | Idea | From | Size | Value |
 |---|---|---|---|
@@ -124,5 +142,8 @@ Read: README, folder map, the sequencer wrapper (`sequencer.ts` and its README),
 | Start at first note, loop count in Hear piece | spessasynth_lib | small | small |
 | Resume audio after an iOS interruption (state `interrupted`, tab visible again) | Howler.js | small | medium on iPhone, needs a phone check |
 | Suspend audio when idle (battery) | Howler.js | small | small, careful with timing |
+| Replace the recording tap (`ScriptProcessorNode`) with an AudioWorklet recorder, old node as fallback | AudioWorklet | small | medium: no gaps in recordings, removes a deprecated API |
+| Frames stamped with the audio clock from a worklet (and `yin` in a Web Worker) | AudioWorklet | large, risky | high for timing accuracy; simplifies pracDt/fixedRate; needs full ratchet + real-sound tests |
+| Level meter and clipping measured in the worklet | AudioWorklet | small | small |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
