@@ -68,6 +68,20 @@ Read: README, the layer list of `svgui`, and the whole pYIN plugin (`c4dm/pyin`,
 - Numbered notation view (pairs with solfège names).
 - Skip: SoundFont synth, page layouts, score editing and export, video sync (too close to the Lab).
 
+### abcjs (MIT, ABC notation to sheet music and sound in the browser) - deep scan done
+Read: README, licence, folder map, and these source files: `abc_timing_callbacks`, `synth-controller`, `create-synth`, `abc_tablatures`, `selection`, plus the docs folder names. Licence is MIT, so even its code could be used with the copyright notice; we would still write our own small reader to keep `js/core` pure.
+- **What it is:** ABC is a plain-text way to write a tune (`X:1 T:Name K:G |: GABc d2 :|`). abcjs parses it, draws the staff (and tab), plays it with a built-in sampler, and moves a cursor in time with the sound. Also: chord grid view, transposition, tune books (many tunes in one file), drag-to-edit, MIDI and WAV export.
+- **ABC is the format of folk and fiddle music.** Thousands of free violin, fiddle and Irish tunes exist as ABC text (for example thesession.org). That is a large, free, legal source of violin repertoire we cannot use today (we read MusicXML, MIDI and Guitar Pro is only an idea).
+- **Tablature:** it draws tab for violin, fiddle, mandolin (tuning G D A E), guitar (E A D G B E) and a five-string. We already have a Tab view and a Fingerboard, so nothing new here.
+- **Cursor and callbacks:** a beat callback, a note callback and a line-end callback, driven by `requestAnimationFrame` from the time since start (not from the audio clock; alphaTab's audio-clock method is the better one). Useful detail: if the tab was hidden, it keeps calling until every missed beat callback has been delivered, so the client never has to catch up.
+- **Playback:** the whole tune is rendered once into one audio buffer, and identical notes (same pitch, length, volume, tempo) are made once and placed many times. Changing tempo ("warp", in percent) re-renders it. Soundfonts (FluidR3, MusyngKite) are fetched note by note from a web server; a 200 ms fade at the end. Notes can carry a `cents` offset (our sampler already has this and does it better).
+- **Click to pick a note:** a direct hit wins; otherwise it takes the nearest note on the same vertical or horizontal line. Good for small touch targets, and the same idea as picking a bar to loop.
+- **What we could take:**
+  1. **Open ABC files** (and multi-tune files with a tune list) as pieces: a small ABC reader in `js/core` (notes, accidentals, lengths, key, meter, repeats, chords in quotes optional) that produces the MusicXML our Piece practice already reads, the same route as `midi-xml.js`. Also lets the owner type a short phrase or scale as text. Test with `tests/piece-import.js` style fixtures. Medium size, high value for violin.
+  2. Nearest-note picking when tapping the staff.
+  3. Optional: export what "Hear piece" plays as a WAV or MIDI file.
+- **Skip:** its soundfont playback (our recordings are better), drag-to-edit, chord grid, the renderer (Verovio already draws our staff).
+
 ## Combined shortlist (update after each review)
 | Idea | From | Size | Value |
 |---|---|---|---|
@@ -82,5 +96,8 @@ Read: README, the layer list of `svgui`, and the whole pYIN plugin (`c4dm/pyin`,
 | Loop several separate bar ranges | Sonic Visualiser | small | small |
 | CREPE as an optional offline engine (high notes fall back to yin) | CREPE | medium-large | low until a benchmark shows a gain; check model download size first |
 | Peak-confidence, local weighted average and Viterbi decoding ideas in our own code | CREPE, pYIN | medium | same idea as the smoothing row |
+| Open ABC tunes (own reader, ABC to MusicXML) | abcjs | medium | high for violin: free fiddle and folk repertoire |
+| Nearest-note picking when tapping the staff | abcjs | small | small |
+| Export Hear piece as WAV or MIDI | abcjs | small | small |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
