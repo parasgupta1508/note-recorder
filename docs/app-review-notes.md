@@ -279,6 +279,30 @@ A tiny hobby page (chinese interface, about 250 lines of its own code, last touc
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
 
+## Accuracy first (measured 2026-12-01) - this replaces Stage 1 as the starting point
+The owner's priority is accuracy, then efficiency and quality, then new features. These are the numbers from running the existing tests, so the plan follows measurements and not guesses.
+
+**What the tests say**
+- The synthetic ratchets are **at their ceiling and cannot show improvement any more**: `bench` 1.00 everywhere; `strings` mean note F1 0.988 (violin 0.986, guitar 0.984, ukulele 0.994) with pitch error 0.1 to 0.9 cents; `pitch-sweep` max error 2.5 cents (violin), 2.7 (guitar), 6.4 (ukulele), no missed or wrong frames; `scale-scorers` all pass. Any further gain has to be measured on **real sound**.
+- `node tests/gold.js` on the real speaker-to-microphone clips (`tests/audio/gold/`, with known truth), yin against the two alternative pitch engines already in the registry (pyin, mpm):
+  - Frame pitch is **not the weak spot**: for the 80-second violin performances, within 50 cents 95 to 99.8% and within 20 cents 94 to 99% of frames; pyin is within half a point of yin almost everywhere (and worse on piano), so a smoothing experiment is low value and CREPE even less. (Within 10 cents reads only 74 to 83%, but the truth there is a written pitch per note, so vibrato counts against it; not a real error.)
+  - **Finding the notes in a long real performance is the weak spot.** Note F1 for the five 80-second violin clips: 0.35 to 0.59 at the 50 ms onset tolerance; 0.41 to 0.76 after removing the constant speaker-path delay (f1s); 0.57 to 0.91 with a 100 ms tolerance. The short 20-second clips read 0.00 at 50 ms only because of the 0.13 to 0.18 s delay and 0.82 to 0.94 after it is removed. Guitar and piano long clips: 0.48 to 0.89.
+  - **False alarms in silence are high on violin:** 4 to 30% of frames that should be silent are given a pitch (the weak and average clips 26 to 30%, the expert clip 18%); room tail and noise.
+  - The delay of the speaker path is consistently about 0.13 to 0.18 s (the timing check already takes it off for "behind the click").
+  - Compute cost is small: `yin` about 2.4 seconds per minute of audio, the segmenter about 1 second per minute. Efficiency is not the bottleneck.
+- Already known open accuracy items (TODO.md): notes under about 100 ms apart found only about 40% of the time; Joplin, 3 good notes called wrong (octave errors) and 18 of 195 missed; Mozart K. 155 scores 84% where 85% is needed; the grader's constants (6 cents full marks, tone wobble, timing grace) are tuned on synthetic playing only; the just/Pythagorean zone uses one tonic, wrong after a modulation; hardware delay of headphones unknown.
+
+**Accuracy plan, in order**
+1. **Put the gold clips under a ratchet.** `tests/gold.js` prints and saves results but has no saved baseline, so a worse result is not blocked. Add a baseline (per clip: note F1 at 100 ms, f1s, false-alarm rate, frame accuracy) that only goes up, like the other benchmarks. Without this, step 2 and 3 cannot be proven. Small.
+2. **Find the notes better in long real violin performances** (the biggest headroom). Study the assess.js ideas (Violin Toolkit): onsets from a level jump of 1.8x within the last 130 ms, onsets from a pitch change for slurred notes (three frames agreeing within 30 cents), and an order-preserving alignment of onsets to the written notes with a lag-change cost, measured per clip with `gold.js` and `--pieces`. First a **detection report** on the real clips showing which notes are lost and why (fast notes, slurs, repeated notes, bow changes), shown to the owner before any change, as TODO.md asks.
+3. **Cut the false alarms in silence** (4 to 30%) by looking at the gate and the clarity rule on the gold clips, keeping missed notes from rising. Ratchet: gold false alarms down, `bench`, `strings` and gold recall not worse.
+4. **Run the real-piece check** (`node tests/mic-loopback.js --mode speaker --direct --pieces`, silent mode, started now) and, with a person at the PC, the speaker version, to list the pieces that score low and why.
+5. **Real teacher-marked violin clips for the grader constants** (TODO.md items 1 to 5): the owner supplies clips with the marks a teacher gave; measure each clip's own pitch offset first; check that clean playing gets Merit or Distinction; do not tune to one clip. This is the only way to fix the "synthetic-only" constants.
+6. **Free-tempo scoring** (alignment of a take with no click) after steps 2 and 5, since it builds on the same alignment.
+7. Smaller accuracy items: octave errors on piano pieces (Joplin), just/Pythagorean zone following modulations, Wait-mode clarity and listening share, the worklet recording tap and frame times from the audio clock (removes dropped blocks and gives exact timing).
+
+**Quality and efficiency, after accuracy:** Stage 1 items from the build order below (coach cues with finger numbers, colour-blind colours, iOS audio resume, recording crash recovery, measured output delay), then Stage 2.
+
 ## Recommended build order (written after all reviews; the owner picks what to start)
 Ordered by value for the current focus (violin scale detection, evaluation and habit feedback), then size and risk. Items from Violin Practice Room and Violin Toolkit (the owner's two main references) are marked **(main)**. Every change that touches detection or scoring runs its ratchet first (see CLAUDE.md).
 
