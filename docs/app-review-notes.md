@@ -278,3 +278,33 @@ A tiny hobby page (chinese interface, about 250 lines of its own code, last touc
 | Built-in tunes from the credits list (CC0 only unless the owner agrees to BY and BY-SA) | Violin Toolkit | small | medium; owner must confirm each score may be shared |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
+
+## Recommended build order (written after all reviews; the owner picks what to start)
+Ordered by value for the current focus (violin scale detection, evaluation and habit feedback), then size and risk. Items from Violin Practice Room and Violin Toolkit (the owner's two main references) are marked **(main)**. Every change that touches detection or scoring runs its ratchet first (see CLAUDE.md).
+
+**Stage 1 - quick wins (small, low risk)**
+1. Hand cues and finger numbers in the coach text: sharp means the finger goes back toward the scroll, flat means forward toward the bridge, and name the finger ("a semitone high, 2nd finger"). `summariseRun` and `coachReview`, covered by `psFeedbackCheck`. **(main, Practice Room + Teacher)**
+2. Colour-blind safe grade colours (Okabe-Ito set) plus a shape or label cue, as a Settings switch. Today's red and green carry the whole meaning.
+3. Resume audio after an iOS interruption (`interrupted` state, tab visible again) in `getCtx()`. Needs a phone check by the owner.
+4. Crash recovery for a recording in progress (save chunks to IndexedDB, offer Restore at next start), and replace the deprecated recording tap with an AudioWorklet recorder, old node as fallback.
+5. Cursor and beat dots timed from `getOutputTimestamp()` (measured output position) instead of the `outputLatency` guess; proven with `tests/sync.js`.
+
+**Stage 2 - habit feedback and the violin screens (medium, the heart of the current focus)**
+6. Pitch Check on the Fingerboard: a disc on every string that can play the heard note, below when sharp, above when flat, green within 3 cents. **(main, Toolkit)**
+7. Piece stage (learning, polishing, ready) and a goal tempo, and a Trainer for pieces: loop a bar range or phrase, speed up on clean passes, reusing `js/core/trainer.js`. **(main, Practice Room + Fretfall)**
+8. "Today's plan" card built from our own data: scales due for review, weakest notes and bars, the piece left longest, streak, with a reason line on each block. **(main, Practice Room)**
+9. Violin fingering planner (cheapest path over string, position and finger, written costs, score fingerings win), a pure `js/core` file with its own test, used by the Tab and Fingerboard views. **(main, Toolkit)**
+10. Silent bars in the click, and scoring the pulse inside them; single-string drills. **(main, Practice Room + Pitch Master)**
+11. Automatic practice minutes per day with a weekly summary; put the Trainer records, piece runs and history into the backup file and Drive sync (no keys in Drive).
+
+**Stage 3 - the big step**
+12. **Free-tempo scoring** (play a piece without the click): order-preserving alignment of detected note starts to the score's notes with a lag-change cost, slur starts from pitch changes, local time warp, a confidence figure. Needs its own benchmark cases first; may use worklet frame timestamps. **(main, Toolkit `assess.js` + Fretfall `sync.js`)**
+13. Repertoire: an own ABC reader (free fiddle tunes), an own Guitar Pro reader, and offline score scanning through Audiveris and the Lab helper. Built-in tunes only from CC0 lists unless the owner agrees to the others.
+
+**Stage 4 - later or only if wanted**
+14. Ear-training drill (intervals, adaptive sharp/flat/in-tune staircase on cents), solfege and H/B note names, pitch-wheel display.
+15. Finish a small set of display extras: piano roll zoom grid and click-to-hear, hand-position panel and string blur, printable fingering pages, share a result as a link, export a performance as WAV, step through a piece, per-part mute and solo.
+16. Experiments that must beat the benchmarks first: offline smoothing of `yin` over 2 or 3 candidates for finished takes; CREPE as an offline engine (note its 2 kHz top limit). Double stops from spectral peaks (large).
+17. Owner decisions before any work: the AI photo reader (cost, key, privacy), the camera posture check (about 17 MB), optional AI-written feedback, extra instrument sounds (SF3 bank download).
+
+**Done so far from the reviews:** Scale Trainer spaced review (v147); worker-driven scheduler and click (v148); this notes file.

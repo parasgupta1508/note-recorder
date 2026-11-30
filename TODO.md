@@ -163,3 +163,4 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 
 - Scale Trainer spaced review (done): each scale has a box, "Next scale due" jumps to the most overdue one. Ideas not done yet from Orfeo/LenMus: solfege note names, Step Through for Piece practice, ear-training drill, pYIN-style smoothing in yin, CREPE as an optional f0 engine.
 - Ideas from reviewed apps (Orfeo, LenMus, CREPE, Sonic Visualiser, OSMD, Tone.js, alphaTab) are kept in docs/app-review-notes.md, to be built after all reviews.
+- Build order from the app reviews (Stage 1 to 4) is at the end of docs/app-review-notes.md. Waiting for the owner to pick what to start.
