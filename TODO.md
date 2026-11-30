@@ -9,6 +9,37 @@
 - [ ] CREPE: not built (needs a model download). Only worth it if noisy rooms stay a problem.
 - [ ] Compare the Tuner against SoundCorset (Android) on the same notes: settle time and steadiness.
 
+## RESUME HERE (set 2026-12-01): accuracy first, then quality and new features
+**When the owner says "resume", start with this section.** Full reasoning, numbers and every app review are in `docs/app-review-notes.md` (sections "Accuracy first" and "Recommended build order"). Priority from the owner: (1) accuracy, (2) efficiency and quality, (3) new features. Ideas only from other apps, never copy GPL, MPL or AGPL code. Back up to GitHub at the end of each set of changes.
+
+**Measured on 2026-12-01 (what the plan rests on)**
+- Synthetic ratchets are at their ceiling: `bench` 1.00, `strings` mean F1 0.988, `pitch-sweep` max error 2.5 cents (violin), `scale-scorers` pass. They cannot show gains any more; real sound is needed.
+- `node tests/gold.js` (real speaker-to-microphone clips in `tests/audio/gold/`): frame pitch is fine (80 s violin clips: 95 to 99.8% within 50 cents). pyin and mpm are already in the registry and are no better than yin, so smoothing and CREPE experiments are low value.
+- The weak spot is **finding the notes in long real violin performances**: note F1 0.35 to 0.59 (50 ms tolerance), 0.41 to 0.76 after removing the constant speaker-path delay of 0.13 to 0.18 s, 0.57 to 0.91 at 100 ms. Short 20 s clips read 0.82 to 0.94 once the delay is removed.
+- **False alarms in silence** are 4 to 30% of silent frames on violin clips (room tail, noise).
+- Compute is cheap (`yin` about 2.4 s per minute of audio); efficiency is not the bottleneck.
+
+**Accuracy steps, in order** (run the ratchet in CLAUDE.md before and after any detection or grading change)
+- [ ] 1. Put `tests/gold.js` under a ratchet: a saved baseline per clip (note F1 at 100 ms, f1s, false-alarm rate, frame accuracy) that only goes up, in `tests/baselines/`. Small. Do this first so later gains are provable.
+- [ ] 2. **Detection report** on the real violin clips (no code changes): which notes are lost and why (fast notes, slurs, repeated notes, bow changes). Show the owner before changing anything. Then improve note finding using ideas from Violin Toolkit `assess.js`: onset from a level jump of 1.8x within the last 130 ms; onset from a pitch change for slurred notes (three frames agreeing within 30 cents); an order-preserving alignment of detected notes to the written notes with a lag-change cost. Judge by gold F1 and `--pieces`.
+- [ ] 3. Cut false alarms in silence (gate and clarity rule on the gold clips) without raising missed notes.
+- [ ] 4. Real-piece check: `node tests/mic-loopback.js --mode speaker --direct --pieces` (silent; was started 2026-12-01 and its log was not read yet, re-run it), then the speaker version with the owner at the PC. List the pieces that score low and why (known: Mozart K. 155 84% vs 85% needed; Joplin 3 octave errors and 18 of 195 missed; notes under 100 ms apart found about 40%).
+- [ ] 5. **The owner supplies real violin clips with a teacher's marks** (TODO "current main objective" items 1 to 5). Measure each clip's own pitch offset first, check clean playing gets Merit or Distinction, never tune to one clip. This replaces the synthetic-only grader constants (6 cents full marks, tone wobble, 0.08 beat grace).
+- [ ] 6. Free-tempo scoring (a piece played with no click): order-preserving alignment of onsets to score notes, local time warp, a confidence figure (Violin Toolkit `assess.js`, Fretfall `sync.js`). After steps 2 and 5.
+- [ ] 7. Smaller accuracy items: octave errors on piano (Joplin); just/Pythagorean zone following modulations (one tonic today); Wait mode clarity and listening share; headphone delay unknown; AudioWorklet recording tap (no dropped blocks) and frame times from the audio clock.
+
+**Quality and efficiency, after accuracy** (small first)
+- [ ] Coach text with hand cues and finger numbers ("a semitone high, 2nd finger"; sharp: finger back toward the scroll, flat: forward toward the bridge), covered by `psFeedbackCheck`.
+- [ ] Colour-blind safe grade colours (Okabe-Ito) plus a shape or label cue, as a Settings switch.
+- [ ] Resume audio after an iOS interruption (`interrupted` state) in `getCtx()`; needs a phone check.
+- [ ] Recording crash recovery (save chunks to IndexedDB) and an AudioWorklet recording tap with the old node as fallback.
+- [ ] Cursor and beat dots timed from `getOutputTimestamp()`; prove with `tests/sync.js`.
+
+**New features, after that** (order and details in the notes file): Pitch Check disc per string on the Fingerboard; piece stage, goal tempo and a Trainer for pieces; "Today's plan" card; violin fingering planner; silent bars in the click and single-string drills; automatic practice minutes and syncing history to Drive; ABC and Guitar Pro readers and offline score scanning (Audiveris); ear-training drill and solfege names. Owner decisions pending: the AI photo reader (cost, key, privacy), the camera posture check (about 17 MB), optional AI-written feedback, extra instrument sounds, which built-in tunes may be added.
+
+**Already done from the reviews:** Scale Trainer spaced review (v147), worker-driven scheduler and click (v148).
+
+
 ## CURRENT MAIN OBJECTIVE: violin scale detection, evaluation and habit feedback (set 2026-11-30)
 
 **Read this first.** The owner's goal: detect a violin player's scale accurately, grade it well, and tell the player which *habits* to fix. **Violin only for now** (guitar and ukulele stay as they are, do not break them). Everything is still tested on synthesised or speaker-played sound; real violin playing is the missing check.
