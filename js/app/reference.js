@@ -36,12 +36,12 @@ function refPlay(tl, opts = {}) {
       g.forEach(n => REF.ui.push(setTimeout(() => { if (REF.playing && opts.onNote) opts.onNote(n.index); }, Math.max(0, (t0 + n.startMs / 1000 - c.currentTime + (c.outputLatency > 0 && c.outputLatency < 0.5 ? c.outputLatency : 0)) * 1000))));
     }
   };
-  pump(); REF.timer = setInterval(pump, 50);
+  pump(); REF.timer = workerInterval(pump, 50);
   const end = (t0 - c.currentTime) * 1000 + timelineEndMs(tl);
   REF.ui.push(setTimeout(() => { const f = REF.onEnd; refStop(); if (f) f(); }, end + 60));
 }
 function refStop() {
-  clearInterval(REF.timer); REF.timer = null; REF.ui.forEach(clearTimeout); REF.ui = [];
+  clearWorkerInterval(REF.timer); REF.timer = null; REF.ui.forEach(clearTimeout); REF.ui = [];
   REF.nodes.forEach(o => { try { o.stop(); } catch {} }); REF.nodes = []; REF.playing = false; REF.onEnd = null;
 }
 

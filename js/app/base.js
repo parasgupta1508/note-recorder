@@ -52,3 +52,15 @@ $('mainTabs').addEventListener('keydown', e => {                              //
 });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) showTab(g.dataset.go); });
 
+
+// ----- A steady timer for audio scheduling (the idea of Tone.js's Ticker): the beat is kept by a Web Worker, so a busy screen (pitch detection, drawing) cannot make the note scheduler late. -----
+// Falls back to setInterval when a worker cannot be made (file://, blocked). Use workerInterval / clearWorkerInterval like setInterval / clearInterval.
+function workerInterval(fn, ms) {
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(function(){postMessage(0)},${Math.max(5, Math.round(ms))})`], { type: 'text/javascript' }));
+    const w = new Worker(url); URL.revokeObjectURL(url);
+    w.onmessage = () => fn();
+    return { w };
+  } catch { return { t: setInterval(fn, ms) }; }
+}
+function clearWorkerInterval(h) { if (!h) return; if (h.w) { h.w.onmessage = null; h.w.terminate(); } else clearInterval(h.t); }

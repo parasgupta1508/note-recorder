@@ -33,11 +33,11 @@ function beatPump() {
 }
 function startMetro(at) {   // at: the audio-clock time of beat 1 (the caller's own time, so the click and the cursor share one clock)
   stopMetro(); const c = getCtx(); metroNext = at != null ? at : c.currentTime + 0.08; metroBeat = 0; metroOn = true;
-  beatQ = []; metroTick(); metroTimer = setInterval(metroTick, 50); cancelAnimationFrame(beatRaf); beatRaf = requestAnimationFrame(beatPump); $('metro').classList.add('on'); $('metro').textContent = '■ Click';
+  beatQ = []; metroTick(); metroTimer = workerInterval(metroTick, 50); cancelAnimationFrame(beatRaf); beatRaf = requestAnimationFrame(beatPump); $('metro').classList.add('on'); $('metro').textContent = '■ Click';
 }
 function stopMetro() {
   if (typeof sc !== 'undefined') sc.countEnd = null;
-  clearInterval(metroTimer); metroTimer = null; beatTimers.forEach(clearTimeout); beatTimers = []; beatQ = []; cancelAnimationFrame(beatRaf); beatRaf = 0; metroOn = false;
+  clearWorkerInterval(metroTimer); metroTimer = null; beatTimers.forEach(clearTimeout); beatTimers = []; beatQ = []; cancelAnimationFrame(beatRaf); beatRaf = 0; metroOn = false;
   if ($('beats')) flashBeat(-1); $('metro').classList.remove('on'); $('metro').textContent = '♩ Click';
 }
 $('metro').onclick = () => metroOn ? stopMetro() : startMetro();
