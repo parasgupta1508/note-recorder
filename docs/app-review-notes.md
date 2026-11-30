@@ -192,6 +192,16 @@ A small student research project (a paper, "Learning to Listen: Machine Learning
   4. A lesson on **what not to commit:** the repo has dozens of uploaded files and logs with the author's local folder path inside. Ours keeps recordings in git-ignored folders; keep it that way.
 - **Skip:** the Node and Python server (we are an offline web app), the Gemini and Audiveris wiring as written, the plotting code.
 
+### Violin Pitch Master (github.com/OneCalmCloud/violin-pitch-master, no licence file) - deep scan done
+A tiny hobby page (chinese interface, about 250 lines of its own code, last touched July 2024, no stars): pick a major scale, play the notes in order, and a needle gauge shows how close you are. No licence file, so ideas only. Read: all of it (`index.html` and `js/tone.js`, plus the README). I did not run it.
+- **How it works:** three scales only (C, G, D major) over 16 notes from A3 to B5; a plain autocorrelation pitch finder (sample rate fixed at 48,000 in the code, quiet signals under an RMS of 0.01 ignored); the gauge needle shows the distance in Hz from the nearest note (a 40 Hz wide dial); a task list shows the next note in a row of steps.
+- **The drill rule (the one idea in it):** each frame in tune adds 5 to a progress bar, each frame out of tune takes 1 away; at 100 the next note of the scale lights up. So the player must **hold the note in tune for a while** to move on, and the bar fills quickly when right and drains slowly when a little off. There is a **Loop** tick and a **Single string** mode that keeps only the four notes of one string (G, D, A or E string) in first position.
+- **Mistakes to learn from, not copy:** the tolerance is plus or minus 3 **Hz**, which is about 23 cents at 220 Hz but only 5 cents at 988 Hz, so the grading is strict on high notes and loose on low ones (we use cents everywhere); the sample rate is fixed at 48,000 although a phone often runs at 44,100, so every reading would be a few percent out; there is a permanent `ScriptProcessorNode`.
+- **What we could take (small):**
+  1. **Single-string drills:** play only one string's notes in the chosen position (four notes on each string in first position: G A B C, D E F# G, and so on) as a focused warm-up and a way to learn finger patterns, with the grader and the Trainer working as usual. A new choice next to Position in the Scale drills; touches the scale builder in `js/core/library.js` and the screen controls, and must not change the existing drills.
+  2. **A fill-and-drain "in tune" meter** on the current note in Wait mode (fills fast while in tune, drains slowly): quick positive feedback while holding. Check first whether our Wait mode already shows something like it.
+- **Skip:** everything else (the gauge, the fixed three keys, the pitch finder). Our tuner and drills are far ahead.
+
 ## Combined shortlist (update after each review)
 | Idea | From | Size | Value |
 |---|---|---|---|
@@ -241,5 +251,7 @@ A small student research project (a paper, "Learning to Listen: Machine Learning
 | Offline OMR with Audiveris through the Lab helper: printed or scanned PDF to MusicXML | Violin Teacher | medium | medium-high: adds printed scores with no cloud; needs Java; output needs correction; check licence |
 | Physical cues in coach text ("sharp: finger back toward the scroll; flat: forward toward the bridge") | Violin Teacher | small | medium-high for violin, guitar, ukulele |
 | Optional AI "explain this run in words" button fed only with our own findings | Violin Teacher | small-medium | low; owner decision on keys and privacy |
+| Single-string drills (one string's notes in the chosen position) | Violin Pitch Master | small | small-medium for beginners and finger patterns |
+| Fill-and-drain in-tune meter on the current note in Wait mode (check what we already show) | Violin Pitch Master | small | small |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
