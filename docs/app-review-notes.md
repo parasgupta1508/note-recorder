@@ -121,6 +121,20 @@ Read: MDN's AudioWorklet page and Chrome's "Audio worklet design patterns" artic
   - A worklet cannot start without a user tap on some phones (same as `resume()`); our flow already starts from a button.
   - Added latency: none if blocks are 128; a 512-sample hop adds about 12 ms at 44.1 kHz, which our timing check already measures and removes.
 
+### Fretfall Player (github.com/fretfall/player, MIT) - deep scan done
+A browser player that shows Guitar Pro and MusicXML tabs as falling notes on a 3D fretboard, plus tablature, notation and piano views, plays along with a synth or the band's recording, with loops, speed trainer and metronome. Plain ES modules, no framework, about 70 kB. Tabs are read and played by alphaTab. Read: the whole README (including its public control API), `sync.js`, `fingering.js`, and a search of `player.js` for the trainer, count-in and phrase code. Not read: the 3D drawing (`highway.js`, 170 KB), themes, performance profiler, the rest of `player.js`. Ideas only; MIT would allow copying with the notice, but we write our own.
+- **Line a recording up with a score (`sync.js`) - the most useful part.** It finds `audio time = offset + ratio x chart time`: it turns the recording into an "onset envelope" (how sharply the sound changes at each step: spectral flux on log magnitudes, minus the local 0.8 s average), then slides the chart's note onsets over it. Coarse search by FFT cross-correlation for every offset at once and every tempo ratio from 0.9 to 1.1; fine search around the best; a **confidence** figure (best fit against the envelope's average; under about 2 means the recording probably is not this piece). `snapOffset` then puts the first note on its attack.
+  - For us: lets Piece practice score a take played **without the click** (free tempo), by first finding the player's own offset and tempo against the score, then grading pitch and evenness inside that. Today scoring needs Tempo or Wait mode. Also useful for the Lab (line a reference recording up with a score) and as a second way to measure our timing delay. Medium to large; needs benchmarks on real takes (rubato, repeated notes, wrong notes).
+- **Hand positions by dynamic programming (`fingering.js`).** Groups notes played together, gives each group a few possible hand positions (index finger on the position fret, one finger per fret, a span of four), then picks positions over the whole song with the lowest cost: a shift costs 1 + 0.3 per fret, half price if there is a rest of 0.4 s or more, and a small pull to keep the index finger on the lowest note. Open strings do not pin the hand.
+  - For us: a better "automatic position" for the Tab and Fingerboard views of guitar and ukulele scores that give no fingering. A violin version needs its own rules (finger patterns, half positions, string crossings, 1st to 5th positions) rather than a four-fret span. We should first look at how `ppPlan` chooses positions today.
+- **Phrase bars and a speed trainer on a loop.** The song is cut into named sections or phrases, drawn as bars (coloured by difficulty), click to jump, drag across bars to loop whole phrases (snaps to phrase edges, shift for free choice), drag the loop's edges. Their trainer: while looping at 90% speed or slower, each time round is 10% faster, and it stops itself at 100%.
+  - For us: **a trainer for pieces.** Our Scale Trainer rule (`js/core/trainer.js`) is pure and could drive a bar-range or phrase in Piece practice, speeding up only on clean passes (ours is score-based, theirs is just repeats, so ours is better). Phrase bars with difficulty colour from our own per-bar results would also show which bars need work.
+- **Count-in rule:** beats clicked before play starts, twice as many once the tempo is 120 BPM or faster, so a count-in at a fast tempo is not over in a blink. Tiny change for our count-in.
+- **Control API as one object and one event:** `fretfall.controls` holds every control state and one `fretfall:controls` event fires on any change. A neat pattern for our screens, no action needed.
+- **Offsets:** a nudge in ms on top of the automatic fit and the device's audio delay, plus `snap()`. We already measure the delay (timing check); a manual nudge in Settings is an option.
+- **Skip:** the 3D highway (we have one falling roll, kept in one place on purpose), band windows, themes, embedding API, the piano view of guitar parts.
+- Reinforces: Guitar Pro import (they rely on alphaTab for it).
+
 ## Combined shortlist (update after each review)
 | Idea | From | Size | Value |
 |---|---|---|---|
@@ -145,5 +159,10 @@ Read: MDN's AudioWorklet page and Chrome's "Audio worklet design patterns" artic
 | Replace the recording tap (`ScriptProcessorNode`) with an AudioWorklet recorder, old node as fallback | AudioWorklet | small | medium: no gaps in recordings, removes a deprecated API |
 | Frames stamped with the audio clock from a worklet (and `yin` in a Web Worker) | AudioWorklet | large, risky | high for timing accuracy; simplifies pracDt/fixedRate; needs full ratchet + real-sound tests |
 | Level meter and clipping measured in the worklet | AudioWorklet | small | small |
+| Line a free-tempo take up with the score (onset envelope + FFT cross-correlation, offset + tempo ratio + confidence) | Fretfall sync.js | medium-large | high: scoring without the click; also Lab and timing check |
+| Trainer for pieces: loop a bar range or phrase, speed up on clean passes (reuse core/trainer.js) | Fretfall, our Scale Trainer | medium | high |
+| Phrase bars with difficulty colour from our own bar results; drag to loop phrases | Fretfall | medium | medium |
+| Automatic hand position by dynamic programming (guitar and ukulele first; violin needs its own rules) | Fretfall fingering.js | medium | medium |
+| Count-in twice as long at 120 BPM and above | Fretfall | small | small |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
