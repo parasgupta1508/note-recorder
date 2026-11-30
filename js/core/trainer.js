@@ -47,3 +47,18 @@ function trainerStep(st, pct, o = {}) {
 function trainerSummary(st) {
   return `${st.bpm} BPM → goal ${st.goal}` + (st.best ? ` · best clean ${st.best}` : '') + ` · ${st.clean}/${TRAIN.needClean} clean`;
 }
+
+// ----- Spaced review (the idea of the Leitner box from flashcard trainers): which scale to come back to, and when -----
+// Each scale's record has a box 0..5. A scale that was sped up or finished moves one box up, a scale that was slowed down goes back to box 0. The higher the box, the longer until it is due.
+const TR_DAYS = [0.5, 1, 2, 4, 8, 16], TR_DAY_MS = 86400000;
+const trainerBox = (box, action) => { const b = Math.max(0, Math.min(5, Math.round(+box) || 0)); return action === 'down' ? 0 : (action === 'up' || action === 'goal') ? Math.min(5, b + 1) : b; };
+// recs: { key: { t (time last practised), box, best, bpm } }. Returns the scales that are due, the most overdue first: [{ key, overdueDays }].
+function trainerDue(recs, now) {
+  const out = [];
+  Object.keys(recs || {}).forEach(k => {
+    const r = recs[k]; if (!r || !isFinite(r.t)) return;
+    const due = r.t + TR_DAYS[Math.max(0, Math.min(5, Math.round(+r.box) || 0))] * TR_DAY_MS;
+    if (now >= due) out.push({ key: k, overdueDays: (now - due) / TR_DAY_MS });
+  });
+  return out.sort((a, b) => b.overdueDays - a.overdueDays);
+}

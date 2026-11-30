@@ -19,4 +19,11 @@ ok(s.best === 72, 'best clean tempo is remembered');
 ok(lib.trainerStep(lib.trainerNew({ bpm: 70, goal: 72, step: 4 }), 95).st.bpm === 70 && run(lib.trainerNew({ bpm: 70, goal: 72, step: 4 }), [95, 95])[1] === 'up:72', 'a step never goes past the goal');
 ok(lib.trainerStep(st, NaN).action === 'stay', 'a missing score counts as a weak pass, not a crash');
 ok(/goal 72/.test(lib.trainerSummary(st)), 'summary names the goal');
+
+// spaced review
+ok(lib.trainerBox(0, 'up') === 1 && lib.trainerBox(5, 'goal') === 5 && lib.trainerBox(3, 'down') === 0 && lib.trainerBox(2, 'stay') === 2, 'a scale moves up a box when sped up, back to 0 when slowed down, and stays on a plain pass');
+const D = 86400000, now = 100 * D;
+const due = lib.trainerDue({ a: { t: now - 3 * D, box: 1 }, b: { t: now - 3 * D, box: 3 }, c: { t: now - 10 * D, box: 2 }, d: { t: now - 1 * D, box: 2 }, e: null }, now);
+ok(due.map(x => x.key).join() === 'c,a', 'only scales past their interval are due, the most overdue first: ' + due.map(x => x.key).join());
+ok(lib.trainerDue({}, now).length === 0 && lib.trainerDue(null, now).length === 0, 'nothing practised yet means nothing due');
 console.log(fail ? 'FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);

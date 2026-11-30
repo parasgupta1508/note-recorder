@@ -24,7 +24,9 @@ function trRender() {
   $('scTrBox').hidden = !on; b.hidden = !on;
   if (!on || !TR.st) return;
   $('scTrGoal').value = TR.cfg.goal; $('scTrStep').value = String(TR.cfg.step);
-  b.textContent = '🎯 Trainer · ' + trainerSummary(Object.assign({}, TR.st, { bpm: +$('scBpm').value || TR.st.bpm }));
+  const due = trainerDue(TR.rec, Date.now()).filter(d => d.key !== trKey());
+  b.textContent = '🎯 Trainer · ' + trainerSummary(Object.assign({}, TR.st, { bpm: +$('scBpm').value || TR.st.bpm })) + (due.length ? ` · ${due.length} other scale${due.length > 1 ? 's' : ''} due for review` : '');
+  $('scTrDue').hidden = !due.length;
   if (typeof renderScale === 'function' && $('scSetBpm')) $('scSetBpm').textContent = $('scBpm').value + ' BPM';
 }
 function trSet(on, quiet) {
@@ -44,11 +46,18 @@ function trainerPass(pct) {
   if (!TR.on || !TR.st) return null;
   TR.st.bpm = clampBpm($('scBpm').value);                      // the player may have changed the tempo by hand since the last pass
   const r = trainerStep(TR.st, pct, { min: 30, max: 240 }); TR.st = r.st;
-  TR.rec[trKey()] = { bpm: TR.st.bpm, best: TR.st.best, t: Date.now() }; trSave();
+  const old = TR.rec[trKey()] || {}; TR.rec[trKey()] = { bpm: TR.st.bpm, best: TR.st.best, t: Date.now(), box: trainerBox(old.box, r.action) }; trSave();
   $('scBpm').value = TR.st.bpm; savePrefs(); trRender();
   return r;
 }
 
+// Jump to the scale that is most overdue for review (the key is the seven drill settings joined by |).
+$('scTrDue').onclick = () => {
+  const d = trainerDue(TR.rec, Date.now()).filter(x => x.key !== trKey())[0]; if (!d) return;
+  if (sc.running || demoIdx >= 0) stopScale();
+  const v = d.key.split('|'); ['scInst', 'scRoot', 'scType', 'scSpan', 'scBow', 'scPos', 'scSig'].forEach((id, i) => { if (v[i] != null && $(id).querySelector(`option[value="${v[i]}"]`)) $(id).value = v[i]; if (i === 0) $(id).dispatchEvent(new Event('change')); });
+  $('scType').dispatchEvent(new Event('change')); trSync(); setMsg('Back to a scale that is due for review');
+};
 $('scTrainer').onclick = () => trSet(!TR.on);
 $('scTrGoal').onchange = () => { TR.cfg.goal = clampBpm($('scTrGoal').value); if (TR.st) TR.st.goal = TR.cfg.goal; trSave(); trRender(); };
 $('scTrStep').onchange = () => { TR.cfg.step = +$('scTrStep').value || TRAIN.step; if (TR.st) TR.st.step = TR.cfg.step; trSave(); trRender(); };
