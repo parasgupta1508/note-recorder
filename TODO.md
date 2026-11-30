@@ -162,3 +162,4 @@ Air on the G String violin 60/62 and piano 216/216; Can't Help Falling in Love p
 - [ ] Engraved staff: a repeat-expanded piece still falls back to the simple staff; the simple staff draws no ties, slurs or beams.
 
 - Scale Trainer spaced review (done): each scale has a box, "Next scale due" jumps to the most overdue one. Ideas not done yet from Orfeo/LenMus: solfege note names, Step Through for Piece practice, ear-training drill, pYIN-style smoothing in yin, CREPE as an optional f0 engine.
+- Ideas from reviewed apps (Orfeo, LenMus, CREPE, Sonic Visualiser, OSMD, Tone.js, alphaTab) are kept in docs/app-review-notes.md, to be built after all reviews.
