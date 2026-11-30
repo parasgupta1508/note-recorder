@@ -23,10 +23,22 @@ The owner gives other apps one at a time. Each is scanned and the best ideas are
 - Try as an optional `f0` engine (registry in `js/app/engines/`) for Detailed and file analysis only. Must pass `tests/engine-contract.js` and the benchmarks. Auto must stay yin, classic, basicpitch until the owner approves.
 - Model is 2 MB (tiny) to 22 MB (full); too slow for the live tuner.
 
-### Sonic Visualiser (GPL, desktop analysis tool)
-- Use as a checking tool: load recordings from `tests/_mic/` and compare its pitch track with `yin()`.
-- pYIN idea (several pitch candidates per frame plus smoothing over time, Mauch and Dixon 2014): try inside `yin` against `tests/bench.js`. Implement from the paper, not from the GPL code.
-- A spectrogram or pitch-curve view on the Recorder and result card.
+### Sonic Visualiser (GPL-2.0, desktop analysis tool) - deep scan done
+Read: README, the layer list of `svgui`, and the whole pYIN plugin (`c4dm/pyin`, GPL-2.0): `YinUtil`, `MonoPitchHMM`, `PYinVamp`, `SparseHMM`. Ideas only, no code copied.
+- **What the program is:** loads audio, draws waveform and spectrogram layers, lets you annotate (time points, notes, curves), runs analysis plugins (beat tracker, pitch tracker), plays the audio back with the annotations, slows down and loops (even non-contiguous areas), exports.
+- **pYIN, in plain words:** our `yin()` takes the first dip under one fixed threshold (0.15) in each frame, decides alone, and the next frame knows nothing about it. pYIN instead keeps several pitch candidates per frame, each with a probability, then picks the best path through the whole recording, so one bad frame (an octave jump, a noise dip) is overruled by its neighbours.
+  - Candidates: instead of one threshold it tries 100 thresholds (0.01 to 1.00) with a prior over them (default a beta-shaped one that favours low thresholds); every dip a threshold finds gets that threshold's weight. Result: a list of (pitch, probability) per frame.
+  - Parabolic refinement of each dip (we already do the equivalent).
+  - A hidden Markov model over pitch bins (5 bins per semitone, 69 semitones from 61.7 Hz) with a voiced and an unvoiced copy of each. Moving to a nearby pitch is likely (triangular weights over about 5 bins), staying put is 0.99, switching voiced/unvoiced is 0.01. Viterbi finds the best path. The output is never an average: every value is a genuine candidate from some threshold.
+  - Low-amplitude suppression (frames under a level are damped) and a note stage: a second HMM turns the track into notes; onset sensitivity 0.7 (a level jump) and a minimum note length of 0.1 s prune short blips.
+  - Its own README lists where it fails: reverb or echo, several instruments, and a string that keeps ringing while the melody moves. Those are the same cases our `tests/strings.js` covers (ringing, reverb).
+- **What we could take (needs benchmarks first):**
+  1. Offline smoothing for finished takes: keep 2 or 3 candidates per frame from `yin` (the first dip and the next lower dip or the octave check result) and choose the path with a small Viterbi in a new core file; use it only in the recorded analysis and the result card, not in the live tuner. Check with `tests/bench.js`, `tests/strings.js`, `tests/pitch-sweep.js`; it must not make anything worse.
+  2. A level-jump onset rule with a minimum note length (we have `markAttacks` and `AttemptDetector`; compare thresholds).
+  3. Low-level damping before deciding a pitch (check against our clarity gate).
+- **What we could take as app features:** a spectrogram or pitch-curve picture of a finished take on the result card (shows vibrato, scoops and drift in one look); seamless loop of several separate bar ranges; playback of the detected notes over the player's own recording to hear what the app heard.
+- **As a tool for us (not in the app):** open `tests/_mic/` recordings in Sonic Visualiser with the pYIN plugin and compare with `yin()` to find the frames where our detector is wrong.
+- **Skip:** OSC remote control, the Qt desktop parts, the plugin host (Vamp/Piper).
 
 ### OpenSheetMusicDisplay (BSD)
 - Skip: Verovio already draws the staff.
@@ -54,7 +66,9 @@ The owner gives other apps one at a time. Each is scanned and the best ideas are
 | Step Through in Piece practice | Orfeo | medium | medium |
 | Per-part mute / solo / volume | alphaTab | small | medium |
 | Click-drag loop range on the staff | alphaTab | medium | medium |
-| pYIN-style smoothing in yin | Sonic Visualiser | medium | unknown, benchmark first |
+| Offline Viterbi smoothing over 2-3 yin candidates (finished takes only) | Sonic Visualiser (pYIN) | medium | likely good for octave jumps, benchmark first |
+| Spectrogram / pitch-curve picture on the result card | Sonic Visualiser | medium | medium |
+| Loop several separate bar ranges | Sonic Visualiser | small | small |
 | CREPE as an optional engine | CREPE | medium | unknown, benchmark first |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
