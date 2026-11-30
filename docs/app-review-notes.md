@@ -19,9 +19,20 @@ The owner gives other apps one at a time. Each is scanned and the best ideas are
 - Key-signature and interval theory quizzes drawn on the staff.
 - Note: the lenmus.org site had a broken certificate, so this came from a search summary only.
 
-### CREPE (MIT, neural pitch detector)
-- Try as an optional `f0` engine (registry in `js/app/engines/`) for Detailed and file analysis only. Must pass `tests/engine-contract.js` and the benchmarks. Auto must stay yin, classic, basicpitch until the owner approves.
-- Model is 2 MB (tiny) to 22 MB (full); too slow for the live tuner.
+### CREPE (MIT, neural pitch detector) - deep scan done
+Read: README and the whole of `crepe/core.py` (the model and the decoding). Not seen: the weight files (they are not in the repository listing and the PyPI source package is only 16 KB), so **model download sizes are unverified**. The "2 MB tiny, 22 MB full" figures written earlier were from memory and should be treated as wrong until checked: the full model is about 22 million numbers, which is likely close to 90 MB unquantised.
+- **How it works:** the sound is resampled to 16 kHz and cut into 1024-sample frames (64 ms) every 10 ms. Each frame is normalised (level-independent) and goes through six convolution layers and a final layer of 360 outputs, one per pitch step of 20 cents. Output: a probability for each of the 360 steps.
+- **Range:** the 360 steps cover 7180 cents starting about 32 Hz, so the top is about 2 kHz (around B6). **A violin note above that (C7 and up) cannot be reported at all.** Guitar and ukulele are inside the range. This matters for high-position violin scales.
+- **Decoding:** the pitch is not the winning step. It is a weighted average of the activations around the winning step (the "argmax-local weighted average"), which gives better than 20-cent accuracy. Confidence is the highest activation (0 to 1), used as a voicing measure.
+- **Optional smoothing:** a Viterbi path with a transition prior that favours nearby steps (weights fall off over 12 steps), the same idea as pYIN's HMM (see Sonic Visualiser).
+- **Five sizes:** tiny, small, medium, large, full (width multiplier 4 to 32 on the same six-layer design). Smaller is faster and slightly less accurate.
+- **Training data:** voice and instruments (MIR-1K, Bach10, MedleyDB, NSynth and synthetic sets). No claim about bowed violin played in a room; we would have to test.
+- **Its own caveats:** monophonic only; 16 kHz input.
+- **What we could take:**
+  1. As an *offline* second opinion for finished takes and file analysis (Detailed mode), as an `f0` engine in the registry. Needs the model converted for TensorFlow.js (we already ship TF.js for Basic Pitch) and hosted in `vendor/` behind the service worker cache.
+  2. Only if it beats `yin` on `tests/strings.js` and `tests/bench.js` **above and below** the 2 kHz limit (we would fall back to `yin` for high notes).
+  3. Even without CREPE: copy the *decoding ideas* into our own code: confidence as the peak activation, local weighted average around the peak, and a Viterbi pass that prefers nearby pitches.
+- **Cost against our app:** a large first download, slower than `yin` on a phone, and not usable in the live tuner. Value is unproven, and our own tests already found the grader, not the pitch engine, limits scale drills (all engines within 0.4 cents). Treat as a low-priority experiment.
 
 ### Sonic Visualiser (GPL-2.0, desktop analysis tool) - deep scan done
 Read: README, the layer list of `svgui`, and the whole pYIN plugin (`c4dm/pyin`, GPL-2.0): `YinUtil`, `MonoPitchHMM`, `PYinVamp`, `SparseHMM`. Ideas only, no code copied.
@@ -69,6 +80,7 @@ Read: README, the layer list of `svgui`, and the whole pYIN plugin (`c4dm/pyin`,
 | Offline Viterbi smoothing over 2-3 yin candidates (finished takes only) | Sonic Visualiser (pYIN) | medium | likely good for octave jumps, benchmark first |
 | Spectrogram / pitch-curve picture on the result card | Sonic Visualiser | medium | medium |
 | Loop several separate bar ranges | Sonic Visualiser | small | small |
-| CREPE as an optional engine | CREPE | medium | unknown, benchmark first |
+| CREPE as an optional offline engine (high notes fall back to yin) | CREPE | medium-large | low until a benchmark shows a gain; check model download size first |
+| Peak-confidence, local weighted average and Viterbi decoding ideas in our own code | CREPE, pYIN | medium | same idea as the smoothing row |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
