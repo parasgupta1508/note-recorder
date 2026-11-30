@@ -82,6 +82,15 @@ Read: README, licence, folder map, and these source files: `abc_timing_callbacks
   3. Optional: export what "Hear piece" plays as a WAV or MIDI file.
 - **Skip:** its soundfont playback (our recordings are better), drag-to-edit, chord grid, the renderer (Verovio already draws our staff).
 
+### Howler.js (MIT, general audio playback library) - deep scan done
+Read: README and the core file `howler.core.js` (2,177 lines: unlock, suspend and resume, codecs, play locks, fades). It is a playback helper (play, pause, volume, fade, sprites, 3D sound) that uses Web Audio and falls back to HTML5 audio. We already have our own sampler, scheduler and mixing, so there is little to take. Ideas only; no need to add the library.
+- **Interrupted audio on iPhone and iPad (a real gap in our app):** Howler treats the context state `interrupted` (a phone call, Siri, another app taking the audio) as something to resume, not only `suspended`. Our `getCtx()` in `js/app/base.js` resumes only when the state is `suspended`, so after an interruption on iOS the click, Hear scale and the tuner beep can stay silent until the page is reloaded. Fix idea: in `getCtx()` and the other `resume()` spots, resume when the state is `suspended` or `interrupted`, and also resume on `visibilitychange` back to visible and on the context's `statechange`. Small and safe. Cannot be tested in Node or headless Edge; needs an iPhone check by the owner.
+- **Suspend the audio engine when idle** (Howler: after 30 seconds with nothing playing it calls `ctx.suspend()`, and resumes on the next play). Saves battery on phones. Careful for us: do it only when the microphone is off and nothing is playing, and remember a suspended context stops `currentTime`, which our schedulers and the timing check rely on. Low priority.
+- **Unlock on first touch:** it plays one silent buffer inside the first tap so audio is allowed (needed on iOS and some Android). We call `resume()` inside button handlers, which covers the normal flow; a one-time silent-buffer unlock on the first touch anywhere would also cover playing before any audio button was used.
+- **Sample-rate surprise:** on iOS Safari the context sometimes opens at 48000 instead of 44100 after tabs are opened and closed, and Howler rebuilds the context. Our code reads `ctx.sampleRate` everywhere (the detector and `audioInfo`), so we are already safe; nothing to do.
+- **Fades:** gain ramps with `linearRampToValueAtTime`; we already fade note ends in the sampler.
+- **Skip:** HTML5 audio fallback and its pool of unlocked `Audio` objects (no browser we support needs it), the codec table (our recordings are mp3, which every current browser plays), sound sprites (our sampler does the same job by pitch), 3D and stereo panning.
+
 ## Combined shortlist (update after each review)
 | Idea | From | Size | Value |
 |---|---|---|---|
@@ -99,5 +108,7 @@ Read: README, licence, folder map, and these source files: `abc_timing_callbacks
 | Open ABC tunes (own reader, ABC to MusicXML) | abcjs | medium | high for violin: free fiddle and folk repertoire |
 | Nearest-note picking when tapping the staff | abcjs | small | small |
 | Export Hear piece as WAV or MIDI | abcjs | small | small |
+| Resume audio after an iOS interruption (state `interrupted`, tab visible again) | Howler.js | small | medium on iPhone, needs a phone check |
+| Suspend audio when idle (battery) | Howler.js | small | small, careful with timing |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
