@@ -146,6 +146,22 @@ A browser live-coding music environment: you type short patterns of text and it 
 - **Sample maps:** a JSON file that names notes and their sound files, with the nearest sample re-pitched (same as our sampler). Nothing new.
 - **Skip:** pattern language and mini-notation, live code editor, synth and effects engine, MIDI/OSC/serial/gamepad/Hydra bridges, desktop app, embed.
 
+### Live Music Coder (github.com/arnoldwender/wm-prototyp-live-music-coder, mixed licence) - deep scan done
+A browser and macOS live-coding music editor built on Strudel, Tone.js and plain Web Audio: code editor, node-graph view of the code, seven visualisers, MIDI keyboard input, sessions and examples, recording. **Mostly a wrapper around other people's engines (Strudel, Tone.js), which we already reviewed**, so little of it is new. Licence: the whole app is AGPL-3.0 (because it uses Strudel); some files the author wrote are separately MIT (audio context, analyser, recorder, sample import, orchestrator, MIDI utilities, i18n, persistence). Piano roll, pitch wheel and the Strudel adapter are AGPL. Ideas only. Read: README, `LICENSING.md`, the file tree, `analyzer.ts`, the top of `recorder.ts`, `compose-mode.ts`, `pianoroll.ts` and `colors.ts` comments. Not read: the editor, node graph, orchestrator, MIDI learn, MIDI keys, sessions.
+- **Its audio code is thin.** "Beat detection" is just RMS above 0.3; "dominant frequency" is the loudest FFT bin; the recorder is `MediaRecorder` to WebM (WAV only in the desktop app). All weaker than what we have; nothing to take there.
+- **Piano roll details worth copying as ideas (not code):**
+  - a **velocity lane** under the roll (for us: a lane showing how far each note was from pitch in cents, or its loudness; the grade colours already show it, a lane would show the number);
+  - **beat grid that gets finer as you zoom** (bar, half, quarter, eighth, sixteenth, each tier dimmer);
+  - **click a note to hear it** (audition) in the roll;
+  - piano key sidebar with real black-key shapes; notes get a glow while they sound. We already light keys and name notes; the zoom grid and click-to-hear are new for `js/app/falling-roll.js`.
+- **Pitch wheel, spiral, punchcard** visualisers: same pitch-wheel idea already noted from Strudel; the spiral (time as angle, age as radius) is a pretty picture of a long scale or practice session but low value.
+- **MIDI compose mode:** play a keyboard and notes are written into the editor, chords grouped by a 20 ms window, new line every N notes, with undo. Same idea for us in another form: **play a short phrase on the violin and have the app write it into a piece** (the Recorder already makes a Sheet from a take; "Save this take as a piece" into the library or Drive would close the loop). Medium size, depends on Recorder note quality (already benchmarked).
+- **Colour-blind safe palette (real gap in our app).** It uses an Okabe-Ito palette so engine colours stay distinguishable for colour-blind users. Our grade colours are green `#34d399`, amber `#fbbf24`, red `#f87171` (`css/app.css`), and I found no colour-blind option or `prefers-contrast` support. About 1 player in 12 men cannot tell red from green, and our in-tune / out-of-tune notes, level bar and result bands rely on exactly that. Fix idea: a Settings switch for a colour-blind-safe set (blue / orange / vermillion, Okabe-Ito) used by every grade colour, plus a shape or label cue (a tick or an arrow for sharp and flat). Small to medium; mostly CSS variables and a few places that hard-code colours; check with a colour-blindness simulator.
+- **Crash recovery for work in progress.** It autosaves the session to IndexedDB and restores it after a crash. Our Recorder keeps a take only in memory (`capPush` in `recorder.js`; I found no IndexedDB use there), so a reload, a phone killing the tab, or a crash loses a long take. Idea: write the take to IndexedDB in chunks as it is recorded and offer "Restore last recording" at the next start. Small to medium; worth doing for long practice sessions.
+- **Share by link with no server:** the whole code is compressed into the URL (lz-string) with a confirmation before running someone else's code. For us: **a link that carries a run result or a practice setup** (instrument, scale, BPM, score, notes to fix) so a student can send it to a teacher with no account and no upload; fits the planned teacher report. Keep the data small and say plainly what is in the link.
+- **Other:** solo and mute of layers by editing the code (already noted as part mute/solo); two tabs kept in time by leader election over `BroadcastChannel` (no use for us); German, English and Spanish with lazy-loaded languages (we are English only; a future option); four editor themes (we have light/dark).
+- **Skip:** code editor, node graph, engines, sessions library, Gist saving (we have Drive), the macOS shell.
+
 ## Combined shortlist (update after each review)
 | Idea | From | Size | Value |
 |---|---|---|---|
@@ -178,5 +194,10 @@ A browser live-coding music environment: you type short patterns of text and it 
 | Clock bridge: use `getOutputTimestamp()` (measured output position) instead of the `outputLatency` guess for cursor and beat dots and for `systemLagMs` | Strudel | small-medium | medium: more exact sync; provable with tests/sync.js |
 | Circular pitch-wheel display of intonation across a scale | Strudel | small-medium | medium, also for ear training |
 | Slow a recorded take or clip without changing pitch (overlap-add worklet, MIT "phaze") | Strudel | medium | small-medium, fair quality on violin |
+| Colour-blind safe grade colours (Okabe-Ito) plus a shape or label cue, as a Settings switch | Live Music Coder | small-medium | high for accessibility: our in/out-of-tune colours are red and green |
+| Crash recovery: save an in-progress recording to IndexedDB in chunks, offer Restore at next start | Live Music Coder | small-medium | medium-high for long takes |
+| Share a run result or practice setup as a compressed link (no server) | Live Music Coder | medium | medium; fits the teacher report |
+| Piano roll: finer grid on zoom, click a note to hear it, cents-or-loudness lane | Live Music Coder | small-medium | small-medium |
+| Save a played take as a piece (Recorder to library or Drive) | Live Music Coder | medium | medium |
 | Ear-training drill | LenMus | large | high (new feature) |
 | Guitar Pro import | alphaTab | large | high for guitar and ukulele |
