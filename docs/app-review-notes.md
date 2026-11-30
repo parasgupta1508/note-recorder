@@ -91,6 +91,18 @@ Read: README and the core file `howler.core.js` (2,177 lines: unlock, suspend an
 - **Fades:** gain ramps with `linearRampToValueAtTime`; we already fade note ends in the sampler.
 - **Skip:** HTML5 audio fallback and its pool of unlocked `Audio` objects (no browser we support needs it), the codec table (our recordings are mp3, which every current browser plays), sound sprites (our sampler does the same job by pitch), 3D and stereo panning.
 
+### spessasynth_lib (Apache-2.0, SoundFont/DLS synthesizer and MIDI player for browsers) - deep scan done
+Read: README, folder map, the sequencer wrapper (`sequencer.ts` and its README), the audio worklet entry (`worklet_processor.ts`), the WAV and resample helpers, and the feature list of its core library `spessasynth_core` (also Apache-2.0). Not read: the synthesis internals (voices, modulators, effects). Apache-2.0 is permissive, so using the library would be allowed with its notice.
+- **What it is:** loads SoundFont files (SF2, compressed SF3) or DLS banks and plays MIDI through them, with full SoundFont modulators and generators, stacked banks, reverb, chorus and Yamaha XG effects. Reads and writes MIDI and SF2/SF3. Can render a MIDI file to a WAV through an `OfflineAudioContext`.
+- **Its timing design (the interesting part):** the synthesizer *and the sequencer* run inside an AudioWorklet. The sequencer advances once per audio block (128 samples, about 3 ms) inside `process()`, so note timing is sample-exact and **keeps playing even if the main thread is frozen**. The page only sends commands (play, pause, seek, rate) and receives events (song change, position). It also preloads the samples a song needs before it starts, and has an option to skip the silence before the first note. Playback rate, loop count and playlist control are built in.
+  - How we compare: our `refPlay` schedules each note 0.35 s ahead from a worker-driven timer (done, v148). Once scheduled, a note plays sample-exact, so we only fail if the page is blocked for over 0.35 s. Their design removes even that, at the cost of moving the whole sequencer into a worklet. Not worth it for us now.
+- **What could be worth taking:**
+  1. **Other instruments for the accompaniment and ghost parts** (cello, flute, voice and so on): today any part we have no recordings for plays as piano. A small compressed GM bank (SF3) played through this library would give them a proper sound. Cost: an extra library and a bank download whose size I did not verify (SF3 banks run from a few MB to tens of MB). Only worth it if the owner wants those parts to sound right. The recordings for violin, guitar, ukulele and piano stay as they are.
+  2. **Export a performance to a WAV file** (render through an `OfflineAudioContext` and write the samples with a small WAV writer; their `buffer_to_wav` does exactly this). Same idea as the abcjs export row; our own sampler can be rendered offline with no new library.
+  3. **Start at the first note** (skip leading silence) and **loop count** options for Hear piece: small.
+  4. A Web MIDI keyboard as an input: it can send notes into the app (Web MIDI, which their `external_midi` folder wraps). Not our focus (violin, guitar, ukulele), so only if the owner ever wants it.
+- **Skip:** SoundFont editing, DLS conversion, tracker modules (MOD, XM), XG effects, split per-channel rendering.
+
 ## Combined shortlist (update after each review)
 | Idea | From | Size | Value |
 |---|---|---|---|
@@ -107,7 +119,9 @@ Read: README and the core file `howler.core.js` (2,177 lines: unlock, suspend an
 | Peak-confidence, local weighted average and Viterbi decoding ideas in our own code | CREPE, pYIN | medium | same idea as the smoothing row |
 | Open ABC tunes (own reader, ABC to MusicXML) | abcjs | medium | high for violin: free fiddle and folk repertoire |
 | Nearest-note picking when tapping the staff | abcjs | small | small |
-| Export Hear piece as WAV or MIDI | abcjs | small | small |
+| Export Hear piece as WAV or MIDI (offline render, own sampler) | abcjs, spessasynth | small | small |
+| Proper sound for other instruments (cello, flute...) via a small SF3 bank | spessasynth_lib | medium | small to medium; download size unverified |
+| Start at first note, loop count in Hear piece | spessasynth_lib | small | small |
 | Resume audio after an iOS interruption (state `interrupted`, tab visible again) | Howler.js | small | medium on iPhone, needs a phone check |
 | Suspend audio when idle (battery) | Howler.js | small | small, careful with timing |
 | Ear-training drill | LenMus | large | high (new feature) |
