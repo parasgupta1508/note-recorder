@@ -19,7 +19,7 @@ function biquad(x, sr, type, f, qDb) {
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; y[i] = v; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; } return y;
 }
 const TR = (args.find(a => a.startsWith('--trace=')) || '').slice(8).split(',').map(Number), TRC = TR.length === 2 ? TR : null;
-const ENG = (args.find(a => a.startsWith('--engine=')) || '').slice(9), f0 = ENG ? lib.findEngine('f0', ENG) : (lib.engineFor ? lib.engineFor('f0', 'scale') : lib.getEngine('f0')), G = 0.004, CONF = 0.85, A4 = 440;
+const ENG = (args.find(a => a.startsWith('--engine=')) || '').slice(9), f0 = ENG ? lib.findEngine('f0', ENG) : (lib.engineFor ? lib.engineFor('f0', 'scale') : lib.getEngine('f0')), CONF = +(args.find(a => a.startsWith('--conf=')) || '--conf=0.85').slice(7), A4 = 440;
 // Conditions: the clean clip, and the ways a real device or room spoils it (seeded, so a run can be repeated).
 const COND = (args.find(a => a.startsWith('--cond=')) || '--cond=clean').slice(7);
 const rng = seed => { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
@@ -48,6 +48,8 @@ function drillOn(clipName) {
   const expectAt = tt => { let c = -1; t.notes.forEach((n, i) => { if (n.start <= tt) c = i; }); return [-1, 0, 1, 2].map(k => t.notes[c + k]).filter(Boolean).map(n => n.midi); };
   const hist = []; let nowT = 0;
   const det = new lib.AttemptDetector(a => { const at = hist.filter(h => h[0] <= a.t + 1e-6 && h[0] > a.t - 0.5), pk = Math.max(...at.map(h => h[1]), 1e-9), here = (hist.find(h => h[0] >= a.t) || [0, 0])[1], now = hist.length ? hist[hist.length - 1][1] : 0; attempts.push(Object.assign(a, { rel: here / pk, relNow: now / pk, lvl: here })); }); det.need = dl.need; det.farNeed = dl.far || 0;  det.fold = !args.includes('--nofold');
+  // The gate the app sets by itself when a scale drill starts (startAutoCalib(gentle) in js/app/audio.js): the room noise of the first 1.5 s (median-guarded, as the app does it) sets it between 0.002 and 0.006.
+  let G = 0.004; if (!args.includes('--fixedgate')) { const v = []; for (let tt = 0.2; tt < 1.5; tt += 1 / 60) { const e = Math.round(tt * sr); let s = 0; for (let i = e - 4096; i < e; i++) s += x[i] * x[i]; v.push(Math.sqrt(s / 4096)); } v.sort((a, b) => a - b); const q = p => v[Math.min(v.length - 1, Math.floor(v.length * p))] || 0, p95 = Math.min(q(0.95), q(0.5) * 3); const GMIN = +(args.find(a => a.startsWith('--gatemin=')) || '--gatemin=0.002').slice(10); G = Math.min(0.006, Math.max(GMIN, Math.round(Math.max(p95 * 1.5, q(0.5) * 2.2) * 100000) / 100000)); }
   const FR = [], FM = []; let gateOn = false, trkF = 0, trkT = -9;
   for (let tt = 0.5; tt * sr + 1 < x.length; tt += 1 / 60) {
     const end = Math.round(tt * sr), buf = x.subarray(end - 4096, end); if (buf.length < 4096) continue;
@@ -109,7 +111,7 @@ function drillOn(clipName) {
 const names = fs.readdirSync(dir).filter(f => f.endsWith('.truth.json') && (only && fs.existsSync(path.join(dir, only + '.truth.json')) ? f === only + '.truth.json' : f.includes(only)) && /^(abrsm-g[2-5]|trinity)/.test(f)).map(f => f.replace('.truth.json', '')).sort();
 if (args.includes('--child')) { process.stdout.write(JSON.stringify(drillOn(names[0]))); process.exit(0); }
 const { spawn } = require('child_process');
-function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a.startsWith('--cond=') || a === '--nofold' || a === '--causes' || a.startsWith('--need='))], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
+function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a.startsWith('--cond=') || a === '--fixedgate' || a.startsWith('--conf=') || a.startsWith('--gatemin=') || a === '--nofold' || a === '--causes' || a.startsWith('--need='))], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
 (async () => {
   const res = [], todo = names.slice(); await Promise.all(Array.from({ length: Math.min(10, names.length) }, async () => { while (todo.length) res.push(await runOne(todo.shift())); }));
   res.sort((a, b) => a.name < b.name ? -1 : 1);
