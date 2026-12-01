@@ -47,11 +47,11 @@ function drillOn(clipName) {
   const tl = t.notes.map(n => ({ startMs: n.start * 1000 })), dl = lib.listenFor(tl, sr, lo, 1 / 60), attempts = [];
   const hist = []; let nowT = 0;
   const det = new lib.AttemptDetector(a => { const at = hist.filter(h => h[0] <= a.t + 1e-6 && h[0] > a.t - 0.5), pk = Math.max(...at.map(h => h[1]), 1e-9), here = (hist.find(h => h[0] >= a.t) || [0, 0])[1], now = hist.length ? hist[hist.length - 1][1] : 0; attempts.push(Object.assign(a, { rel: here / pk, relNow: now / pk, lvl: here })); }); det.need = dl.need; det.fold = !args.includes('--nofold');
-  let gateOn = false, trkF = 0, trkT = -9;
+  const FR = [], FM = []; let gateOn = false, trkF = 0, trkT = -9;
   for (let tt = 0.5; tt * sr + 1 < x.length; tt += 1 / 60) {
     const end = Math.round(tt * sr), buf = x.subarray(end - 4096, end); if (buf.length < 4096) continue;
     let s = 0; for (let i = 0; i < 4096; i++) s += buf[i] * buf[i]; const rms = Math.sqrt(s / 4096); let sf = 0; for (let i = 4096 - 1024; i < 4096; i++) sf += buf[i] * buf[i]; const fast = Math.sqrt(sf / 1024);
-    hist.push([tt, rms]); if (hist.length > 90) hist.shift(); gateOn = rms > G || (gateOn && rms > G * 0.6);
+    FR.push([tt, rms]); hist.push([tt, rms]); if (hist.length > 90) hist.shift(); gateOn = rms > G || (gateOn && rms > G * 0.6);
     const track = trkF > 0 && tt - trkT < 0.4; let f = null;
     if (gateOn || (track && rms > G * 0.2)) {
       const yb = dl.win < buf.length ? buf.subarray(buf.length - dl.win) : buf, r = f0.frame(yb, sr, lo, hi), near = r && track && Math.abs(cents(r.freq, trkF)) < 45;
@@ -59,6 +59,7 @@ function drillOn(clipName) {
     }
     if (f) { trkF = f; trkT = tt; }
     if (TRC && tt >= TRC[0] && tt <= TRC[1]) { const nn = t.notes.find(n => tt - 0.046 >= n.start && tt - 0.046 <= n.start + n.dur / 1000); console.log(tt.toFixed(2), 'rms', rms.toFixed(4), 'gate', gateOn ? 1 : 0, 'f', f ? lib.midiName(Math.round(69 + 12 * Math.log2(f / 440))) + ' ' + f.toFixed(1) : '-', 'written', nn ? lib.midiName(nn.midi) : '-'); }
+    FM.push(f ? Math.round(69 + 12 * Math.log2(f / 440)) : null);
     det.frame(tt, f, A4, rms, false, fast);
   }
   const stat = { hit: [], wrong: [] };
@@ -70,6 +71,28 @@ function drillOn(clipName) {
       const dm = nb ? a.midi - nb.midi : null, kind = nb == null ? 'stray' : Math.abs(dm) % 12 === 0 ? 'octave' : Math.abs(dm) <= 2 ? 'neighbour' : 'other', inside = nb && a.t >= nb.start && a.t <= nb.start + nb.dur / 1000;
       wrong.push(lib.midiName(a.midi) + '@' + a.t.toFixed(1) + ':' + kind + (nb ? (inside ? 'in' : 'gap') : '')); } else if (used[hit]++) dup.push(lib.midiName(a.midi) + '@' + a.t.toFixed(1));
   }
+  const causes = [];
+  if (args.includes('--causes')) {
+    const lvlAt = tm => { let b = null; for (const q of FR) { if (q[0] >= tm) { b = q[1]; break; } } return b == null ? 0 : b; }, pkIn = (a, b) => FR.reduce((m, q) => q[0] >= a && q[0] <= b ? Math.max(m, q[1]) : m, 1e-9);
+    for (const a of attempts) {
+      const ok = t.notes.some(n => n.midi === a.midi && a.t >= n.start - 0.25 && a.t <= n.start + n.dur / 1000 + 0.15); if (ok) continue;
+      const i0 = FR.findIndex(q => q[0] >= a.t - 1e-6); let k = i0, miss = 0; while (k < FR.length && miss < 3) { if (FM[k] === a.midi) miss = 0; else miss++; k++; }   // the attempt lasts while the tracker keeps reading its pitch (3 quiet or other frames end it)
+      const dur = Math.max(0, FR[Math.max(i0, k - 1 - miss)][0] - a.t) + 1 / 60;
+      let prev = null, next = null; for (const n of t.notes) { const e = n.start + n.dur / 1000; if (e <= a.t + 0.05 && (!prev || e > prev.e)) prev = { m: n.midi, e, s: n.start }; if (n.start > a.t - 0.05 && (!next || n.start < next.s)) next = { m: n.midi, s: n.start }; }
+      const here = lvlAt(a.t), before = pkIn(a.t - 0.3, a.t - 0.05), fall = here / before, rise = here / Math.max(1e-9, lvlAt(a.t - 0.1));
+      const dP = prev ? a.midi - prev.m : null, dN = next ? a.midi - next.m : null, sincePrev = prev ? a.t - prev.e : null, toNext = next ? next.s - a.t : null;
+      const between = prev && next && a.midi >= Math.min(prev.m, next.m) && a.midi <= Math.max(prev.m, next.m);
+      let cause;
+      if ((sincePrev == null || sincePrev > 0.6) && (toNext == null || toNext > 0.6)) cause = 'outside';
+      else if ((dP != null && Math.abs(dP) % 12 === 0 && sincePrev < 0.6) || (dN != null && Math.abs(dN) % 12 === 0 && toNext < 0.6)) cause = 'octave';
+      else if (sincePrev != null && sincePrev < 0.5 && fall < 0.85) cause = 'release-tail';
+      else if (between) cause = 'passing';
+      else if (toNext != null && toNext < 0.5 && Math.abs(dN) <= 2) cause = 'approach';
+      else if (sincePrev != null && sincePrev < 0.5 && Math.abs(dP) <= 2) cause = 'after-note';
+      else cause = 'other';
+      causes.push({ cause, clip: clipName, t: +a.t.toFixed(2), note: lib.midiName(a.midi), dur: +dur.toFixed(2), fall: +fall.toFixed(2), rise: +rise.toFixed(2), dP, dN, since: sincePrev == null ? null : +sincePrev.toFixed(2), toNext: toNext == null ? null : +toNext.toFixed(2) });
+    }
+  }
   const missed = t.notes.map((n, i) => used[i] ? null : lib.midiName(n.midi) + '@' + n.start.toFixed(1)).filter(Boolean);
   const regOf = m => m <= 62 ? 'low' : m >= 81 ? 'high' : 'mid', reg = { low: [0, 0], mid: [0, 0], high: [0, 0] };
   t.notes.forEach((n, i) => { const g = reg[regOf(n.midi)]; g[0]++; if (used[i]) g[1]++; });
@@ -79,12 +102,12 @@ function drillOn(clipName) {
     if (!r || !(r.freq > 0) || r.clarity <= CONF) { tuner.none++; continue; }
     const st = 12 * Math.log2(r.freq / noteHz(n.midi)); if (Math.abs(st) < 0.5) { tuner.ok++; g[1]++; } else if ([12, -12, 24, -24].some(o => Math.abs(st - o) < 0.5)) tuner.oct++; else tuner.other++;
   }
-  return { reg, tuner, stat, name: clipName, n: t.notes.length, found: t.notes.length - missed.length, missed, wrong, dup };
+  return { causes, reg, tuner, stat, name: clipName, n: t.notes.length, found: t.notes.length - missed.length, missed, wrong, dup };
 }
 const names = fs.readdirSync(dir).filter(f => f.endsWith('.truth.json') && (only && fs.existsSync(path.join(dir, only + '.truth.json')) ? f === only + '.truth.json' : f.includes(only)) && /^(abrsm-g[2-5]|trinity)/.test(f)).map(f => f.replace('.truth.json', '')).sort();
 if (args.includes('--child')) { process.stdout.write(JSON.stringify(drillOn(names[0]))); process.exit(0); }
 const { spawn } = require('child_process');
-function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a.startsWith('--cond=') || a === '--nofold')], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
+function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a.startsWith('--cond=') || a === '--nofold' || a === '--causes')], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
 (async () => {
   const res = [], todo = names.slice(); await Promise.all(Array.from({ length: Math.min(10, names.length) }, async () => { while (todo.length) res.push(await runOne(todo.shift())); }));
   res.sort((a, b) => a.name < b.name ? -1 : 1);
@@ -92,6 +115,11 @@ function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(p
   const kinds = {}; res.forEach(r => r.wrong.forEach(w => { const k = w.split(':')[1]; kinds[k] = (kinds[k] || 0) + 1; })); console.log('wrong notes by kind', JSON.stringify(kinds));
   const sum = k => res.reduce((s, r) => s + (typeof r[k] === 'number' ? r[k] : r[k].length), 0);
   console.log('TOTAL clips ' + res.length + ' notes ' + sum('n') + ' found ' + sum('found') + ' missed ' + sum('missed') + ' WRONG ' + sum('wrong') + ' DUP ' + sum('dup') + '  (clips with no wrong/dup/missed: ' + res.filter(r => !r.wrong.length && !r.dup.length && !r.missed.length).length + ')');
+  if (args.includes('--causes')) {
+    const C = res.flatMap(r => r.causes || []), by = {}; C.forEach(c => (by[c.cause] = by[c.cause] || []).push(c)); const med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+    console.log('WRONG NOTES BY CAUSE (' + C.length + '): cause | n | median length s | median level now/peak before | share longer than 0.17 s | examples');
+    for (const k of Object.keys(by).sort((a, b) => by[b].length - by[a].length)) { const L = by[k]; console.log(' ', k.padEnd(13), String(L.length).padStart(3), '|', med(L.map(c => c.dur)), '|', med(L.map(c => c.fall)), '|', (100 * L.filter(c => c.dur >= 0.17).length / L.length).toFixed(0) + '%', '|', L.slice(0, 4).map(c => c.clip.replace(/-(d)oct.*/, '') + '@' + c.t + ' ' + c.note + ' ' + c.dur + 's').join('; ')); }
+    fs.writeFileSync(path.join(dir, '_logs', 'causes.json'), JSON.stringify(C, null, 1)); }
   if (args.includes('--summary')) { const S = { engine: ENG || 'yin', cond: COND, clips: res.length, notes: sum('n'), found: sum('found'), wrong: sum('wrong'), dup: sum('dup'), clean: res.filter(r => !r.wrong.length && !r.dup.length && !r.missed.length).length, reg: { low: [0, 0], mid: [0, 0], high: [0, 0] }, tuner: { frames: 0, ok: 0, oct: 0, other: 0, none: 0, byReg: { low: [0, 0], mid: [0, 0], high: [0, 0] } } };
     for (const r of res) { if (!r.reg) continue; for (const k of ['low', 'mid', 'high']) { S.reg[k][0] += r.reg[k][0]; S.reg[k][1] += r.reg[k][1]; S.tuner.byReg[k][0] += r.tuner.byReg[k][0]; S.tuner.byReg[k][1] += r.tuner.byReg[k][1]; } for (const k of ['frames', 'ok', 'oct', 'other', 'none']) S.tuner[k] += r.tuner[k]; }
     console.log('SUMMARY ' + JSON.stringify(S)); }
