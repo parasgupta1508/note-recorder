@@ -39,12 +39,12 @@ function holdStats(frames, tol, win = 3) {
 // an attempt needs 6 steady frames (100 ms): a note with less than about 200 ms to the next one is then smeared into its neighbours and never found (measured on real scores: under 150 ms
 // found 10% of the time, 150-200 ms 45%, 200 ms and over about 90%). Quick music gets a window of about a third of the shortest gap (never one that cannot hold 2.2 periods of the lowest note)
 // and an attempt of about 45% of it IN TIME (so fewer frames when the loop runs slower than 60 a second). tl: [{ startMs }]. Returns { win, need, gap } (gap: the shortest gap in ms, or null).
-function listenFor(tl, sr, loHz, framePeriod = 1 / 60) {   // framePeriod: seconds between the frames the drill really gets (a screen or a busy page can give 40 a second, not 60)
+function listenFor(tl, sr, loHz, framePeriod = 1 / 60, opts = null) {   // framePeriod: seconds between the frames the drill really gets (a screen or a busy page can give 40 a second, not 60)
   // The gap to size the listening for: the 15th percentile of the gaps (an ornament or two must not shrink the window for the whole piece), or the shortest when there are few.
   // Under 40 ms is a grace note or a chord's spread, not a gap to follow.
   const gs = []; for (let i = 1; i < (tl ? tl.length : 0); i++) { const g = tl[i].startMs - tl[i - 1].startMs; if (g >= 40) gs.push(g); }
   gs.sort((a, b) => a - b); const gap = gs.length ? (gs.length >= 8 ? gs[Math.floor(0.15 * (gs.length - 1))] : gs[0]) : null;
-  const slow = { win: 4096, need: 6, gap };
+  const slow = { win: 4096, need: 6, gap, far: (opts && opts.slowNeed) || 0 };   // opts.slowNeed: frames an UNEXPECTED sound must last in SLOW music (returned as `far`; the written notes keep `need`) (notes 300 ms or more apart). The Scale drill asks for 10 (0.17 s): on 42 teacher clips the sounds that were not written (an octave flip at a note change, a bow tail) lasted 0.13 s at the median, and 10 frames took the wrong notes from 2.9 to 1.0 per 100 for 0.07 points of notes found
   if (gap == null || gap >= 300) return slow;
   const want = Math.max(1024, Math.min(4096, 2 ** Math.floor(Math.log2(gap / 1000 * sr * 0.35)))), floor = 2 ** Math.ceil(Math.log2(2.2 * sr / Math.max(40, loHz || 80)));
   return { win: Math.min(4096, Math.max(want, floor)), need: Math.max(3, Math.min(6, Math.round(gap * 0.45 / 1000 / framePeriod))), gap };

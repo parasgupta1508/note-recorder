@@ -98,7 +98,9 @@ class Segmenter {
 }
 
 class AttemptDetector {
-  constructor(onAttempt) { this.onAttempt = onAttempt; this.cur = null; this.gap = 99; this.lastMidi = null; this.need = 6; this.rearmed = false; this.fold = false; this.foldN = 0; }
+  constructor(onAttempt) { this.onAttempt = onAttempt; this.cur = null; this.gap = 99; this.lastMidi = null; this.need = 6; this.rearmed = false; this.fold = false; this.foldN = 0; this.expect = null; this.farNeed = 0; }
+  // expect / farNeed: the midi notes the written music expects around now, and the frames a sound that is NOT one of them must last before it is an attempt. A written note keeps the
+  // ordinary `need`, so its timing and measurement are unchanged; only an unexpected sound (an octave flip at a note change, a bow tail) has to last longer to count.
   // fold: for music that never leaps an octave without a pause (a scale, an arpeggio). A bowed note whose 2nd harmonic swells for a moment makes the pitch tracker jump an octave
   // for a few frames with no break in the sound; such a reading is taken as the same note an octave away, but for 12 frames at most, so a player who really goes an octave
   // off is still heard (set it only when the written notes have no octave leap).
@@ -138,7 +140,7 @@ class AttemptDetector {
     }
     if (!this.cur || this.cur.midi !== n.midi) this.cur = { midi: n.midi, cents: [], hz: [], reg: false, t };
     this.cur.cents.push(n.cents); this.cur.hz.push(f);
-    if (!this.cur.reg && this.cur.cents.length >= this.need) {
+    if (!this.cur.reg && this.cur.cents.length >= ((this.farNeed && this.expect && !this.expect.includes(this.cur.midi)) ? Math.max(this.need, this.farNeed) : this.need)) {
       this.cur.reg = true;
       if (n.midi === this.lastMidi) return;
       this.lastMidi = n.midi;

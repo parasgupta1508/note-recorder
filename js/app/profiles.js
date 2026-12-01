@@ -86,7 +86,7 @@ let dlMemo = { tl: null, lo: 0, dt: 0, v: null };
 function drillListen(lo) {
   const tl = sc.running && tab !== 'piece' ? sc.tl : tab === 'piece' && typeof PE !== 'undefined' && PE.running ? PE.tl : null;
   if (!tl || !tl.length) { det.need = 6; if (typeof peDet !== 'undefined') peDet.need = 6; return null; }
-  if (dlMemo.tl !== tl || dlMemo.lo !== lo || Math.abs(dlMemo.dt - pracDt) > 0.15 * pracDt) { dlMemo = { tl, lo, dt: pracDt, v: listenFor(tl, ctx.sampleRate, lo, pracDt) }; det.need = dlMemo.v.need; if (typeof peDet !== 'undefined') peDet.need = dlMemo.v.need; }
+  if (dlMemo.tl !== tl || dlMemo.lo !== lo || Math.abs(dlMemo.dt - pracDt) > 0.15 * pracDt) { dlMemo = { tl, lo, dt: pracDt, v: listenFor(tl, ctx.sampleRate, lo, pracDt, tab === 'piece' ? null : { slowNeed: 10 }) }; det.need = dlMemo.v.need; det.farNeed = dlMemo.v.far || 0; if (typeof peDet !== 'undefined') peDet.need = dlMemo.v.need; }
   return dlMemo.v;
 }
 let gateOn = false, trkF = 0, trkT = -9, hpCut = 70, recTickT = -1, pracTickT = -1, pracDt = 1 / 60, frameCl = null, frameT = 0, frameRms = 0, frameFast = 0, frameWinS = 0.093;   // frameCl / frameT: clarity and time of the frame just analysed (the drills store them with each note)
@@ -145,7 +145,7 @@ function loop() {
     if (CAL.active) calFrame(t, f);                      // the timing check is playing its notes: only it listens, the drill waits
     else {
     if (demoIdx < 0) collectHold(f);                   // keep scoring the note that is still sounding
-    if (sc.running && demoIdx < 0) { det.frame(t, f, a4(), frameRms, false, frameFast); liveScaleFrame(f, t); }   // a scale never repeats a note, so a dip in level is never a new note here
+    if (sc.running && demoIdx < 0) { det.expect = [-1, 0, 1, 2].map(k => sc.tl[sc.pos + k]).filter(Boolean).map(n => n.midi); det.frame(t, f, a4(), frameRms, false, frameFast); liveScaleFrame(f, t); }   // a scale never repeats a note, so a dip in level is never a new note here
     if (tab === 'piece' && typeof pieceFrame === 'function') pieceFrame(f, t);   // Piece practice has its own engine
     }
   }

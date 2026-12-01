@@ -44,9 +44,10 @@ function drillOn(clipName) {
   const t = JSON.parse(fs.readFileSync(path.join(dir, clipName + '.truth.json'))), W = wav(path.join(dir, clipName + '.wav')), sr = W.rate, raw = degrade(W.x, sr, COND);
   const lo = noteHz(Math.min(...t.notes.map(n => n.midi)) - 5), hi = noteHz(Math.max(...t.notes.map(n => n.midi)) + 5), cut = Math.min(6000, Math.max(1000, hi * 3));
   const x = biquad(biquad(biquad(raw, sr, 'hp', 70, 1), sr, 'lp', cut, 0.5412), sr, 'lp', cut, 1.3066);
-  const tl = t.notes.map(n => ({ startMs: n.start * 1000 })), dl = lib.listenFor(tl, sr, lo, 1 / 60), attempts = [];
+  const tl = t.notes.map(n => ({ startMs: n.start * 1000 })), NEEDN = +(args.find(a => a.startsWith('--need=')) || '--need=10').slice(7), dl = lib.listenFor(tl, sr, lo, 1 / 60, NEEDN > 6 ? { slowNeed: NEEDN } : null), attempts = [];
+  const expectAt = tt => { let c = -1; t.notes.forEach((n, i) => { if (n.start <= tt) c = i; }); return [-1, 0, 1, 2].map(k => t.notes[c + k]).filter(Boolean).map(n => n.midi); };
   const hist = []; let nowT = 0;
-  const det = new lib.AttemptDetector(a => { const at = hist.filter(h => h[0] <= a.t + 1e-6 && h[0] > a.t - 0.5), pk = Math.max(...at.map(h => h[1]), 1e-9), here = (hist.find(h => h[0] >= a.t) || [0, 0])[1], now = hist.length ? hist[hist.length - 1][1] : 0; attempts.push(Object.assign(a, { rel: here / pk, relNow: now / pk, lvl: here })); }); det.need = dl.need; det.fold = !args.includes('--nofold');
+  const det = new lib.AttemptDetector(a => { const at = hist.filter(h => h[0] <= a.t + 1e-6 && h[0] > a.t - 0.5), pk = Math.max(...at.map(h => h[1]), 1e-9), here = (hist.find(h => h[0] >= a.t) || [0, 0])[1], now = hist.length ? hist[hist.length - 1][1] : 0; attempts.push(Object.assign(a, { rel: here / pk, relNow: now / pk, lvl: here })); }); det.need = dl.need; det.farNeed = dl.far || 0;  det.fold = !args.includes('--nofold');
   const FR = [], FM = []; let gateOn = false, trkF = 0, trkT = -9;
   for (let tt = 0.5; tt * sr + 1 < x.length; tt += 1 / 60) {
     const end = Math.round(tt * sr), buf = x.subarray(end - 4096, end); if (buf.length < 4096) continue;
@@ -60,6 +61,7 @@ function drillOn(clipName) {
     if (f) { trkF = f; trkT = tt; }
     if (TRC && tt >= TRC[0] && tt <= TRC[1]) { const nn = t.notes.find(n => tt - 0.046 >= n.start && tt - 0.046 <= n.start + n.dur / 1000); console.log(tt.toFixed(2), 'rms', rms.toFixed(4), 'gate', gateOn ? 1 : 0, 'f', f ? lib.midiName(Math.round(69 + 12 * Math.log2(f / 440))) + ' ' + f.toFixed(1) : '-', 'written', nn ? lib.midiName(nn.midi) : '-'); }
     FM.push(f ? Math.round(69 + 12 * Math.log2(f / 440)) : null);
+    det.expect = expectAt(tt - 0.1);
     det.frame(tt, f, A4, rms, false, fast);
   }
   const stat = { hit: [], wrong: [] };
@@ -107,7 +109,7 @@ function drillOn(clipName) {
 const names = fs.readdirSync(dir).filter(f => f.endsWith('.truth.json') && (only && fs.existsSync(path.join(dir, only + '.truth.json')) ? f === only + '.truth.json' : f.includes(only)) && /^(abrsm-g[2-5]|trinity)/.test(f)).map(f => f.replace('.truth.json', '')).sort();
 if (args.includes('--child')) { process.stdout.write(JSON.stringify(drillOn(names[0]))); process.exit(0); }
 const { spawn } = require('child_process');
-function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a.startsWith('--cond=') || a === '--nofold' || a === '--causes')], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
+function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a.startsWith('--cond=') || a === '--nofold' || a === '--causes' || a.startsWith('--need='))], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
 (async () => {
   const res = [], todo = names.slice(); await Promise.all(Array.from({ length: Math.min(10, names.length) }, async () => { while (todo.length) res.push(await runOne(todo.shift())); }));
   res.sort((a, b) => a.name < b.name ? -1 : 1);

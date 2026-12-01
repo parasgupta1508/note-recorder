@@ -113,6 +113,11 @@ ok(lib.tooShortSkipped({ k: 'h' }, 62) === false && lib.tooShortSkipped({ k: 's'
   ok(L(125, 60).win === 2048 && L(125, 40).win >= 2048, 'the window never gets too short to hold 2.2 periods of the lowest note (60 Hz: not 1024)');
   ok(lib.listenFor([], 44100, 100).win === 4096 && lib.listenFor([{ startMs: 0 }], 44100, 100).win === 4096 && lib.listenFor(mk(10), 44100, 100).win === 4096, 'no gap to follow (empty, one note, or only a chord\'s 10 ms spread): ordinary settings');
   ok(lib.listenFor(mk(208), 48000, 175).need === 6 && lib.listenFor(mk(208), 48000, 175, 1 / 40).need === 4 && lib.listenFor(mk(208), 48000, 175, 1 / 30).need === 3, 'the frames an attempt needs follow the time, not a count: 208 ms gaps need 6 frames at 60 a second, 4 at 40, 3 at 30');
+  ok(lib.listenFor(mk(857), 44100, 196, 1 / 60, { slowNeed: 10 }).far === 10 && lib.listenFor(mk(857), 44100, 196, 1 / 60, { slowNeed: 10 }).need === 6 && !lib.listenFor(mk(250), 44100, 196, 1 / 60, { slowNeed: 10 }).far && lib.listenFor(mk(857), 44100, 196).far === 0, 'slowNeed gives an unexpected sound 10 frames only in slow music (the written notes keep 6); quick music and pieces are unchanged');
+  { const hold = (m, k) => Array.from({ length: k }, () => ({ n: m, lv: 0.3 })), need10 = fr => { const out = [], d = new lib.AttemptDetector(a => out.push(a)); d.need = 6; d.farNeed = 10; d.expect = [60, 62]; let tt = 0; for (const f of fr) { d.frame(tt, f.n ? hz(f.n) : null, 440, f.lv, false); tt += DT; } return out; };
+    ok(need10(hold(60, 30).concat(hold(72, 8), hold(62, 30))).length === 2, 'with 10 frames a 0.13 s blip between two notes (an octave flip, a bow tail) is not an attempt');
+    ok(need10(hold(60, 30).concat(hold(61, 20))).length === 2 && need10(hold(60, 30).concat(hold(61, 20)))[1].midi === 61, 'but a wrong note that is really played (0.33 s) is still found');
+    ok(need10(hold(60, 30).concat(hold(62, 7))).length === 2, 'and an expected note is still found at the ordinary 6 frames'); }
   const withGrace =[{ startMs: 0 }, { startMs: 15 }, { startMs: 800 }, { startMs: 1600 }];
   ok(lib.listenFor(withGrace, 44100, 196).gap === 785, 'a grace note or chord spread under 40 ms is not taken as the gap');
 }
