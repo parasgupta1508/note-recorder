@@ -19,7 +19,7 @@ function biquad(x, sr, type, f, qDb) {
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; y[i] = v; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; } return y;
 }
 const TR = (args.find(a => a.startsWith('--trace=')) || '').slice(8).split(',').map(Number), TRC = TR.length === 2 ? TR : null;
-const f0 = lib.engineFor ? lib.engineFor('f0', 'scale') : lib.getEngine('f0'), G = 0.004, CONF = 0.85, A4 = 440;
+const ENG = (args.find(a => a.startsWith('--engine=')) || '').slice(9), f0 = ENG ? lib.findEngine('f0', ENG) : (lib.engineFor ? lib.engineFor('f0', 'scale') : lib.getEngine('f0')), G = 0.004, CONF = 0.85, A4 = 440;
 const cents = (a, b) => 1200 * Math.log2(a / b), noteHz = m => A4 * 2 ** ((m - 69) / 12);
 function drillOn(clipName) {
   const t = JSON.parse(fs.readFileSync(path.join(dir, clipName + '.truth.json'))), { x: raw, rate: sr } = wav(path.join(dir, clipName + '.wav'));
@@ -57,7 +57,7 @@ function drillOn(clipName) {
 const names = fs.readdirSync(dir).filter(f => f.endsWith('.truth.json') && (only && fs.existsSync(path.join(dir, only + '.truth.json')) ? f === only + '.truth.json' : f.includes(only)) && /^(abrsm-g[2-5]|trinity)/.test(f)).map(f => f.replace('.truth.json', '')).sort();
 if (args.includes('--child')) { process.stdout.write(JSON.stringify(drillOn(names[0]))); process.exit(0); }
 const { spawn } = require('child_process');
-function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child'], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
+function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a === '--nofold')], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
 (async () => {
   const res = [], todo = names.slice(); await Promise.all(Array.from({ length: Math.min(10, names.length) }, async () => { while (todo.length) res.push(await runOne(todo.shift())); }));
   res.sort((a, b) => a.name < b.name ? -1 : 1);
