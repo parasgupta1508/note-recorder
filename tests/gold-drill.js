@@ -20,9 +20,28 @@ function biquad(x, sr, type, f, qDb) {
 }
 const TR = (args.find(a => a.startsWith('--trace=')) || '').slice(8).split(',').map(Number), TRC = TR.length === 2 ? TR : null;
 const ENG = (args.find(a => a.startsWith('--engine=')) || '').slice(9), f0 = ENG ? lib.findEngine('f0', ENG) : (lib.engineFor ? lib.engineFor('f0', 'scale') : lib.getEngine('f0')), G = 0.004, CONF = 0.85, A4 = 440;
+// Conditions: the clean clip, and the ways a real device or room spoils it (seeded, so a run can be repeated).
+const COND = (args.find(a => a.startsWith('--cond=')) || '--cond=clean').slice(7);
+const rng = seed => { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
+const rmsOf = x => { let s = 0; for (let i = 0; i < x.length; i += 7) s += x[i] * x[i]; return Math.sqrt(s / Math.ceil(x.length / 7)); };
+function degrade(x, sr, cond) {
+  if (cond === 'clean') return x;
+  if (cond === 'lowcut') return biquad(biquad(x, sr, 'hp', 300, 1), sr, 'hp', 300, 1);   // a laptop or phone microphone: the low notes lose their fundamental
+  if (cond === 'quiet') return x.map(v => v * 0.03);                                       // played far from the microphone (-30 dB)
+  if (cond === 'noise20' || cond === 'noise10') {                                          // room noise (low-passed, with a little mains hum) at 20 or 10 dB under the playing
+    const r = rng(7), w = new Float32Array(x.length); for (let i = 0; i < w.length; i++) w[i] = r() + r() + r() + r() - 2;
+    const n = biquad(w, sr, 'lp', 1500, 0), g = rmsOf(x) / Math.pow(10, (cond === 'noise20' ? 20 : 10) / 20) / Math.max(1e-9, rmsOf(n)), y = new Float32Array(x.length);
+    for (let i = 0; i < y.length; i++) y[i] = x[i] + g * (n[i] + 0.3 * Math.sin(2 * Math.PI * 50 * i / sr)); return y;
+  }
+  if (cond === 'reverb') {                                                                 // a bare room: 40 echoes over 0.5 s, fading
+    const r = rng(11), taps = Array.from({ length: 40 }, () => { const d = Math.floor((0.01 + r() * 0.5) * sr); return [d, (r() < 0.5 ? -1 : 1) * 0.18 * Math.exp(-6.9 * d / sr / 0.6)]; }), y = Float32Array.from(x);
+    for (const [d, g] of taps) for (let i = d; i < y.length; i++) y[i] += g * x[i - d]; return y;
+  }
+  throw new Error('unknown condition ' + cond);
+}
 const cents = (a, b) => 1200 * Math.log2(a / b), noteHz = m => A4 * 2 ** ((m - 69) / 12);
 function drillOn(clipName) {
-  const t = JSON.parse(fs.readFileSync(path.join(dir, clipName + '.truth.json'))), { x: raw, rate: sr } = wav(path.join(dir, clipName + '.wav'));
+  const t = JSON.parse(fs.readFileSync(path.join(dir, clipName + '.truth.json'))), W = wav(path.join(dir, clipName + '.wav')), sr = W.rate, raw = degrade(W.x, sr, COND);
   const lo = noteHz(Math.min(...t.notes.map(n => n.midi)) - 5), hi = noteHz(Math.max(...t.notes.map(n => n.midi)) + 5), cut = Math.min(6000, Math.max(1000, hi * 3));
   const x = biquad(biquad(biquad(raw, sr, 'hp', 70, 1), sr, 'lp', cut, 0.5412), sr, 'lp', cut, 1.3066);
   const tl = t.notes.map(n => ({ startMs: n.start * 1000 })), dl = lib.listenFor(tl, sr, lo, 1 / 60), attempts = [];
@@ -52,12 +71,20 @@ function drillOn(clipName) {
       wrong.push(lib.midiName(a.midi) + '@' + a.t.toFixed(1) + ':' + kind + (nb ? (inside ? 'in' : 'gap') : '')); } else if (used[hit]++) dup.push(lib.midiName(a.midi) + '@' + a.t.toFixed(1));
   }
   const missed = t.notes.map((n, i) => used[i] ? null : lib.midiName(n.midi) + '@' + n.start.toFixed(1)).filter(Boolean);
-  return { stat, name: clipName, n: t.notes.length, found: t.notes.length - missed.length, missed, wrong, dup };
+  const regOf = m => m <= 62 ? 'low' : m >= 81 ? 'high' : 'mid', reg = { low: [0, 0], mid: [0, 0], high: [0, 0] };
+  t.notes.forEach((n, i) => { const g = reg[regOf(n.midi)]; g[0]++; if (used[i]) g[1]++; });
+  const tuner = { frames: 0, ok: 0, oct: 0, other: 0, none: 0, byReg: { low: [0, 0], mid: [0, 0], high: [0, 0] } };   // the tuner: one frame at a time, inside the written notes (clarity over 0.85)
+  for (const n of t.notes) for (let s = n.start + 0.1; s < n.start + n.dur / 1000 - 0.05; s += 0.04) {
+    const k = Math.round(s * sr), r = f0.frame(x.subarray(k, k + 4096), sr, 180, 2800), g = tuner.byReg[regOf(n.midi)]; tuner.frames++; g[0]++;
+    if (!r || !(r.freq > 0) || r.clarity <= CONF) { tuner.none++; continue; }
+    const st = 12 * Math.log2(r.freq / noteHz(n.midi)); if (Math.abs(st) < 0.5) { tuner.ok++; g[1]++; } else if ([12, -12, 24, -24].some(o => Math.abs(st - o) < 0.5)) tuner.oct++; else tuner.other++;
+  }
+  return { reg, tuner, stat, name: clipName, n: t.notes.length, found: t.notes.length - missed.length, missed, wrong, dup };
 }
 const names = fs.readdirSync(dir).filter(f => f.endsWith('.truth.json') && (only && fs.existsSync(path.join(dir, only + '.truth.json')) ? f === only + '.truth.json' : f.includes(only)) && /^(abrsm-g[2-5]|trinity)/.test(f)).map(f => f.replace('.truth.json', '')).sort();
 if (args.includes('--child')) { process.stdout.write(JSON.stringify(drillOn(names[0]))); process.exit(0); }
 const { spawn } = require('child_process');
-function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a === '--nofold')], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
+function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child', ...args.filter(a => a.startsWith('--engine=') || a.startsWith('--cond=') || a === '--nofold')], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
 (async () => {
   const res = [], todo = names.slice(); await Promise.all(Array.from({ length: Math.min(10, names.length) }, async () => { while (todo.length) res.push(await runOne(todo.shift())); }));
   res.sort((a, b) => a.name < b.name ? -1 : 1);
@@ -65,6 +92,9 @@ function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(p
   const kinds = {}; res.forEach(r => r.wrong.forEach(w => { const k = w.split(':')[1]; kinds[k] = (kinds[k] || 0) + 1; })); console.log('wrong notes by kind', JSON.stringify(kinds));
   const sum = k => res.reduce((s, r) => s + (typeof r[k] === 'number' ? r[k] : r[k].length), 0);
   console.log('TOTAL clips ' + res.length + ' notes ' + sum('n') + ' found ' + sum('found') + ' missed ' + sum('missed') + ' WRONG ' + sum('wrong') + ' DUP ' + sum('dup') + '  (clips with no wrong/dup/missed: ' + res.filter(r => !r.wrong.length && !r.dup.length && !r.missed.length).length + ')');
+  if (args.includes('--summary')) { const S = { engine: ENG || 'yin', cond: COND, clips: res.length, notes: sum('n'), found: sum('found'), wrong: sum('wrong'), dup: sum('dup'), clean: res.filter(r => !r.wrong.length && !r.dup.length && !r.missed.length).length, reg: { low: [0, 0], mid: [0, 0], high: [0, 0] }, tuner: { frames: 0, ok: 0, oct: 0, other: 0, none: 0, byReg: { low: [0, 0], mid: [0, 0], high: [0, 0] } } };
+    for (const r of res) { if (!r.reg) continue; for (const k of ['low', 'mid', 'high']) { S.reg[k][0] += r.reg[k][0]; S.reg[k][1] += r.reg[k][1]; S.tuner.byReg[k][0] += r.tuner.byReg[k][0]; S.tuner.byReg[k][1] += r.tuner.byReg[k][1]; } for (const k of ['frames', 'ok', 'oct', 'other', 'none']) S.tuner[k] += r.tuner[k]; }
+    console.log('SUMMARY ' + JSON.stringify(S)); }
   if (args.includes('--rel')) { const q = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(p * (a.length - 1))].toFixed(2) : '-'; };
     for (const k of ['hit', 'wrong']) { const L = res.flatMap(r => r.stat[k]); console.log(k, L.length, 'level at attempt start / peak of the previous 0.5 s, p5 p25 p50 p75 p95:', [.05, .25, .5, .75, .95].map(p => q(L.map(o => o.rel), p)).join(' ')); } }
 })();
