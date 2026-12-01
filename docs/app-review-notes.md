@@ -12,6 +12,28 @@ The owner gives other apps one at a time. Each is scanned and the best ideas are
 - Spaced practice was not in Orfeo, see LenMus.
 - Skip: chord tools, mixer, soundfonts, MIDI keyboard settings.
 
+#### Orfeo 1.8.2 deep scan (installed copy, read from its app files; ideas only, no code copied)
+Made by SquareBow. The `package.json` licence says "see LICENSE.md" (not read), so treat everything below as ideas to rebuild in our own code. It is a piano-learning player for MIDI files, **not a tuner**: no pitch detection, no microphone.
+- **Stack:** Electron, React, Zustand, PixiJS 8 (WebGL / WebGPU) for the falling-notes roll, GSAP for animation, alphaTab for score and tab, SpessaSynth (SoundFont synth, GeneralUser GS .sf2), Tone.js, JZZ for MIDI, pdfkit for PDF export, fuse.js for search, tonal for music theory. Three sound engines: Studio (built in), Native (exclusive sound card, lowest delay) and a low-latency mode.
+- **Look (design tokens in its CSS):** one dark theme, near-black `#121212` with a warm variant `#12100e`; panels `#1e1e1e`; **one accent, amber `#e8a027`**, used for the active state, focus ring, sliders, loop region, metronome and the Explorers; amber at 3% to 60% opacity for fills and borders. Text in four greys (`#f2f3f4` active, `#c6c8c8` default, `#94979e` muted, `#606078` dim controls). Hand colours: left `#6270A5`, right `#CB636C`. Fonts: Familjen Grotesk (UI), IBM Plex Mono (numbers: bar, time, tempo), Inter (logo). Small radii (3, 5, 8 px), 28 px buttons, 44 px rows, 4 px sliders with a 12 px round thumb, a 5 px thin scrollbar, a focus ring of 2 px amber, three modal shadows. All animation is switched off when the system asks for reduced motion.
+- **Small motions worth copying:** metronome tap pulse (scale 1.18 to 1 in 0.12 s), count-in number pop (0.15 s), a slow blink on a loop nudge, a pulsing warning dot, a marquee that scrolls a long title only on hover, an amber glow around modals.
+- **Screens:** Library (folder tree, search, tags, favourites, stars, drag to reorder, hide, "has lyrics" mic badge, demo songs), Piano roll with a keyboard (vertical falling notes), Tracks panel (mute, solo, show on keyboard, show on roll, colour, merge or split tracks), Mixer (per-track volume, pan, chorus, reverb, tone, compressor, VU meters), Note Editor (add, delete, move, repitch, quantize, undo, hand assignment), Chord Explorer, Scales Explorer (circle of fifths or Starmap), Chord Prompter (past, current, next chord), Settings, Presentation Mode and Focus mode (side panels hide during playback), floating or docked virtual keyboard.
+- **Practice features:** loop strip (Alt+drag a region, or type exact bars), speed in % or BPM with +1/-1 steps, 1 to 4 bar count-in (drum count-ins can be kept), metronome with right-click volume, Step Through, **Tap Tempo** to repair a file whose bar lines are wrong (tap SPACE on every beat or only on the 1, shows "tempo already right / counts half / counts twice"), "Skip empty bars at the start", hand split of one piano track (colour each note by hand, confirm hands in a passage by looping it), "Hear Keys, Bass and Drums but see only the Keys" in one click, a **practice queue** (playlist of songs with Again, Next, Stop) and, in the notes, a Practice mode "planned, not built".
+- **Keyboard and MIDI:** lighted-key keyboards (Launchkey, PartyKeys, Roland and so on) light up with the song, MIDI input settings (touch response, ignore light touches, ignore a double-struck key, pedals), key range, reconnect automatically, a test keyboard.
+- **Output:** save as MID, export to audio (MP3 / WAV from the Library), chord-chart PDF, "Reflect on keyboard" (mirror), transpose, octave shift, tempo display in BPM or %.
+- **Housekeeping:** user manual, 20+ languages with a language menu and automatic translation updates, update check, "Reset and repair" (clears stuck notes, rescans keyboards), warnings before closing with unsaved changes, double-click a .mid to open it.
+- **What fits our app (nothing built yet):**
+  1. Amber-accent dark tokens: one accent colour and four greys as CSS variables, so every screen shares them. Add a mono font for bar, BPM and cents readouts.
+  2. A **loop strip** under the Piece practice display (drag to pick bars; we only have a bar range box).
+  3. **Step Through** (arrow keys) and a stepped BPM control (+1 / -1).
+  4. Hand or part colours on the roll (we already split piano at middle C; add user-set colours).
+  5. Count-in of 1 to 4 bars, the metronome tap pulse, `prefers-reduced-motion` for every animation.
+  6. A practice queue of pieces or scales with Again, Next, Stop (fits the Scale Trainer's "next scale due").
+  7. Focus / presentation mode: hide side panels while a run is going.
+  8. Tap Tempo for a MIDI whose bars look wrong (our `midi-xml.js` guesses bars from the file).
+  9. Reset and repair, and unsaved-changes warnings.
+- **Skip:** mixer and effects, SoundFont engines (we use real recordings), the note editor, chord and scale explorers, lighted keyboards, MIDI keyboard settings. They suit a piano player, not a violin, guitar or ukulele tuner.
+
 ### LenMus Phonascus (GPL-3.0, ear training and theory)
 - Spaced repetition (Leitner boxes). **Done:** Scale Trainer review (box per scale, "Next scale due" button), cache v147.
 - Ear-training drill: name intervals, then chords, scales, cadences, using the real instrument recordings.
