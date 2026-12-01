@@ -46,7 +46,10 @@ function yin(buf, sr, fmin, fmax, threshold = 0.15) {
       if (q.v > 0.5 * d0 || q.v > 0.1) continue;                  // must repeat clearly better at k times the period
       const ms = Math.max(binMag(buf, sr, fs * 0.993), binMag(buf, sr, fs), binMag(buf, sr, fs * 1.007));
       const floor = Math.max(binMag(buf, sr, fs * 0.5), binMag(buf, sr, fs * 0.75));   // where nothing should sound: the noise floor
-      if (ms >= 0.1 * mf && ms >= 6 * floor && ms > bm) { best = q.m; bm = ms; }   // a real peak at f/k (a violin's 3rd harmonic can be 5x louder than its fundamental)
+      // A real peak at f/k (a violin's 3rd harmonic can be 5x louder than its fundamental). A laptop or phone microphone rolls the low notes off (G3 to B3 and below), and the
+      // fundamental can be 15x weaker than the 2nd harmonic: then it is accepted at 3% of the reading's line if it stands 40x over the quiet bins (a hum or a room cannot make
+      // such a narrow line). Measured on 42 teacher-demo clips (tools/gold/octave-study.js): 18 wrong frames turned right, 0 of 41,000 right frames broken.
+      if (((ms >= 0.1 * mf && ms >= 6 * floor) || (ms >= 0.03 * mf && ms >= 40 * floor)) && ms > bm) { best = q.m; bm = ms; }
     }
     if (best !== tau) tau = best;
   }

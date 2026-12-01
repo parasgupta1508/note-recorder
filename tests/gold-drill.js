@@ -1,0 +1,70 @@
+// How the REAL Scale-drill listening does on the teacher-demo gold clips (made by tools/gold/inbox-to-gold.js; git-ignored audio).
+//   node tests/gold-drill.js [substring] [--detail]
+// It runs the same chain as the live loop in js/app/profiles.js, frame by frame at 60 a second: the microphone filters (high-pass 70 Hz and a 4th-order low-pass, as WebAudio
+// computes them), the noise gate (0.004) with its hysteresis, the pitch search limited to the scale's own range plus 5 semitones, sustain tracking, the pitch confidence (0.85),
+// the engine named "f0" for scales, and AttemptDetector (js/core/segmenter.js) with the listening that listenFor() gives. The written notes are the clip's truth file.
+// Reported per clip: found (a written note heard as an attempt of the right pitch while it sounded), missed, WRONG (an attempt that is no written note: the drill would mark it
+// as a wrong note and take 3 points), DUP (the same note heard twice). A good player must show wrong = 0 and dup = 0. Not a ratchet: the number is printed only.
+const fs = require('fs'), path = require('path'), lib = require('./lib/load.js');
+const dir = path.join(__dirname, 'audio', 'gold'), args = process.argv.slice(2), detail = args.includes('--detail'), only = args.find(a => !a.startsWith('--')) || '';
+function wav(file) {
+  const b = fs.readFileSync(file); let p = 12, rate = 48000, data = null;
+  while (p < b.length - 8) { const id = b.toString('ascii', p, p + 4), n = b.readUInt32LE(p + 4); if (id === 'fmt ') rate = b.readUInt32LE(p + 12); if (id === 'data') { data = b.subarray(p + 8, p + 8 + n); break; } p += 8 + n + (n & 1); }
+  const x = new Float32Array(data.length >> 1); for (let i = 0; i < x.length; i++) x[i] = data.readInt16LE(i * 2) / 32768; return { x, rate };
+}
+// WebAudio BiquadFilterNode, lowpass / highpass (Q is in dB there). Returns y.
+function biquad(x, sr, type, f, qDb) {
+  const w = 2 * Math.PI * f / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Math.pow(10, qDb / 20)), a0 = 1 + al;
+  const b0 = (type === 'lp' ? (1 - c) / 2 : (1 + c) / 2) / a0, b1 = (type === 'lp' ? 1 - c : -(1 + c)) / a0, b2 = b0, a1 = -2 * c / a0, a2 = (1 - al) / a0, y = new Float32Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; y[i] = v; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; } return y;
+}
+const TR = (args.find(a => a.startsWith('--trace=')) || '').slice(8).split(',').map(Number), TRC = TR.length === 2 ? TR : null;
+const f0 = lib.engineFor ? lib.engineFor('f0', 'scale') : lib.getEngine('f0'), G = 0.004, CONF = 0.85, A4 = 440;
+const cents = (a, b) => 1200 * Math.log2(a / b), noteHz = m => A4 * 2 ** ((m - 69) / 12);
+function drillOn(clipName) {
+  const t = JSON.parse(fs.readFileSync(path.join(dir, clipName + '.truth.json'))), { x: raw, rate: sr } = wav(path.join(dir, clipName + '.wav'));
+  const lo = noteHz(Math.min(...t.notes.map(n => n.midi)) - 5), hi = noteHz(Math.max(...t.notes.map(n => n.midi)) + 5), cut = Math.min(6000, Math.max(1000, hi * 3));
+  const x = biquad(biquad(biquad(raw, sr, 'hp', 70, 1), sr, 'lp', cut, 0.5412), sr, 'lp', cut, 1.3066);
+  const tl = t.notes.map(n => ({ startMs: n.start * 1000 })), dl = lib.listenFor(tl, sr, lo, 1 / 60), attempts = [];
+  const hist = []; let nowT = 0;
+  const det = new lib.AttemptDetector(a => { const at = hist.filter(h => h[0] <= a.t + 1e-6 && h[0] > a.t - 0.5), pk = Math.max(...at.map(h => h[1]), 1e-9), here = (hist.find(h => h[0] >= a.t) || [0, 0])[1], now = hist.length ? hist[hist.length - 1][1] : 0; attempts.push(Object.assign(a, { rel: here / pk, relNow: now / pk, lvl: here })); }); det.need = dl.need; det.fold = !args.includes('--nofold');
+  let gateOn = false, trkF = 0, trkT = -9;
+  for (let tt = 0.5; tt * sr + 1 < x.length; tt += 1 / 60) {
+    const end = Math.round(tt * sr), buf = x.subarray(end - 4096, end); if (buf.length < 4096) continue;
+    let s = 0; for (let i = 0; i < 4096; i++) s += buf[i] * buf[i]; const rms = Math.sqrt(s / 4096); let sf = 0; for (let i = 4096 - 1024; i < 4096; i++) sf += buf[i] * buf[i]; const fast = Math.sqrt(sf / 1024);
+    hist.push([tt, rms]); if (hist.length > 90) hist.shift(); gateOn = rms > G || (gateOn && rms > G * 0.6);
+    const track = trkF > 0 && tt - trkT < 0.4; let f = null;
+    if (gateOn || (track && rms > G * 0.2)) {
+      const yb = dl.win < buf.length ? buf.subarray(buf.length - dl.win) : buf, r = f0.frame(yb, sr, lo, hi), near = r && track && Math.abs(cents(r.freq, trkF)) < 45;
+      if (r && (gateOn ? r.clarity > CONF : near && r.clarity > 0.5) || (near && r.clarity > 0.5)) f = r.freq;
+    }
+    if (f) { trkF = f; trkT = tt; }
+    if (TRC && tt >= TRC[0] && tt <= TRC[1]) { const nn = t.notes.find(n => tt - 0.046 >= n.start && tt - 0.046 <= n.start + n.dur / 1000); console.log(tt.toFixed(2), 'rms', rms.toFixed(4), 'gate', gateOn ? 1 : 0, 'f', f ? lib.midiName(Math.round(69 + 12 * Math.log2(f / 440))) + ' ' + f.toFixed(1) : '-', 'written', nn ? lib.midiName(nn.midi) : '-'); }
+    det.frame(tt, f, A4, rms, false, fast);
+  }
+  const stat = { hit: [], wrong: [] };
+  const used = new Array(t.notes.length).fill(0), wrong = [], dup = [];
+  for (const a of attempts) {
+    let hit = -1; for (let i = 0; i < t.notes.length; i++) { const n = t.notes[i]; if (n.midi === a.midi && a.t >= n.start - 0.25 && a.t <= n.start + n.dur / 1000 + 0.15) { hit = i; if (!used[i]) break; } }
+    (hit < 0 ? stat.wrong : stat.hit).push({ rel: a.rel, now: a.relNow, lvl: a.lvl });
+    if (hit < 0) { let nb = null; for (const n of t.notes) { const e = n.start + n.dur / 1000; if (a.t >= n.start - 0.4 && a.t <= e + 0.4 && (!nb || Math.abs(n.midi - a.midi) < Math.abs(nb.midi - a.midi))) nb = n; }
+      const dm = nb ? a.midi - nb.midi : null, kind = nb == null ? 'stray' : Math.abs(dm) % 12 === 0 ? 'octave' : Math.abs(dm) <= 2 ? 'neighbour' : 'other', inside = nb && a.t >= nb.start && a.t <= nb.start + nb.dur / 1000;
+      wrong.push(lib.midiName(a.midi) + '@' + a.t.toFixed(1) + ':' + kind + (nb ? (inside ? 'in' : 'gap') : '')); } else if (used[hit]++) dup.push(lib.midiName(a.midi) + '@' + a.t.toFixed(1));
+  }
+  const missed = t.notes.map((n, i) => used[i] ? null : lib.midiName(n.midi) + '@' + n.start.toFixed(1)).filter(Boolean);
+  return { stat, name: clipName, n: t.notes.length, found: t.notes.length - missed.length, missed, wrong, dup };
+}
+const names = fs.readdirSync(dir).filter(f => f.endsWith('.truth.json') && (only && fs.existsSync(path.join(dir, only + '.truth.json')) ? f === only + '.truth.json' : f.includes(only)) && /^(abrsm-g[2-5]|trinity)/.test(f)).map(f => f.replace('.truth.json', '')).sort();
+if (args.includes('--child')) { process.stdout.write(JSON.stringify(drillOn(names[0]))); process.exit(0); }
+const { spawn } = require('child_process');
+function runOne(n) { return new Promise(res => { let out = ''; const p = spawn(process.execPath, [__filename, n, '--child'], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => out += d); p.on('close', () => { try { res(JSON.parse(out)); } catch { res({ name: n, n: 0, found: 0, missed: [], wrong: [], dup: [], stat: { hit: [], wrong: [] }, failed: true }); } }); }); }
+(async () => {
+  const res = [], todo = names.slice(); await Promise.all(Array.from({ length: Math.min(10, names.length) }, async () => { while (todo.length) res.push(await runOne(todo.shift())); }));
+  res.sort((a, b) => a.name < b.name ? -1 : 1);
+  for (const r of res) console.log(r.name.padEnd(36), r.found + '/' + r.n, 'missed', r.missed.length, 'WRONG', r.wrong.length, 'DUP', r.dup.length, detail || r.wrong.length + r.dup.length + r.missed.length ? ' | m:' + r.missed.slice(0, 6).join(' ') + ' | w:' + r.wrong.slice(0, 8).join(' ') + ' | d:' + r.dup.slice(0, 6).join(' ') : '');
+  const kinds = {}; res.forEach(r => r.wrong.forEach(w => { const k = w.split(':')[1]; kinds[k] = (kinds[k] || 0) + 1; })); console.log('wrong notes by kind', JSON.stringify(kinds));
+  const sum = k => res.reduce((s, r) => s + (typeof r[k] === 'number' ? r[k] : r[k].length), 0);
+  console.log('TOTAL clips ' + res.length + ' notes ' + sum('n') + ' found ' + sum('found') + ' missed ' + sum('missed') + ' WRONG ' + sum('wrong') + ' DUP ' + sum('dup') + '  (clips with no wrong/dup/missed: ' + res.filter(r => !r.wrong.length && !r.dup.length && !r.missed.length).length + ')');
+  if (args.includes('--rel')) { const q = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(p * (a.length - 1))].toFixed(2) : '-'; };
+    for (const k of ['hit', 'wrong']) { const L = res.flatMap(r => r.stat[k]); console.log(k, L.length, 'level at attempt start / peak of the previous 0.5 s, p5 p25 p50 p75 p95:', [.05, .25, .5, .75, .95].map(p => q(L.map(o => o.rel), p)).join(' ')); } }
+})();

@@ -18,6 +18,7 @@ function scoreRun(slots, opts) { const e = scaleScorer(); return e.evaluate(slot
 const sc = { seq: [], tl: [], pos: 0, grades: [], attempts: [], running: false, wrong: 0, pass: 1, passes: [], slots: [], slotAt: {}, mode: 'tempo', clock: null, bpm: 80, waitFrames: [], waitOk: 0, label: null, plan: null };
 let demoIdx = -1, liveBuf = [], liveC = [], silentFrames = 99;
 const det = new AttemptDetector(a => onAttempt(a));   // onAttempt lives in practice-engine.js, which loads later
+det.fold = true;   // a scale or arpeggio never leaps an octave: a few frames of the tracker an octave off are the same note (Piece practice keeps it off)
 { const groups = {};   // scales, modes, arpeggios ... as groups in the list
   for (const k in SCALE_DEFS) { const g = SCALE_DEFS[k].group; if (!groups[g]) { groups[g] = document.createElement('optgroup'); groups[g].label = g; $('scType').appendChild(groups[g]); } groups[g].appendChild(new Option(SCALE_DEFS[k].label, k)); } }
 const ROOT_LABELS = ['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G', 'G♯/A♭', 'A', 'A♯/B♭', 'B'];

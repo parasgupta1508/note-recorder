@@ -46,12 +46,13 @@ function seqOf(p, mode, root, pat) {   // melodic minor goes up with the raised 
   }
   return out;
 }
+const ins = r => 0.15 + 0.85 * Math.min(1, Math.max(0, (r.t1 - r.t0) - 0.1) / 0.3);   // an extra run costs more the longer it sounds: a sustained sound is a note, a 100 ms blip is a tracker slip
 function align(E, F) {  // edit distance; returns {cost, pairs:[expectedIndex -> foundIndex|-1, 'slip'|'ok'|'wrong']}
   const n = E.length, m = F.length, D = Array.from({ length: n + 1 }, () => new Float64Array(m + 1)), B = Array.from({ length: n + 1 }, () => new Uint8Array(m + 1));
   const sub = (e, f) => e === f ? 0 : (e - f) % 12 === 0 ? 0.5 : 1.2;
-  for (let i = 1; i <= n; i++) { D[i][0] = i; B[i][0] = 1; } for (let j = 1; j <= m; j++) { D[0][j] = j * 0.3; B[0][j] = 2; }
+  for (let i = 1; i <= n; i++) { D[i][0] = i; B[i][0] = 1; } for (let j = 1; j <= m; j++) { D[0][j] = D[0][j - 1] + ins(F[j - 1]); B[0][j] = 2; }
   for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
-    let c = D[i - 1][j - 1] + sub(E[i - 1], F[j - 1].m), b = 0; const d1 = D[i - 1][j] + 1, d2 = D[i][j - 1] + 0.3;
+    let c = D[i - 1][j - 1] + sub(E[i - 1], F[j - 1].m), b = 0; const d1 = D[i - 1][j] + 1, d2 = D[i][j - 1] + ins(F[j - 1]);
     if (d1 < c) { c = d1; b = 1; } if (d2 < c) { c = d2; b = 2; } D[i][j] = c; B[i][j] = b;
   }
   const pairs = new Array(n).fill(null); let i = n, j = m;
@@ -86,8 +87,16 @@ for (const f of files) {
   const notes = [];
   E.forEach((m, i) => { const j = al.pairs[i]; if (j === null || j === undefined) { miss++; return; } const r = F[j];
     if (r.m === m) ok++; else if ((r.m - m) % 12 === 0) slip++; else { miss++; return; }
-    notes.push({ midi: m, t0: r.t0, t1: r.t1 }); });
-  const bad = (miss) / E.length, extra = F.length - ok - slip - miss;
+    notes.push({ midi: m, t0: r.t0, t1: r.t1, j }); });
+  // yin can split one sounding note (an octave flip in the middle): runs of the same pitch class that sit next to the matched run, with nothing matched between, belong to it.
+  const matchedJ = new Set(notes.map(n => n.j)); let merged = 0;
+  for (const n of notes) {
+    for (const dir of [-1, 1]) for (let k = n.j + dir; k >= 0 && k < F.length && !matchedJ.has(k); k += dir) {
+      const q = F[k]; if (((q.m - n.midi) % 12 + 12) % 12 !== 0 || (dir < 0 ? n.t0 - q.t1 : q.t0 - n.t1) > 0.4) break;
+      if (dir < 0) n.t0 = Math.min(n.t0, q.t0); else n.t1 = Math.max(n.t1, q.t1); merged++;
+    }
+  }
+  const bad = (miss) / E.length, extra = F.length - ok - slip - miss - merged;
   const acc = { abrsm: /^ABRSM/.test(f) }, grade = (f.match(/Grade\s?(\d)/i) || [])[1] || 'x';
   const name = (acc.abrsm ? 'abrsm' : 'trinity') + '-g' + grade + '-' + p.key.toLowerCase() + '-' + p.oct + 'oct-' + best.pat.toLowerCase() + (best.mode !== 'major' && p.kind === 'minor' && modes.length > 1 ? '-' + best.mode.slice(0, 3) : '');
   const verdict = bad > 0.06 ? 'REFUSED' : 'ok';

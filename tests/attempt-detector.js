@@ -22,6 +22,16 @@ ok(r.out.length === 1, `a repeat after only 2 quiet frames is still one note (${
 r = run(note(60, 20).concat(note(62, 20)), false);
 ok(r.out.length === 2 && r.out[0].midi === 60 && r.out[1].midi === 62, 'a change of pitch is a new attempt');
 
+// ---- octave fold (scales and arpeggios never leap an octave): a few frames of the tracker an octave off in the middle of a note are the same note
+function runFold(frames, fold) { const out = [], d = new lib.AttemptDetector(a => out.push(a)); d.fold = fold; let t = 0; for (const fr of frames) { d.frame(t, fr.n ? hz(fr.n) : null, 440, fr.lv, false); t += DT; } return out; }
+const flick = note(71, 20).concat(note(83, 8), note(71, 20));
+ok(runFold(flick, false).length === 3, 'without fold: 8 frames an octave up in a note are heard as another note (' + runFold(flick, false).length + ' attempts)');
+ok(runFold(flick, true).length === 1, 'with fold: the same 8 frames are the one note (' + runFold(flick, true).length + ' attempts)');
+ok(runFold(note(71, 20).concat(note(59, 8), note(71, 20)), true).length === 1, 'fold also works an octave down');
+ok(runFold(note(71, 20).concat(note(83, 30)), true).length === 2, 'fold gives up after 12 frames: a player who really goes an octave up is heard');
+ok(runFold(note(71, 20).concat(gap(4), note(83, 20)), true).length === 2, 'fold never joins notes across a pause');
+ok(runFold(note(71, 20).concat(note(72, 20), note(60, 20)), true).length === 3, 'fold leaves other changes of pitch alone');
+
 // ---- a repeat with no pause: a deep, quick dip in level (a bow change)
 const bowChange = note(60, 20, 0.3).concat([{ n: 60, lv: 0.05 }, { n: 60, lv: 0.04 }, { n: 60, lv: 0.08 }], note(60, 20, 0.3));
 r = run(bowChange, true);

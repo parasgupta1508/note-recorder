@@ -98,7 +98,10 @@ class Segmenter {
 }
 
 class AttemptDetector {
-  constructor(onAttempt) { this.onAttempt = onAttempt; this.cur = null; this.gap = 99; this.lastMidi = null; this.need = 6; this.rearmed = false; }
+  constructor(onAttempt) { this.onAttempt = onAttempt; this.cur = null; this.gap = 99; this.lastMidi = null; this.need = 6; this.rearmed = false; this.fold = false; this.foldN = 0; }
+  // fold: for music that never leaps an octave without a pause (a scale, an arpeggio). A bowed note whose 2nd harmonic swells for a moment makes the pitch tracker jump an octave
+  // for a few frames with no break in the sound; such a reading is taken as the same note an octave away, but for 12 frames at most, so a player who really goes an octave
+  // off is still heard (set it only when the written notes have no octave leap).
   // The sound level of the note being followed: its recent peak and its deepest dip since (kept on every frame, voiced or not, because a bow change is often a silent frame).
   levelTrack(c, t, lv, lf) {   // lv: the level over the whole analysis window; lf: the level of its newest 23 ms (a strike shows there at once, but is smeared in lv)
     if (c.pk == null) { c.pk = lv; c.dip = lv; c.dipT = t; }
@@ -120,6 +123,10 @@ class AttemptDetector {
   frame(t, f, a4, lv, repeat, lf) {
     if (!f) { if (this.cur && lv != null) this.levelTrack(this.cur, t, lv, lf); if (++this.gap >= 3) { this.cur = null; this.lastMidi = null; } return; }
     this.gap = 0;
+    if (this.fold && this.cur && this.cur.reg) {
+      let hit = 0; for (const k of [12, -12, 24, -24]) if (Math.abs(centsBetween(f, noteToFreq(this.cur.midi + k, a4))) < 65) { hit = k; break; }
+      if (hit && this.foldN < 12) { f = f / Math.pow(2, hit / 12); this.foldN++; } else if (!hit) this.foldN = 0;
+    }
     let n = freqToNote(f, a4);
     if (this.cur && n.midi !== this.cur.midi) {
       const c = centsBetween(f, noteToFreq(this.cur.midi, a4));
