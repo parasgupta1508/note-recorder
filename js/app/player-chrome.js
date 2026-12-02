@@ -48,7 +48,8 @@ function plWirePopover(o) {
 // The Tab (not the Piano roll, which has its own) can be horizontal (default: notes slide in from the right) or vertical (notes fall onto the NOW line): tuner-tabdir, event 'tab-orient'.
 const PL_ZOOM_KEY = 'tuner-zoom', PL_TABDIR_KEY = 'tuner-tabdir';
 let PL_ZOOM = 1, PL_TABDIR = 'h';
-try { const z = +localStorage.getItem(PL_ZOOM_KEY); if (z >= 0.5 && z <= 3) PL_ZOOM = z; if (localStorage.getItem(PL_TABDIR_KEY) === 'v') PL_TABDIR = 'v'; } catch {}
+try { const z = +localStorage.getItem(PL_ZOOM_KEY); if (z >= 0.5 && z <= 3) PL_ZOOM = z; else if (innerWidth >= 1100) PL_ZOOM = Math.min(1.5, 1 + (innerWidth - 1000) / 1200);   // no saved choice: a wider screen starts bigger (1366 px: 1.3, 1920 px: 1.5)
+   if (localStorage.getItem(PL_TABDIR_KEY) === 'v') PL_TABDIR = 'v'; } catch {}
 const plZoom = () => PL_ZOOM, plTabDir = () => PL_TABDIR;
 function plSetZoom(k) { PL_ZOOM = Math.round(Math.max(0.5, Math.min(3, PL_ZOOM * k)) * 100) / 100; try { localStorage.setItem(PL_ZOOM_KEY, String(PL_ZOOM)); } catch {} document.dispatchEvent(new Event('pl-zoom')); }
 document.querySelectorAll('[id$="ZmBtn"]').forEach(b => { b.onclick = () => plSetZoom(1 / 1.25); });

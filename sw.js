@@ -1,6 +1,6 @@
 // Service worker: makes the app installable and usable offline.
 // Bump CACHE whenever you change any file, so installed copies pick up the update.
-const CACHE = 'tuner-v150';
+const CACHE = 'tuner-v151';
 const SAMPLES = 'tuner-samples-v1';   // the instrument recordings (data/samples/), about 3.6 MB: fetched on first use, then kept, and not deleted by a new app version
 const VENDOR = 'tuner-vendor-v1';   // the Detailed-analysis files live in their own cache, so a new app version does not delete them
 const FILES = [
@@ -12,6 +12,7 @@ const FILES = [
   './css/scale.css',
   './css/piece.css',
   './css/falling.css',
+  './css/shell.css',
   './js/core/pitch.js',
   './js/core/music.js',
   './js/core/instruments.js',
@@ -86,6 +87,7 @@ const FILES = [
   './js/app/pieces.js',
   './js/app/piece-view.js',
   './js/app/lab.js',
+  './js/app/shell.js',
   './js/app/main.js',
   './js/app/install.js',
   './icons/icon-192.png',

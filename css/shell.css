@@ -1,0 +1,123 @@
+/* ============================================================================
+   App shell and theme (loaded last, so it wins over the older per-screen files).
+   One place for: the colour tokens, the slim top bar, the navigation (bottom bar on
+   phones, narrow icon rail on tablets, full rail on laptops that can be folded), and
+   the full-width workspace. No screen's own markup or ids are touched.
+   Sizes:  phone < 720   tablet 720-1099   laptop 1100+
+   ============================================================================ */
+
+/* ---------- theme: warm charcoal + one amber accent (every screen reads these tokens) ---------- */
+:root{
+  --bg:#100f0e; --surface:#181614; --surface2:#1f1c19; --raise:#2a2622; --line:#3a352f;
+  --fg:#f5f2ec; --mut:#c2bbaf; --acc:#e8a027; --acc-ink:#1a1206; --acc-soft:rgba(232,160,39,.14);
+  --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  --bar-h:56px; --rail:216px; --rail-min:76px; --r:12px;
+}
+html{color-scheme:dark}
+body{background:var(--bg);font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button{color:var(--acc-ink)}
+button.sec,.tabs button,.chip,.mic-chip,.pl-bpm button,.pl-tools>button.sec{color:var(--fg)}
+button.rec{color:#1a0b0b}
+button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc)}
+input[type=range],input[type=checkbox]{accent-color:var(--acc)}
+::selection{background:var(--acc-soft)}
+.appbar{background:rgba(16,15,14,.92)}
+.mic-chip.on{border-color:var(--acc);background:var(--acc-soft)}
+
+/* the note display: warm dark instead of navy, so the notes (cyan, green, orange) stand out */
+.player{--sv-bg:#14120f;--sv-line:rgba(226,214,196,.5);--sv-dim:#c9bfae}
+.player .visual{background:#14120f;border-color:var(--line);box-shadow:inset 0 1px 0 #ffffff0a,0 8px 24px #0007}
+.player .sv-read{background:#1b1814;border-color:var(--line)}
+.pl-chip{background:var(--acc-soft);border-color:rgba(232,160,39,.35);color:#f3c46b} .pl-chip::before{color:var(--acc)}
+
+/* ---------- navigation: phone bottom bar ---------- */
+.tabs{background:rgba(24,22,20,.97);border-top:1px solid var(--line)}
+.tabs button{position:relative;font-size:11.5px;letter-spacing:.1px}
+.tabs button svg{width:22px;height:22px}
+.tabs button.on{color:var(--acc);background:none}
+.tabs button.on::after{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--acc)}
+.rail-toggle{display:none}
+
+/* ---------- phones: a one-row top bar, the level meter is a hairline under it ---------- */
+@media (max-width:719px){
+  body{padding:0}
+  .appbar{padding:calc(6px + env(safe-area-inset-top,0px)) 12px 0;margin:0}
+  .appbar .in{display:grid;grid-template-columns:minmax(0,1fr);}
+  .bar{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+  #status{grid-row:auto;grid-column:1;order:3;font-size:12.5px}
+  .mic-chip{min-height:40px;padding:6px 12px;grid-row:1}
+  .who-wrap{min-width:0} .who{min-height:40px;min-width:0;width:100%}
+  .level{margin:6px 0 0;height:8px} .level>span{display:none}
+  .lvl-track{height:3px;border-radius:0;background:var(--raise)}
+  .wrap{padding:0}
+  main{padding:8px 8px calc(86px + var(--sab))}
+  .panel{background:none;border:0;border-radius:0;padding:0}
+  .player{border-radius:14px;padding:10px}
+}
+
+/* ---------- tablet + laptop: left rail, full-width workspace ---------- */
+@media (min-width:720px){
+  body{padding:0}
+  .appbar{margin:0;padding:8px 18px;min-height:var(--bar-h)}
+  .appbar .in{max-width:none;display:flex;align-items:center;gap:16px}
+  .bar,.bar-r{display:contents}
+  .who-wrap{order:1;display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px} .who{min-height:38px;padding:6px 12px;font-size:15px}
+  .level{order:2;flex:1 1 auto;margin:0;min-width:80px}
+  #status{order:3;grid-column:auto;max-width:36ch;font-size:13px}
+  .mic-chip{order:4;min-height:38px;padding:6px 14px}
+
+  .wrap{max-width:none;margin:0;display:grid;grid-template-columns:var(--rail-min) minmax(0,1fr);gap:0;align-items:start;min-height:calc(100dvh - var(--bar-h))}
+  .tabs-wrap{position:sticky;top:var(--bar-h);display:flex;flex-direction:column;height:calc(100dvh - var(--bar-h));padding:10px 8px;background:var(--surface);border-right:1px solid var(--line);overflow:hidden auto}
+  .tabs{position:static;display:flex;flex-direction:column;gap:3px;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .tabs button{flex-direction:column;justify-content:center;gap:4px;width:100%;min-height:62px;padding:9px 2px;border-radius:12px;font-size:10.5px;line-height:1.15;text-align:center}
+  .tabs button:hover{background:var(--raise)}
+  .tabs button.on{background:var(--acc-soft)}
+  .tabs button.on::after{top:14px;bottom:14px;left:0;right:auto;width:3px;height:auto;border-radius:0 3px 3px 0}
+  .rail-toggle{display:none;margin-top:auto;align-self:stretch;background:none;color:var(--mut);min-height:40px;border-radius:10px;padding:8px}
+  .rail-toggle:hover{background:var(--raise);filter:none}
+  main{padding:0;min-width:0}
+  .panel{background:none;border:0;border-radius:0;padding:16px 20px 36px}
+  .player{border-radius:14px}
+}
+
+/* ---------- laptop and wide screens: the rail opens to icon + name, and can be folded ---------- */
+@media (min-width:1100px){
+  .wrap{grid-template-columns:var(--rail) minmax(0,1fr);transition:grid-template-columns .18s ease}
+  .tabs button{flex-direction:row;justify-content:flex-start;gap:13px;min-height:46px;padding:10px 14px;font-size:14.5px;text-align:left;font-weight:560}
+  .tabs button svg{width:21px;height:21px;flex:none}
+  .rail-toggle{display:flex;align-items:center;gap:12px;font-size:13px}
+  .rail-toggle svg{width:18px;height:18px;flex:none;transition:transform .18s}
+  html.rail-min .wrap{grid-template-columns:var(--rail-min) minmax(0,1fr)}
+  html.rail-min .tabs button{flex-direction:column;justify-content:center;gap:4px;min-height:62px;padding:9px 2px;font-size:10.5px;text-align:center}
+  html.rail-min .tabs button svg{width:22px;height:22px}
+  html.rail-min .tabs button.on::after{left:0}
+  html.rail-min .rail-toggle{justify-content:center} html.rail-min .rail-toggle span{display:none} html.rail-min .rail-toggle svg{transform:rotate(180deg)}
+  .panel{padding:18px 26px 40px}
+}
+@media (min-width:1700px){ .panel{padding:20px 40px 44px} }
+
+/* the Free record full-screen view and the pop-ups sit above the shell */
+#tab-rec.fs{z-index:60}
+
+@media (prefers-reduced-motion:reduce){ .wrap,.rail-toggle svg{transition:none} }
+
+/* ---------- leftover navy from the old theme ---------- */
+.staffbox .stbg{fill:#14120f} .engbox{background:#14120f}
+.neckbox .df{fill:#14120f} .sv-leg i{box-shadow:0 0 0 2px #14120f}
+.pl-modes .seg button.on,.seg button.on{color:var(--acc-ink)}
+
+/* ---------- the display takes the whole height (tablet and laptop) ---------- */
+@media (min-width:720px){
+  #tab-scale,#tab-piece{display:flex;flex-direction:column;min-height:calc(100dvh - var(--bar-h))}
+  #tab-scale.hide,#tab-piece.hide{display:none}
+  #tab-scale>.sc-grid,#tab-piece>.sc-grid,#tab-scale>.sc-grid>.stack:first-child,#tab-piece>.sc-grid>.stack:first-child{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  #scPlayer,#pzPlayer{flex:1 1 auto;display:flex;flex-direction:column;gap:10px}
+  #scPlayer>.visual,#pzPlayer>.visual{flex:1 1 auto;min-height:clamp(220px,38vh,560px);align-content:center}
+}
+.staffbox{scrollbar-color:#5a4a2a transparent} .staffbox::-webkit-scrollbar-thumb{background:#5a4a2a}
+
+/* reading screens keep a comfortable width and sit in the middle; the displays (Scale, Piece, Free record) use everything */
+@media (min-width:1100px){
+  #tab-settings,#tab-analysis,#tab-pieces,#tab-lab{width:100%;max-width:980px;margin-inline:auto}
+  #tab-tuner{width:100%;max-width:1100px;margin-inline:auto}
+}
