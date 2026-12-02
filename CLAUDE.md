@@ -44,6 +44,7 @@ Each benchmark runs the real code and compares with a saved baseline in `tests/b
 | `node tests/midi-xml.js` | MIDI written out as MusicXML (`js/core/midi-xml.js`): pitches and lengths read back with the app's own reader, grand staff for a part on both sides of middle C, ties over bar lines, key and spelling, accidentals, beams, triplets, every bar adds up | Any change to `midi-xml.js` or to what `parseMidi` returns |
 | `node tests/piece-practice.js` | Piece practice, the pure parts: instrument scan of `<part-list>`, one melodic line, the scale-style timeline, bars, accompaniment events | Any change to the core `piece-practice.js`, `piece-visual.js` or `musicxml.js` |
 | `node tests/smoke-piece.js` | Piece practice end to end in headless Edge: its menu item and screen, source picker, locked badge or part list, the four displays, Wait and Tempo runs, result, bar range, and the Scale drills left as they were | Any change to the three `piece-*.js` app files, or to `base.js` / `profiles.js` hooks. Also proves the Scale drills are untouched |
+| `node tests/smoke-sidebar.js` | Scale drills sidebar in headless Edge: docked at 1100 px and wider, the note grid and scale list drive the real selects, the settings button folds it, tablet and phone keep the drop-down | Any change to `css/shell.css` or `js/app/shell.js`, or to the ids inside `#scSetPop` |
 | `node tests/engine-contract.js` | Every engine in the registry (`js/core/engines/`): shape, silence, determinism, range, time budget | Adding or changing an engine, or the registry |
 
 ### Real-sound tests (speaker → microphone)
@@ -153,7 +154,7 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 
 - `TODO.md` is the running list of pending work. When something is deferred ("later", "add to the to-do list"), a follow-up is spotted, or an item is finished, update it in the same change.
 
-- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v151`) so installed copies update.
+- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v152`) so installed copies update.
 - Netlify is no longer used. GitHub Pages is the only host.
 
 ## Audit reports (token-efficient)
