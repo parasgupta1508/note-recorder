@@ -27,7 +27,9 @@ srv.listen(0, async () => {
     await send('Page.navigate', { url: `http://localhost:${port}/` }); await wait(2200);
     for (const t of TABS) {
       await send('Runtime.evaluate', { expression: `showTab('${t}')` }); await wait(500);
-      const r = await send('Page.captureScreenshot', { format: 'png' }); const f = path.join(out, `${t}-${w}x${h}.png`);
+      if (process.env.VIEW) { await send('Runtime.evaluate', { expression: `(document.querySelector('#scView button[data-v=${process.env.VIEW}]')||{click(){}}).click()` }); await wait(600); }
+      if (process.env.PROBE) { const v = await send('Runtime.evaluate', { expression: process.env.PROBE, returnByValue: true }); console.log(process.env.VIEW || '', JSON.stringify(v.result.value)); }
+      const r = await send('Page.captureScreenshot', { format: 'png' }); const f = path.join(out, `${t}${process.env.VIEW ? '-' + process.env.VIEW : ''}-${w}x${h}.png`);
       fs.writeFileSync(f, Buffer.from(r.data, 'base64')); console.log('saved', f);
     }
   }

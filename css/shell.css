@@ -124,41 +124,64 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
 
 /* ============================================================================
    Scale drills sidebar: at laptop width the settings panel is docked on the left
-   (the ⚙ button folds it). Below 1100px it stays the drop-down it always was.
+   (the gear button folds it, with a slide). Below 1100px it stays the drop-down.
+   Top-down: Instrument, Scale, Details, Tempo, Practice, Marking and mode.
    ============================================================================ */
-.sd-sec{display:none}
+.sd-sec,.sd-h{display:none}
 @media (min-width:1100px){
-  #tab-scale:not(.side-off) #scPlayer:not(.fs):not(:fullscreen){padding-left:calc(var(--side,304px) + 16px)}
-  #tab-scale:not(.side-off) #scPlayer:not(.fs):not(:fullscreen)>#scSetPop,
-  #tab-scale:not(.side-off) #scPlayer:not(.fs):not(:fullscreen)>#scSetPop[hidden]{
-    display:flex!important;flex-direction:column;gap:16px;position:absolute;left:0;top:0;bottom:0;width:var(--side,304px);max-height:none;
-    overflow:hidden auto;padding:16px 14px 20px;border:0;border-right:1px solid var(--line);border-radius:14px 0 0 14px;box-shadow:none;background:var(--surface);z-index:3;scrollbar-width:thin;scrollbar-color:#5a4a2a transparent}
-  #tab-scale.side-off #scSetPop{z-index:40}
-  #tab-scale:not(.side-off) #scPlayer>#scSetPop .sd-sec{display:grid}
-  #tab-scale:not(.side-off) #scPlayer>#scSetPop .sd-src{display:none}
-  /* order: what to play first, then how */
-  #scSetPop .sd-roots{order:1} #scSetPop .sd-scales{order:2} #scSetPop .pl-sel{order:3} #scSetPop .pl-tools{order:4} #scSetPop .pl-train-box{order:5} #scSetPop .pl-modes{order:6}
-  #tab-scale:not(.side-off) #scSetPop>*{flex:none}
-  /* section titles */
-  #tab-scale:not(.side-off) #scSetPop .sd-sec::before{content:attr(data-title);grid-column:1/-1;font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}
-  #tab-scale:not(.side-off) #scSetPop .pl-sel::before{content:"Details";grid-column:1/-1;font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
-  #tab-scale:not(.side-off) #scSetPop .pl-tools::before{content:"Practice";flex:1 0 100%;font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
-  #tab-scale:not(.side-off) #scSetPop .pl-modes::before{content:"Marking and mode";display:block;font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
-  /* note grid + scale list */
-  .sd-roots{grid-template-columns:repeat(4,1fr);gap:6px}
-  .sd-scales{gap:2px;max-height:min(26vh,260px);overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#5a4a2a transparent}
-  .sd-opt{min-height:36px;padding:6px 8px;border-radius:9px;font-size:13.5px;font-weight:560;background:var(--raise);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sd-scales .sd-opt{background:none;text-align:left;border-radius:8px;min-height:34px;font-weight:500;color:var(--mut)}
-  .sd-scales .sd-opt:hover{background:var(--raise);color:var(--fg);filter:none}
-  .sd-opt.on,.sd-scales .sd-opt.on{background:var(--acc);color:var(--acc-ink);font-weight:700}
-  .sd-grp{margin:8px 0 2px;font-size:11.5px;color:var(--acc);font-weight:600;opacity:.9}
-  #tab-scale:not(.side-off) #scSetPop .pl-sel{grid-template-columns:1fr 1fr;gap:10px}
-  #tab-scale:not(.side-off) #scSetPop .pl-tools{gap:8px}
-  #tab-scale:not(.side-off) #scSetPop .pl-tools .pl-pick{flex:1 0 100%} #scSetPop .pl-pick select{width:100%}
-  #tab-scale:not(.side-off) #scSetPop .pl-bpm{flex:1 0 100%;justify-content:space-between}
-  #tab-scale:not(.side-off) #scSetPop .pl-bpm input{flex:1}
-  #tab-scale:not(.side-off) #scSetPop .pl-tools>button{flex:1 1 calc(50% - 4px)}
-  #tab-scale:not(.side-off) #scSetPop .pl-modes{display:grid;gap:8px} #scSetPop .pl-modes .seg{display:flex} #scSetPop .pl-modes .seg button{flex:1}
-  /* the ⚙ summary button reads as the sidebar switch: no drop-down arrow */
-  #tab-scale:not(.side-off) #scSetBtn{border-color:rgba(232,160,39,.5)}
+  #tab-scale #scPlayer:not(.fs):not(:fullscreen){padding-left:calc(var(--side,304px) + 16px);transition:padding-left .24s cubic-bezier(.3,.7,.2,1)}
+  #tab-scale.side-off #scPlayer:not(.fs):not(:fullscreen){padding-left:12px}
+  #tab-scale #scPlayer:not(.fs):not(:fullscreen)>#scSetPop,#tab-scale #scPlayer:not(.fs):not(:fullscreen)>#scSetPop[hidden]{
+    display:grid!important;grid-template-columns:1fr 1fr;gap:9px 8px;align-content:start;position:absolute;left:0;top:0;bottom:0;width:var(--side,304px);max-height:none;
+    overflow:hidden auto;padding:14px 14px 22px;border:0;border-right:1px solid var(--line);border-radius:14px 0 0 14px;box-shadow:none;background:var(--surface);z-index:3;
+    scrollbar-width:thin;scrollbar-color:#5a4a2a transparent;transition:transform .24s cubic-bezier(.3,.7,.2,1),opacity .18s ease,visibility 0s}
+  #tab-scale.side-off #scPlayer>#scSetPop,#tab-scale.side-off #scPlayer>#scSetPop[hidden]{transform:translateX(-24px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .24s cubic-bezier(.3,.7,.2,1),opacity .18s ease,visibility 0s .24s}
+  #tab-scale #scSetPop .sd-sec,#tab-scale #scSetPop .sd-h{display:block}
+  #tab-scale #scSetPop .sd-roots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px} #tab-scale #scSetPop .sd-bpmq{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #tab-scale #scSetPop .sd-src{display:none}
+  #scSetPop .pl-tools,#scSetPop .pl-sel,#scSetPop .pl-modes{display:contents}
+  .sd-h{grid-column:1/-1;margin:8px 0 0;font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+  #scSetPop .sd-h:first-child{margin-top:0}
+  #scSetPop .pl-pick{order:11;grid-column:1/-1} #scSetPop .pl-pick select{width:100%;min-height:40px}
+  #scSetPop .sd-roots{order:21;grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #scSetPop .sd-dd{order:22;grid-column:1/-1;position:relative}
+  #scSetPop .pl-sel>label{order:31}
+  #scSetPop .pl-bpm{order:41;grid-column:1/-1;justify-content:space-between;min-height:44px} #scSetPop .pl-bpm input{flex:1;font-size:17px}
+  #scSetPop .sd-bpmq{order:42;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #scSetPop #metro{order:43} #scSetPop #drone{order:44}
+  #scSetPop #scRandom{order:46} #scSetPop #scTrainer{order:47} #scSetPop .pl-train-box{order:48;grid-column:1/-1}
+  #scSetPop .pl-modes .seg{order:51;grid-column:1/-1;display:flex} #scSetPop .pl-modes .seg+.seg{order:52} #scSetPop .pl-modes .seg button{flex:1}
+  #scSetPop .pl-tools>button{min-height:38px;padding:6px 8px;font-size:13.5px}
+  #scSetPop .field{font-size:11.5px}
+  /* Bowing and Position do not vanish when the instrument has none: they dim, so choosing an instrument never moves the panel */
+  #scSetPop #scBowWrap[hidden],#scSetPop #scPosWrap[hidden]{display:grid!important;opacity:.35;pointer-events:none}
+  .sd-opt{min-height:36px;padding:6px 6px;border-radius:9px;font-size:13.5px;font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sd-dd-btn{width:100%;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-radius:10px;background:var(--raise);color:var(--fg);border:1px solid var(--line);text-align:left;font-weight:600}
+  .sd-dd-btn i{font-style:normal;color:var(--acc)} .sd-dd-btn[aria-expanded=true]{border-color:var(--acc)}
+  .sd-dd-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;max-height:min(52vh,420px);overflow:hidden auto;padding:6px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px #000b;scrollbar-width:thin;scrollbar-color:#5a4a2a transparent}
+  .sd-dd-panel[hidden]{display:none}
+  .sd-dd-panel .sd-opt{display:block;width:100%;text-align:left;background:none;color:var(--fg);font-weight:500;min-height:36px}
+  .sd-dd-panel .sd-opt:hover{background:var(--raise);filter:none}
+  .sd-grp{margin:8px 6px 2px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);font-weight:650} .sd-grp:first-child{margin-top:2px}
+}
+@media (prefers-reduced-motion:reduce){ #tab-scale #scPlayer,#tab-scale #scSetPop{transition:none!important} }
+
+/* ============================================================================
+   One look for "selected": amber. (Before: some chips were navy-grey, some blue, some amber.)
+   Toggles and segmented buttons are solid amber; chips and tabs are soft amber with an amber edge.
+   ============================================================================ */
+.seg button.on,.qk button.on,.zm button.on,.segc button.on,#metro.on,#drone.on,#scTrainer.on,.sd-opt.on,
+.pl-modes .seg button.on,.pl-foot #scMode button.on,.pl-foot #scGrade button.on,.vis-bar button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);box-shadow:none}
+.chip.on,#instChips .chip.on,#autoBtn.on,.sp.on,#setTabs button.on{background:var(--acc-soft);border-color:var(--acc);color:#fbe3b4;box-shadow:none}
+.chip.on *,.sp.on *{color:inherit}
+.seg button:not(.on){color:var(--mut)}
+
+/* ============================================================================
+   One stage for the four displays (Staff, Tab, Fingerboard, Piano roll): the frame never changes size when you switch.
+   ============================================================================ */
+@media (min-width:720px){
+  #tab-scale,#tab-piece{--stage:clamp(340px,calc(100dvh - 250px),700px)}
+  #scPlayer:not(.fs):not(:fullscreen)>.visual,#pzPlayer:not(.fs):not(:fullscreen)>.visual{flex:none;height:var(--stage);min-height:0;overflow:hidden;align-content:center}
+  #scRoll,#pzRoll,#scNeck,#pzNeck{height:100%}
+  #scRoll>svg,#pzRoll>svg{width:100%;height:100%} #scNeck>svg,#pzNeck>svg{width:100%;max-height:var(--stage)}
 }
