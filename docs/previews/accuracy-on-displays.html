@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accuracy on the displays</title>
+<style>
+/* Layout: pick a display, see the same C major scale three ways. Each way draws "how it was played" on the real display. */
+:root{
+  --bg:#100f0e; --surface:#181614; --surface2:#1f1c19; --raise:#2a2622; --line:#3a352f;
+  --fg:#f5f2ec; --mut:#c2bbaf; --dim:#8f887c; --acc:#e8a027; --acc-ink:#1a1206; --acc-soft:rgba(232,160,39,.14);
+  --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --grid:#2c2823;
+  --sans:"Inter","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);padding:28px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:900px;margin:0 auto;display:grid;gap:20px}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.15;margin:0;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:0;font-weight:650}
+p{margin:0}.lede{color:var(--mut);max-width:66ch;margin-top:8px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--raise);color:var(--fg);border-radius:10px;padding:8px 14px;min-height:40px;font-weight:550}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:650}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.read{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px 22px;color:var(--mut);font-size:14px}
+.read span{display:inline-flex;align-items:center;gap:8px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0}
+.card header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between}
+.card header b{font-size:17px}
+.card header .pick{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);border:1px solid rgba(232,160,39,.5);border-radius:99px;padding:1px 10px}
+.how{color:var(--mut);font-size:14px;max-width:70ch}
+.stage{background:#14120f;border:1px solid var(--line);border-radius:12px;padding:8px;overflow-x:auto}
+svg{display:block;margin:0 auto}
+svg text{font-family:var(--mono);fill:var(--mut);font-size:11px}
+.t-fg{fill:var(--fg)}.t-dim{fill:var(--dim)}
+.note{color:var(--dim);font-size:13px}
+.pickbox{background:var(--acc-soft);border:1px solid rgba(232,160,39,.35);border-radius:12px;padding:12px 14px;color:#fbe3b4}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style></head><body>
+<div class="wrap">
+  <header>
+    <h1>Showing how you played, on the display you are already looking at</h1>
+    <p class="lede">The written C major scale stays where it is. After you play it, each note also shows how close you were: how early or late, and how sharp or flat. Pick a display, then compare three ways to draw it. Example playing only, nothing is built into the app yet.</p>
+  </header>
+
+  <div class="row">
+    <div class="seg" id="disp" role="group" aria-label="Display"></div>
+    <div class="seg" id="run" role="group" aria-label="Example playing"></div>
+  </div>
+
+  <div class="read" aria-label="How to read the colours">
+    <span><i class="dot" style="background:var(--ok)"></i>close</span>
+    <span><i class="dot" style="background:var(--warn)"></i>a little off</span>
+    <span><i class="dot" style="background:var(--bad)"></i>clearly off</span>
+    <span style="color:var(--dim)">Close means within 90 ms of the beat and 12 cents of the pitch (80 BPM), the same allowance the score uses.</span>
+  </div>
+
+  <div id="cards" style="display:grid;gap:16px"></div>
+
+  <div class="pickbox" id="pick"></div>
+  <p class="note">Misses are drawn larger than life so you can see them. A 12 cent miss is about the width of a pen line on a real staff.</p>
+</div>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg', W = 760, N = 8, DISPS_KEYS = { staff: 1, tab: 1, fb: 1, roll: 1 };
+  var NAMES = ['C4','D4','E4','F4','G4','A4','B4','C5'];
+  var RUNS = {
+    mixed: { name: 'A mixed run', lag: [20, 35, 10, 55, -25, 40, 30, 130], c: [4, -6, 18, -4, 2, -22, 9, 3] },
+    clean: { name: 'A clean run', lag: [12, 18, -8, 25, 6, 14, -10, 20], c: [3, -2, 5, -4, 2, 6, -3, 4] }
+  };
+  var st = { d: (location.hash.slice(1) in DISPS_KEYS ? location.hash.slice(1) : 'staff'), r: 'mixed' };
+  var TOLT = 90, TOLC = 12;
+  var $ = function (id) { return document.getElementById(id); };
+  function E(tag, a, txt) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; }
+  var sev = function (l, c) { var m = Math.max(Math.abs(l) / TOLT, Math.abs(c) / TOLC); return m <= 1 ? 'var(--ok)' : m <= 2 ? 'var(--warn)' : 'var(--bad)'; };
+  var sevT = function (v, t) { var m = Math.abs(v) / t; return m <= 1 ? 'var(--ok)' : m <= 2 ? 'var(--warn)' : 'var(--bad)'; };
+  var DARK = '#14120f';
+
+  /* ---------- the four displays: where each written note sits, how to draw it, where a miss moves it ---------- */
+  var STAFF_Y = [115, 107.5, 100, 92.5, 85, 77.5, 70, 62.5];
+  var TAB = [[130, 3], [100, 0], [100, 1], [100, 2], [100, 3], [70, 0], [70, 1], [70, 2]];     // y of the string, finger number (violin: G D A E)
+  var FB = [[130, 5], [100, 0], [100, 2], [100, 3], [100, 5], [70, 0], [70, 2], [70, 3]];      // string row, semitones from the open string
+  var DISPS = {
+    staff: {
+      name: 'Staff', H: 215,
+      pos: function (i) { return { x: 120 + i * 78, y: STAFF_Y[i] }; },
+      under: function (i) { return { x: 120 + i * 78, y: 152, below: true }; },
+      ghost: function (p, l, c) { return { x: p.x + l * 0.18, y: p.y - c * 0.4 }; },
+      resid: function () { return null; },
+      axes: 'Right is later. Higher is sharper.',
+      bg: function (s) {
+        [40, 55, 70, 85, 100].forEach(function (y) { s.appendChild(E('line', { x1: 60, x2: 730, y1: y, y2: y, stroke: 'var(--dim)', 'stroke-width': 1 })); });
+        s.appendChild(E('text', { x: 66, y: 112, style: 'font-size:60px;fill:var(--fg);font-family:"Segoe UI Symbol","Noto Music",serif' }, '𝄞'));
+        s.appendChild(E('line', { x1: 108, x2: 132, y1: 115, y2: 115, stroke: 'var(--dim)' }));
+        NAMES.forEach(function (n, i) { s.appendChild(E('text', { x: 120 + i * 78, y: 208, 'text-anchor': 'middle' }, n)); });
+      },
+      shape: function (s, i, p, fill, col) { s.appendChild(E('ellipse', { cx: p.x, cy: p.y, rx: 8.5, ry: 6.2, transform: 'rotate(-20 ' + p.x + ' ' + p.y + ')', fill: fill ? col : 'none', stroke: fill ? DARK : 'var(--fg)', 'stroke-width': 1.8 })); }
+    },
+    tab: {
+      name: 'Tab', H: 225,
+      pos: function (i) { return { x: 120 + i * 78, y: TAB[i][0] }; },
+      under: function (i) { return { x: 120 + i * 78, y: 168, below: true }; },
+      ghost: function (p, l) { return { x: p.x + l * 0.18, y: p.y }; },
+      resid: function (p, l, c, g) { return { x: g.x, y: g.y - 21, txt: (c > 0 ? '▲' : '▼') + Math.abs(c) + '¢', col: sevT(c, TOLC) }; },
+      axes: 'Right is later. A small arrow over the note says sharp or flat.',
+      bg: function (s) {
+        ['E', 'A', 'D', 'G'].forEach(function (n, k) { var y = 40 + k * 30 + 0; s.appendChild(E('line', { x1: 90, x2: 730, y1: y + 30 * 0 + (k ? 0 : 0), y2: y, stroke: 'var(--dim)' })); s.appendChild(E('text', { x: 66, y: y + 4, 'text-anchor': 'middle' }, n)); });
+        NAMES.forEach(function (n, i) { s.appendChild(E('text', { x: 120 + i * 78, y: 218, 'text-anchor': 'middle' }, n)); });
+      },
+      shape: function (s, i, p, fill, col) { s.appendChild(E('rect', { x: p.x - 15, y: p.y - 11, width: 30, height: 22, rx: 6, fill: fill ? col : DARK, stroke: fill ? DARK : 'var(--fg)', 'stroke-width': 1.6 })); s.appendChild(E('text', { x: p.x, y: p.y + 4.5, 'text-anchor': 'middle', style: 'font-size:13px;font-weight:600;fill:' + (fill ? DARK : 'var(--fg)') }, TAB[i][1])); }
+    },
+    fb: {
+      name: 'Fingerboard', H: 235,
+      pos: function (i) { return { x: 110 + FB[i][1] * 82, y: FB[i][0], n: i + 1 }; },
+      under: function (i) { return { x: 120 + i * 78, y: 178, below: true }; },
+      ghost: function (p, l, c) { return { x: p.x + c * 0.55, y: p.y }; },
+      resid: function (p, l, c, g) { return { x: g.x, y: g.y + 24, txt: (l >= 0 ? '▶' : '◀') + Math.abs(l) + 'ms', col: sevT(l, TOLT) }; },
+      axes: 'Right, toward the bridge, is sharper. A small arrow under the note says early or late. Numbers are the order you play.',
+      bg: function (s) {
+        s.appendChild(E('rect', { x: 88, y: 28, width: 650, height: 114, rx: 8, fill: '#241d17', stroke: 'var(--line)' }));
+        [40, 70, 100, 130].forEach(function (y, k) { s.appendChild(E('line', { x1: 88, x2: 738, y1: y, y2: y, stroke: 'var(--dim)', 'stroke-width': 1 + k * 0.4 })); s.appendChild(E('text', { x: 66, y: y + 4, 'text-anchor': 'middle' }, ['E', 'A', 'D', 'G'][k])); });
+        s.appendChild(E('rect', { x: 86, y: 28, width: 5, height: 114, fill: 'var(--fg)', opacity: .8 }));
+        NAMES.forEach(function (n, i) { s.appendChild(E('text', { x: 120 + i * 78, y: 229, 'text-anchor': 'middle' }, (i + 1) + ' ' + n)); });
+      },
+      shape: function (s, i, p, fill, col) { s.appendChild(E('circle', { cx: p.x, cy: p.y, r: 12, fill: fill ? col : DARK, stroke: fill ? DARK : 'var(--fg)', 'stroke-width': 1.6 })); s.appendChild(E('text', { x: p.x, y: p.y + 4, 'text-anchor': 'middle', style: 'font-size:12px;font-weight:600;fill:' + (fill ? DARK : 'var(--fg)') }, p.n)); }
+    },
+    roll: {
+      name: 'Piano roll', H: 352,
+      pos: function (i) { return { x: 152 + i * 64, y: 228 - i * 27 }; },
+      under: function (i) { return { x: 152 + i * 64, y: 326, below: true }; },
+      ghost: function (p, l, c) { return { x: p.x + c * 0.5, y: p.y + l * 0.2 }; },
+      resid: function () { return null; },
+      axes: 'Lower is later (it passed the keys). Right is sharper.',
+      bg: function (s) {
+        for (var i = 0; i < N; i++) { var x = 120 + i * 64; s.appendChild(E('rect', { x: x, y: 252, width: 64, height: 40, fill: '#ece6da', stroke: '#2a2622' })); s.appendChild(E('text', { x: x + 32, y: 284, 'text-anchor': 'middle', style: 'fill:#3a352f;font-size:10px' }, NAMES[i])); s.appendChild(E('line', { x1: x + 32, x2: x + 32, y1: 8, y2: 250, stroke: 'var(--grid)', 'stroke-dasharray': '2 5' })); }
+        s.appendChild(E('line', { x1: 120, x2: 632, y1: 252, y2: 252, stroke: 'var(--acc)', 'stroke-width': 2 }));
+      },
+      shape: function (s, i, p, fill, col) { s.appendChild(E('rect', { x: p.x - 20, y: p.y - 15, width: 40, height: 30, rx: 6, fill: fill ? col : DARK, stroke: fill ? DARK : 'var(--fg)', 'stroke-width': 1.6 })); s.appendChild(E('text', { x: p.x, y: p.y + 4, 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:600;fill:' + (fill ? DARK : 'var(--fg)') }, NAMES[i])); }
+    }
+  };
+
+  function chip(s, x, y, txt, col) { s.appendChild(E('rect', { x: x - 27, y: y - 8, width: 54, height: 16, rx: 8, fill: col, opacity: .95 })); s.appendChild(E('text', { x: x, y: y + 3.8, 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:600;fill:' + DARK }, txt)); }
+  function target(s, x, y, l, c) {
+    var R = 12, col = sev(l, c), dx = Math.max(-1.7, Math.min(1.7, l / TOLT)) * R, dy = -Math.max(-1.7, Math.min(1.7, c / TOLC)) * R;
+    s.appendChild(E('circle', { cx: x, cy: y, r: R, fill: DARK, stroke: 'var(--ok)', 'stroke-opacity': .55, 'stroke-width': 1.5 }));
+    s.appendChild(E('line', { x1: x - R, x2: x + R, y1: y, y2: y, stroke: 'var(--grid)' })); s.appendChild(E('line', { x1: x, x2: x, y1: y - R, y2: y + R, stroke: 'var(--grid)' }));
+    s.appendChild(E('circle', { cx: x + dx, cy: y + dy, r: 3.6, fill: col, stroke: DARK, 'stroke-width': 1 }));
+  }
+
+  var OPTS = [
+    { id: 'ghost', title: 'Ghost note', t: function (d) { return 'A hollow note is what is written. A filled note is where you actually played it, joined by a thin line. ' + d.axes; } },
+    { id: 'tags', title: 'Number tags', t: function (d) { return 'The notes turn green, yellow or red, and two small tags say how far: how many milliseconds early (◀) or late (▶), and how many cents sharp (▲) or flat (▼).'; } },
+    { id: 'target', title: 'Bullseye', t: function (d) { return 'Each note gets a tiny target. The dot in the middle means on the beat and in tune. The dot to the right is late, to the left is early, up is sharp, down is flat. A dot outside the green ring is off.'; } }
+  ];
+  var PICKS = { staff: 'ghost', tab: 'tags', fb: 'tags', roll: 'ghost' };
+
+  function draw(dk, oid, run) {
+    var d = DISPS[dk], s = E('svg', { width: W, height: d.H, viewBox: '0 0 ' + W + ' ' + d.H, role: 'img', 'aria-label': d.name + ' with how the scale was played' });
+    d.bg(s);
+    for (var i = 0; i < N; i++) {
+      var l = run.lag[i], c = run.c[i], p = d.pos(i), col = sev(l, c);
+      if (oid === 'ghost') {
+        var g = d.ghost(p, l, c);
+        s.appendChild(E('line', { x1: p.x, y1: p.y, x2: g.x, y2: g.y, stroke: col, 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .8 }));
+        d.shape(s, i, p, false);
+        d.shape(s, i, g, true, col);
+        var r = d.resid(p, l, c, g);
+        if (r) s.appendChild(E('text', { x: r.x, y: r.y, 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:600;fill:' + r.col }, r.txt));
+      } else {
+        d.shape(s, i, p, true, col);
+        var u = d.under(i);
+        if (oid === 'tags') {
+          if (u.below) { chip(s, u.x, u.y - 10, (l >= 0 ? '▶ ' : '◀ ') + Math.abs(l) + 'ms', sevT(l, TOLT)); chip(s, u.x, u.y + 10, (c >= 0 ? '▲ ' : '▼ ') + Math.abs(c) + '¢', sevT(c, TOLC)); }
+          else { chip(s, u.x + 28, u.y - 9, (l >= 0 ? '▶ ' : '◀ ') + Math.abs(l) + 'ms', sevT(l, TOLT)); chip(s, u.x + 28 + 58, u.y - 9, (c >= 0 ? '▲ ' : '▼ ') + Math.abs(c) + '¢', sevT(c, TOLC)); }
+        } else {
+          target(s, u.below ? u.x : u.x + 8, u.below ? u.y : u.y, l, c);
+        }
+      }
+    }
+    return s;
+  }
+
+  function paint() {
+    var d = DISPS[st.d], run = RUNS[st.r], host = $('cards'); host.textContent = '';
+    OPTS.forEach(function (o, k) {
+      var card = document.createElement('section'); card.className = 'card';
+      var h = document.createElement('header'), b = document.createElement('b'); b.textContent = 'Option ' + 'ABC'[k] + ': ' + o.title; h.appendChild(b);
+      if (PICKS[st.d] === o.id) { var pk = document.createElement('span'); pk.className = 'pick'; pk.textContent = 'my pick here'; h.appendChild(pk); }
+      var how = document.createElement('p'); how.className = 'how'; how.textContent = o.t(d);
+      var stage = document.createElement('div'); stage.className = 'stage'; stage.appendChild(draw(st.d, o.id, run));
+      card.append(h, how, stage); host.appendChild(card);
+    });
+    var why = {
+      staff: 'On the Staff I would use the ghost note. The staff already has both directions (time across, pitch up and down), so the played note lands in the right place with no extra symbols.',
+      tab: 'On Tab I would use the tags. A string row has no pitch direction, so a ghost could only show timing. Tags put both numbers next to the note.',
+      fb: 'On the Fingerboard I would use the tags. The board shows where the finger goes, not when, and the notes are not in time order, so the numbers sit in a row in playing order.',
+      roll: 'On the Piano roll I would use the ghost note. Time runs down and pitch runs across, so the played block shows exactly where it landed against the written one.'
+    };
+    $('pick').textContent = why[st.d] + ' The bullseye works on every display and is the tidiest when notes are close together.';
+    document.querySelectorAll('#disp button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === st.d); b.setAttribute('aria-pressed', b.dataset.k === st.d); });
+    document.querySelectorAll('#run button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === st.r); b.setAttribute('aria-pressed', b.dataset.k === st.r); });
+  }
+  Object.keys(DISPS).forEach(function (k) { var b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = DISPS[k].name; b.onclick = function () { st.d = k; paint(); }; $('disp').appendChild(b); });
+  Object.keys(RUNS).forEach(function (k) { var b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = RUNS[k].name; b.onclick = function () { st.r = k; paint(); }; $('run').appendChild(b); });
+  paint();
+})();
+</script></body></html>
