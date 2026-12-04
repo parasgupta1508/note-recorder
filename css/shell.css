@@ -197,3 +197,37 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
 }
 .visual>.pl-fs{top:14px;right:14px;min-height:34px}
 .visual .rollbox .flip,.visual .tabbox .flip{top:8px;right:54px;height:34px;width:38px}
+
+/* One row: on a laptop-width screen the command bar and the display buttons share a single line.
+   Everything is a little tighter, the scale pill gives way first (it shows "…"), and the clock is dropped. */
+@media (min-width:900px){
+  .pl-cmd{flex-wrap:nowrap;gap:6px}
+  .pl-cmd>*{min-width:0}
+  .pl-cmd .pl-btns{flex:0 0 auto;gap:4px} .pl-cmd .pl-btns button{padding:6px 10px;font-size:13px}
+  .pl-cmd>button{padding:4px 8px;font-size:13px;flex:0 0 auto}
+  .pl-cmd>.pl-set{flex:0 1 auto;min-width:90px;overflow:hidden}
+  .pl-set .pl-chip{max-width:none;white-space:nowrap}
+  .pl-cmd .pl-sp{flex:1 1 0;min-width:0}
+  .pl-cmd .pl-time{display:none}
+  .pl-cmd .vis-bar{gap:4px;flex:0 0 auto}
+  .pl-cmd .vis-bar .seg{gap:0} .pl-cmd .vis-bar .seg button{padding:7px 8px;font-size:12.5px}
+  .vis-bar [id$="EngBtn"],.vis-bar [id$="CurBtn"],.vis-bar [id$="NeckBtn"]{min-width:34px!important;padding:2px 6px!important}
+  .vis-bar #scFs,.vis-bar .zoomg button{min-width:34px;padding:2px 8px}
+}
+@media (min-width:900px){
+  .pl-cmd>.pl-set{min-width:48px;flex:0 1 150px} .pl-set .pl-chip{overflow:hidden;text-overflow:ellipsis;min-width:0} .pl-set .pl-bpmtxt{display:none}
+  .pl-cmd .vis-bar{flex:0 1 auto;min-width:0} .pl-cmd .vis-bar .seg{flex:0 1 auto;min-width:0} .pl-cmd .vis-bar .seg button{padding:7px 6px;overflow:hidden;text-overflow:ellipsis}
+  .pl-cmd .pl-btns button{padding:6px 8px}
+}
+@media (min-width:900px) and (max-width:1500px){
+  .pl-cmd>.pl-set{flex:0 0 auto} .pl-set .pl-chip{display:none} .pl-set .pl-bpmtxt{display:inline} .pl-set .pl-bpmtxt:not(:empty)::before{content:""}
+  .pl-cmd .vis-bar [id$="ZmBtn"],.pl-cmd .vis-bar [id$="ZpBtn"]{min-width:30px;padding:2px 6px}
+}
+@media (min-width:900px) and (max-width:1500px){
+  .pl-cmd{gap:4px} .pl-cmd .pl-btns button{padding:6px 7px;font-size:12.5px} .pl-cmd>button{padding:4px 6px;font-size:12.5px}
+  .pl-cmd .vis-bar{gap:3px} .pl-cmd .vis-bar .seg button{padding:7px 5px;font-size:12px}
+  .pl-cmd .vis-bar [id$="EngBtn"],.pl-cmd .vis-bar [id$="CurBtn"],.pl-cmd .vis-bar [id$="NeckBtn"]{min-width:28px!important;padding:2px 4px!important;font-size:16px!important}
+  .pl-cmd .vis-bar [id$="ZmBtn"],.pl-cmd .vis-bar [id$="ZpBtn"]{min-width:26px;padding:2px 4px}
+  .pl-cmd .pl-sp{display:none}
+}
+@media (min-width:900px) and (max-width:1500px){ .pl-cmd .vis-bar .zoomg{display:none} }
