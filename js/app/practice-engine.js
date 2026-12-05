@@ -10,6 +10,14 @@ function applyLimits() {
     const o = c[k], cur = $(id).value; $(id + 'Wrap').hidden = !o;
     fillSel($(id), o ? o.options.map(x => [x.value, x.label]) : [], o && o.options.some(x => x.value === cur) ? cur : o ? o.def : '');
   }
+  // Only offer what this instrument can play: roots that fit at least one octave, and spans that fit from this root and position.
+  const pos = $('scPos').value, rootSel = $('scRoot'), spanSel = $('scSpan');
+  const hideOpt = (o, bad) => { o.disabled = bad; o.hidden = bad; };
+  for (const o of rootSel.options) hideOpt(o, planScale(inst, +o.value, 1, pos).fits === false);
+  if (rootSel.selectedOptions[0] && rootSel.selectedOptions[0].disabled) { const ok = [...rootSel.options].find(o => !o.disabled); if (ok) rootSel.value = ok.value; }
+  const rootPc = +rootSel.value;
+  for (const o of spanSel.options) hideOpt(o, planScale(inst, rootPc, +o.value, pos).clamped);
+  if (spanSel.selectedOptions[0] && spanSel.selectedOptions[0].disabled) { const ok = [...spanSel.options].filter(o => !o.disabled).pop(); if (ok) spanSel.value = ok.value; }
   const p = planNow(), nm = n => spellNote(n, false);
   $('instRange').innerHTML = p.warnings.map(w => `<span class="warn-t">${w}</span>`).join(' ');
 }
