@@ -146,6 +146,9 @@ function histSetupHint(rec) {
 
 // ---- Progress page figures (pure) ----
 const HIST_DAY = 86400000;
+// One set of cut-offs for the whole Progress page (cells, dots, the note chart and the result card all use these): a note is "in tune" within HIST_INTUNE cents of where the
+// grader wanted it (after the grader's own allowances: the just / Pythagorean zone on bowed strings and the forgiven overall offset), "near" within HIST_NEAR.
+const HIST_INTUNE = 10, HIST_NEAR = 20;
 // Runs inside the last `days` days (0 = all of them).
 const histInRange = (runs, days, now = Date.now()) => days ? runs.filter(r => now - r.t < days * HIST_DAY) : runs;
 
@@ -159,7 +162,7 @@ function histNoteStats(runs) {
       if (typeof x.m !== 'number') continue;
       const o = by.get(x.m) || { m: x.m, name: x.n, tries: 0, played: 0, ok: 0, sum: 0, abs: 0, series: [] };
       o.name = x.n; o.tries++;
-      if (x.k && typeof x.c === 'number') { o.played++; o.sum += x.c; o.abs += Math.abs(x.c); if (Math.abs(x.c) <= 10) o.ok++; (seen.get(x.m) || seen.set(x.m, []).get(x.m)).push(x.c); }
+      if (x.k && typeof x.c === 'number') { o.played++; o.sum += x.c; o.abs += Math.abs(x.c); if (Math.abs(x.c) <= HIST_INTUNE) o.ok++; (seen.get(x.m) || seen.set(x.m, []).get(x.m)).push(x.c); }
       by.set(x.m, o);
     }
     for (const [m, cs] of seen) by.get(m).series.push({ t: r.t, c: cs.reduce((s, v) => s + v, 0) / cs.length });
@@ -167,9 +170,17 @@ function histNoteStats(runs) {
   return [...by.values()].map(o => ({ m: o.m, name: o.name, tries: o.tries, played: o.played, missed: o.tries - o.played,
     inTune: o.played ? o.ok / o.played : null, bias: o.played ? o.sum / o.played : null, abs: o.played ? o.abs / o.played : null, series: o.series })).sort((a, b) => a.m - b.m);
 }
-// The notes that need the most work: furthest from centre on average (or often missed), worst first. Needs 3 attempts.
-const histWeakNotes = (stats, max = 3) => stats.filter(s => s.tries >= 3 && s.played && (s.abs >= 10 || s.missed / s.tries >= 0.25))
-  .sort((a, b) => (b.abs + 40 * b.missed / b.tries) - (a.abs + 40 * a.missed / a.tries)).slice(0, max);
+// The notes that need the most work: furthest from centre on average (or often missed), worst first. Needs 3 attempts. A note that was never heard is the worst case, so it is included
+// ("missed 5 of 5"): the run's own result names a note that was not played first, too.
+const histWeakNotes = (stats, max = 3) => stats.filter(s => s.tries >= 3 && (s.missed / s.tries >= 0.25 || (s.played && s.abs >= HIST_INTUNE)))
+  .sort((a, b) => ((b.abs || 0) + 40 * b.missed / b.tries) - ((a.abs || 0) + 40 * a.missed / a.tries)).slice(0, max);
+// The player's overall tuning offset over these runs (cents, + = sharp): the median of what the Practical grader measured and reported for each run (`off`). The drill forgives most of
+// it (70%, at most 12 cents) before the notes are marked, so the per-note figures hide it; this puts it back. Null with fewer than 3 runs that recorded one (Strict runs record none).
+function histOffset(runs) {
+  const v = runs.map(r => r.off).filter(x => typeof x === 'number' && isFinite(x)).sort((a, b) => a - b);
+  if (v.length < 3) return null;
+  const h = v.length >> 1; return { n: v.length, median: v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2 };
+}
 
 // One row per scale (root, type and span) with its runs: best, latest and the change from the first runs to the latest ones.
 function histScaleStats(runs) {
@@ -194,7 +205,9 @@ function histPeriodChange(runs, days, now = Date.now()) {
 const histSmooth = (v, win = 5) => v.map((_, i) => { const a = v.slice(Math.max(0, i - win + 1), i + 1); return a.reduce((s, x) => s + x, 0) / a.length; });
 
 // ---- tempo and setup changes (pure) ----
-const HIST_CLEAN = 85;   // a run this good counts as "clean" at its tempo (the Scale Trainer's own threshold)
+// A run this good (score out of 100) counts as "played well" at its tempo, on the tempo chart and in the scales list alike. NOT the Scale Trainer's rule: the Trainer's 85 is the share of
+// notes in tune in one pass, a different number from the 100-point score.
+const HIST_CLEAN = 85;
 // Per scale (root, type, span) of one instrument's runs: the fastest tempo played clean, the latest tempo, and the points of the climb.
 function histTempo(runs) {
   const by = new Map();
@@ -207,44 +220,74 @@ function histTempo(runs) {
   return out;
 }
 // The tempo line for the chart: after each run, the fastest BPM reached so far in runs that scored at least `min`. Runs before the first such run are left out.
-function histTempoClimb(runs, min = 80) {
+function histTempoClimb(runs, min = HIST_CLEAN) {
   let top = 0; const out = [];
   for (const r of runs.slice().sort((a, b) => a.t - b.t)) { if (r.mode === 'wait' || !r.bpm) continue; if (r.total >= min && r.bpm > top) top = r.bpm; if (top) out.push({ t: r.t, y: top, run: r }); }
   return out;
 }
-// Which runs changed the setup since the run before them (same instrument and scale): 'bowing' or 'position'. Returns a Map from run to labels.
+// Which runs changed the setup since the run before them (same instrument and scale): 'bowing', 'position' or 'grading' (Strict against Practical marks the same playing differently,
+// so a jump there is the marking, not the playing; older runs without a grader are not compared). Returns a Map from run to labels.
 function histSetupChanges(runs) {
   const last = new Map(), out = new Map();
   for (const r of runs.slice().sort((a, b) => a.t - b.t)) {
     const k = r.inst + '|' + histScaleKey(r), p = last.get(k);
-    if (p) { const c = []; if ((p.bow || '') !== (r.bow || '')) c.push('bowing'); if ((p.pos || '') !== (r.pos || '')) c.push('position'); if (c.length) out.set(r, c); }
+    if (p) { const c = []; if ((p.bow || '') !== (r.bow || '')) c.push('bowing'); if ((p.pos || '') !== (r.pos || '')) c.push('position'); if (p.eng && r.eng && p.eng !== r.eng) c.push('grading'); if (c.length) out.set(r, c); }
     last.set(k, r);
   }
   return out;
 }
 
 // ---- where the notes sit on the instrument (pure) ----
-// stats: histNoteStats() of one instrument. strings: open-string MIDI notes, lowest first. Each note gets its string and finger (violin) or string and fret zone (guitar, ukulele)
-// from fingerHint(), so a weak finger or string shows up. Returns { dots, byString, byFinger, weak } or null when the instrument has no fingering.
-function histBoard(stats, inst, strings) {
+// A note sits on a different string and finger in another position (G4 is the 3rd finger on the D string in 1st position and the 1st finger in 3rd position), and the drill
+// names it by the position the run was played in. So each run is placed with its own position: `pos` (violin '1'..'5'; guitar and ukulele 'open'/'mid'/'auto'), and runs saved
+// without one use the drill's default.
+function histPosOf(inst, r) {
+  const set = ruleFor(inst).positions && POSITION_SETS[ruleFor(inst).positions];
+  return set ? (set.table[r.pos] ? String(r.pos) : String(set.def)) : '';
+}
+// The merged figure for one note played in the same place in two groups of runs.
+function histMergeStat(a, b) {
+  const pa = a.played, pb = b.played, w = (x, y) => pa + pb ? ((x == null ? 0 : x) * pa + (y == null ? 0 : y) * pb) / (pa + pb) : null;
+  return { m: a.m, name: b.name, tries: a.tries + b.tries, played: pa + pb, missed: a.missed + b.missed, inTune: w(a.inTune, b.inTune), bias: w(a.bias, b.bias), abs: w(a.abs, b.abs),
+    series: a.series.concat(b.series).sort((x, y) => x.t - y.t) };
+}
+// runs: the runs of ONE instrument (already filtered by scale and period). strings: open-string MIDI notes, lowest first.
+function histBoardRuns(runs, inst, strings) {
+  const by = new Map();
+  for (const r of runs) { const p = histPosOf(inst, r); (by.get(p) || by.set(p, []).get(p)).push(r); }
+  return histBoardGroups([...by].map(([pos, rs]) => ({ pos, stats: histNoteStats(rs) })), inst, strings);
+}
+// stats: histNoteStats() of one instrument, all placed in the one position `pos` (default: violin 1st position, guitar and ukulele 'auto').
+const histBoard = (stats, inst, strings, pos) => histBoardGroups([{ pos, stats }], inst, strings);
+// groups: [{ pos, stats }]. Each note gets its string and finger (violin) or string and fret zone (guitar, ukulele) from fingerHint(), so a weak finger or string shows up.
+// Returns { dots, byString, byFinger, weak } or null when the instrument has no fingering.
+function histBoardGroups(groups, inst, strings) {
   const fretted = ruleFor(inst).fingering === 'fretted';
   if (!ruleFor(inst).fingering || !strings || !strings.length) return null;
   const sum = () => ({ tries: 0, played: 0, ok: 0, missed: 0, abs: 0 });
   const add = (o, s) => { o.tries += s.tries; o.played += s.played; o.missed += s.missed; o.ok += (s.inTune || 0) * s.played; o.abs += (s.abs || 0) * s.played; };
-  const dots = [], str = new Map(), fin = new Map(), combo = new Map();
-  const FIN = { '0': 'Open string', '1': '1st finger', '2': '2nd finger', '3': '3rd finger', '4': '4th finger', '': 'Higher positions' };
+  const dots = new Map(), str = new Map(), fin = new Map(), combo = new Map();
+  // '' = a note above the chosen position, 'lo' = one below it (needs a shift down); the keys order the bars: open, 1 to 4, then those two
+  const FIN = { '0': 'Open string', '1': '1st finger', '2': '2nd finger', '3': '3rd finger', '4': '4th finger', '': 'Higher positions', lo: 'Lower positions' };
+  const finOrd = k => k === '' ? 90 : k === 'lo' ? 91 : +k;
   const zone = o => o === 0 ? ['0', 'Open string'] : o <= 4 ? ['1', 'Frets 1 to 4'] : o <= 9 ? ['2', 'Frets 5 to 9'] : ['3', 'Frets 10 and up'];
-  for (const s of stats) {
-    const h = fingerHint(inst, s.m, strings, fretted ? 'auto' : '1'), p = h && visPlace(h, strings, s.m);
-    if (!p) continue;
-    const sn = h.string, sName = PC_LETTER[strings[strings.length - sn] % 12], fk = fretted ? zone(p.offset) : [p.finger, FIN[p.finger] || FIN['']];
-    dots.push({ m: s.m, name: s.name, row: p.row, offset: p.offset, finger: p.finger, open: p.open, stat: s });
-    const a = str.get(sn) || Object.assign(sum(), { key: sn, label: sName + ' string' }); add(a, s); str.set(sn, a);
-    const b = fin.get(fk[0]) || Object.assign(sum(), { key: fk[0], label: fk[1] }); add(b, s); fin.set(fk[0], b);
-    const ck = sn + '|' + fk[0], c = combo.get(ck) || Object.assign(sum(), { label: (fretted ? '' : fk[1] + ' on the ') + sName + ' string' + (fretted ? ', ' + fk[1].toLowerCase() : '') }); add(c, s); combo.set(ck, c);
+  for (const g of groups) {
+    const pos = g.pos || (fretted ? 'auto' : '1');
+    for (const s of g.stats) {
+      const h = fingerHint(inst, s.m, strings, pos), p = h && visPlace(h, strings, s.m);
+      if (!p) continue;
+      const sn = h.string, sName = PC_LETTER[strings[strings.length - sn] % 12];
+      const fk = fretted ? zone(p.offset) : p.finger === '' ? [h.position > +pos ? '' : 'lo', FIN[h.position > +pos ? '' : 'lo']] : [p.finger, FIN[p.finger]];
+      const dk = s.m + '|' + p.row + '|' + p.offset, was = dots.get(dk);
+      dots.set(dk, was ? Object.assign(was, { stat: histMergeStat(was.stat, s) }) : { m: s.m, name: s.name, row: p.row, offset: p.offset, finger: p.finger, open: p.open, stat: s });
+      const a = str.get(sn) || Object.assign(sum(), { key: sn, label: sName + ' string' }); add(a, s); str.set(sn, a);
+      const b = fin.get(fk[0]) || Object.assign(sum(), { key: fk[0], label: fk[1] }); add(b, s); fin.set(fk[0], b);
+      const ck = sn + '|' + fk[0], c = combo.get(ck) || Object.assign(sum(), { label: (fretted ? '' : fk[1] + ' on the ') + sName + ' string' + (fretted ? ', ' + fk[1].toLowerCase() : '') }); add(c, s); combo.set(ck, c);
+    }
   }
   const share = o => o.tries ? o.ok / o.tries : null;
   const fin2 = o => Object.assign(o, { share: share(o) });
   const weakC = [...combo.values()].filter(c => c.tries >= 8 && share(c) < 0.7).sort((a, b) => share(a) - share(b))[0];
-  return { dots, byString: [...str.values()].sort((a, b) => b.key - a.key).map(fin2), byFinger: [...fin.values()].sort((a, b) => +a.key - +b.key).map(fin2), weak: weakC ? { label: weakC.label, share: share(weakC), tries: weakC.tries } : null };
+  return { dots: [...dots.values()].sort((a, b) => a.m - b.m || a.row - b.row), byString: [...str.values()].sort((a, b) => b.key - a.key).map(fin2),
+    byFinger: [...fin.values()].sort((a, b) => finOrd(a.key) - finOrd(b.key)).map(fin2), weak: weakC ? { label: weakC.label, share: share(weakC), tries: weakC.tries } : null };
 }

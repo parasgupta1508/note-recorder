@@ -51,7 +51,7 @@ function runsDeleteFor(player) {
 function runsClean(a, player) {
   const num = (x, d = 0) => Number.isFinite(+x) ? +x : d, str = (x, n = 60) => String(x == null ? '' : x).slice(0, n), dir = o => ({ n: num(o && o.n), played: num(o && o.played), bias: o && o.bias == null ? null : num(o && o.bias), abs: o && o.abs == null ? null : num(o && o.abs), pitch: o && o.pitch == null ? null : num(o && o.pitch) });
   return (Array.isArray(a) ? a : []).slice(-HIST_MAX).filter(r => r && typeof r === 'object' && Number.isFinite(+r.t) && Number.isFinite(+r.total) && Array.isArray(r.notes) && SCALE_DEFS[r.type]).map(r => ({
-    v: HIST_VERSION, t: num(r.t), p: player, inst: str(r.inst, 20), type: str(r.type, 20), root: num(r.root), span: num(r.span, 1), pos: str(r.pos, 12), bow: str(r.bow, 12), bpm: num(r.bpm, 80), mode: r.mode === 'wait' ? 'wait' : 'tempo', label: str(r.label), pass: num(r.pass, 1),
+    v: HIST_VERSION, t: num(r.t), p: player, inst: str(r.inst, 20), type: str(r.type, 20), root: num(r.root), span: num(r.span, 1), pos: str(r.pos, 12), bow: str(r.bow, 12), bpm: num(r.bpm, 80), mode: r.mode === 'wait' ? 'wait' : 'tempo', label: str(r.label), pass: num(r.pass, 1), eng: str(r.eng, 12), off: r.off == null ? null : num(r.off),
     total: num(r.total), band: evalBand(num(r.total)), pitch: num(r.pitch), fluency: num(r.fluency), tone: num(r.tone), pulse: r.pulse == null ? null : num(r.pulse), continuity: num(r.continuity), lag: r.lag == null ? null : num(r.lag), cov: r.cov == null ? null : num(r.cov),
     wrong: num(r.wrong), skipped: num(r.skipped), retries: num(r.retries), stalls: num(r.stalls), slots: num(r.slots), played: num(r.played), up: dir(r.up), down: dir(r.down),
     notes: r.notes.slice(0, 200).map(x => ({ n: str(x && x.n, 6), m: num(x && x.m), d: x && x.d === 'u' ? 'u' : 'd', k: x && x.k ? 1 : 0, c: x && x.c == null ? null : num(x && x.c), s: x && x.s == null ? null : num(x && x.s), e: x && x.e == null ? null : num(x && x.e) })),
@@ -83,7 +83,7 @@ const BAND_CLS = { Distinction: 'dist', Merit: 'merit', Pass: 'pass', 'Below Pas
 const resDelta = d => d == null ? '' : d === 0 ? '<span class="dl same">same</span>' : `<span class="dl ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲ +' : '▼ −'}${Math.abs(d)}</span>`;
 const resBar = (label, w, v, d) => `<div class="rb"><span>${label}<small> ${w}%</small></span><div class="rb-t"><i style="width:${Math.max(2, Math.min(100, v)).toFixed(0)}%"></i></div><b>${v.toFixed(0)}</b>${resDelta(d) || '<span></span>'}</div>`;
 const resCell = x => {
-  const cls = !x.k || typeof x.c !== 'number' ? 'miss' : Math.abs(x.c) <= 10 ? 'ok' : Math.abs(x.c) <= 20 ? 'warn' : 'bad';
+  const cls = !x.k || typeof x.c !== 'number' ? 'miss' : Math.abs(x.c) <= HIST_INTUNE ? 'ok' : Math.abs(x.c) <= HIST_NEAR ? 'warn' : 'bad';
   const v = !x.k ? 'missed' : typeof x.c !== 'number' ? '–' : `${x.c > 0 ? '+' : x.c < 0 ? '−' : ''}${Math.abs(x.c).toFixed(0)}¢`;
   return `<div class="nc ${cls}" title="${esc(x.n)}: ${x.k ? v : 'not played'}"><b>${esc(String(x.n).replace('#', '♯'))}</b><span>${v}</span></div>`;
 };

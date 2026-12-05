@@ -292,4 +292,44 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   const g = lib.histBoard([mkS(40, 'E2', 8, 10), mkS(45, 'A2', 8, 10), mkS(52, 'E3', 1, 10)], 'guitar', [40, 45, 50, 55, 59, 64]);
   ok(g.dots.length === 3 && g.byString.length >= 2 && g.byFinger.every(f => /string|Frets/.test(f.label)), 'histBoard: guitar notes are grouped by string and fret zone');
 }
+// ---- Progress page accuracy: placed the way the drill places it, one set of cut-offs, nothing hidden
+{
+  const V = [55, 62, 69, 76], notes = ms => ms.map((m, i) => ({ n: 'N' + m, m, d: 'u', k: 1, c: m === 67 ? 18 : 2 }));
+  const G4_SCALE = [67, 69, 71, 72, 74, 76, 78, 79];   // G major from G4
+  const mkRun = (t, pos, e = {}) => Object.assign({ t, inst: 'violin', type: 'major', root: 7, span: 1, label: 'G major · 1 oct', bpm: 60, mode: 'tempo', bow: 'separate', pos, total: 80, notes: notes(G4_SCALE) }, e);
+  const runs3 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => mkRun(i, '3'));
+  const b3 = lib.histBoardRuns(runs3, 'violin', V), g4 = b3.dots.find(d => d.m === 67);
+  // the drill names G4 in 3rd position "D string · finger 1 (3rd pos)" (tests/scales.js): Progress must say the same, not "3rd finger" from 1st position
+  ok(g4.finger === '1' && g4.row === 2, 'histBoardRuns: a run in 3rd position puts G4 on the 1st finger of the D string, as the drill shows it');
+  ok(b3.weak && /1st finger on the D string/.test(b3.weak.label), 'histBoardRuns: the weak finger is the one the player really used');
+  const b1 = lib.histBoardRuns(runs3.map(r => Object.assign({}, r, { pos: '1' })), 'violin', V);
+  ok(b1.dots.find(d => d.m === 67).finger === '3' && b1.dots.find(d => d.m === 69).open, 'histBoardRuns: the same notes in 1st position are the 3rd finger, and A is the open string');
+  const bOld = lib.histBoardRuns(runs3.map(r => Object.assign({}, r, { pos: '' })), 'violin', V);
+  ok(bOld.dots.find(d => d.m === 67).finger === '3', 'histBoardRuns: a run saved without a position is read as 1st position (the drill default)');
+  const mixed = lib.histBoardRuns(runs3.slice(0, 5).concat(runs3.slice(5).map(r => Object.assign({}, r, { pos: '1' }))), 'violin', V);
+  ok(mixed.dots.filter(d => d.m === 67).length === 1 && mixed.dots.find(d => d.m === 67).stat.tries === 10 && ['1', '3'].every(k => mixed.byFinger.some(f => f.key === k && f.tries >= 5)),
+    'histBoardRuns: one note played in two positions is one spot on the neck (same string, same pitch), every try counted once, and each finger gets its own tries');
+  ok(lib.histBoardRuns(runs3.slice(0, 5).concat(runs3.slice(5)), 'violin', V).dots.find(d => d.m === 67).stat.tries === 10, 'histBoardRuns: the same place in the same position is merged into one dot');
+  // a note above the chosen position is "Higher positions" and sorts last, not before the open string
+  const hi = lib.histBoard([{ m: 55, name: 'G3', tries: 10, played: 10, missed: 0, inTune: 1, bias: 0, abs: 3, series: [] }, { m: 88, name: 'E6', tries: 10, played: 10, missed: 0, inTune: 1, bias: 0, abs: 3, series: [] }], 'violin', V);
+  ok(hi.byFinger.map(f => f.label).join() === 'Open string,Higher positions', 'histBoard: higher positions come after the open string');
+  const lo = lib.histBoard([{ m: 56, name: 'G#3', tries: 10, played: 10, missed: 0, inTune: 1, bias: 0, abs: 3, series: [] }], 'violin', V, '5');
+  ok(lo.byFinger.length === 1 && lo.byFinger[0].label === 'Lower positions', 'histBoard: a note below the chosen position is "Lower positions", not "Higher"');
+  // guitar: the run's own position, not always "auto"
+  const gS = [40, 45, 50, 55, 59, 64], gRun = (pos) => ({ t: 1, inst: 'guitar', type: 'major', root: 4, span: 1, pos, notes: [64, 64, 64].map(m => ({ n: 'E4', m, d: 'u', k: 1, c: 0 })) });
+  const gOpen = lib.histBoardRuns([gRun('open')], 'guitar', gS).dots[0], gMid = lib.histBoardRuns([gRun('mid')], 'guitar', gS).dots[0];
+  ok(gOpen.offset === 0 && gMid.offset >= 5 && gMid.offset <= 9, 'histBoardRuns: guitar notes sit where the run was played (open string, or frets 5 to 9 in mid-neck)');
+  // a note that was never heard is named
+  const never = [{ m: 60, name: 'C4', tries: 5, played: 0, missed: 5, inTune: null, bias: null, abs: null, series: [] }, { m: 62, name: 'D4', tries: 5, played: 5, missed: 0, inTune: 1, bias: 1, abs: 2, series: [] }];
+  ok(lib.histWeakNotes(never).length === 1 && lib.histWeakNotes(never)[0].m === 60, 'histWeakNotes: a note that was never heard is the first to work on');
+  // overall offset, from what the grader reported
+  ok(lib.histOffset([{ off: 8 }, { off: 12 }, { off: 6 }, { off: null }]).median === 8 && lib.histOffset([{ off: 8 }, { off: 12 }]) === null && lib.histOffset([{}, {}, {}]) === null, 'histOffset: the middle of the reported offsets, nothing with fewer than 3');
+  // marks from another grader are not a decline
+  const g = [{ t: 1, inst: 'violin', type: 'major', root: 7, span: 1, eng: 'practical', pos: '1', bow: 'separate' }, { t: 2, inst: 'violin', type: 'major', root: 7, span: 1, eng: 'strict', pos: '1', bow: 'separate' }, { t: 3, inst: 'violin', type: 'major', root: 7, span: 1, pos: '1', bow: 'separate' }];
+  ok(lib.histSetupChanges(g).get(g[1]).join() === 'grading' && !lib.histSetupChanges(g).has(g[2]), 'histSetupChanges: a change of grader is marked; an older run without one is not compared');
+  // one tempo mark: the chart default and the scales list agree
+  const tr = [{ t: 1, bpm: 60, total: 82 }, { t: 2, bpm: 70, total: 88 }, { t: 3, bpm: 80, total: 84 }];
+  ok(lib.histTempoClimb(tr).map(p => p.y).join() === '70,70' && lib.HIST_CLEAN === 85, 'histTempoClimb: the default is the same 85 as the scales list (a score of 82 is not "played well")');
+  ok(lib.HIST_INTUNE === 10 && lib.HIST_NEAR === 20, 'one set of cut-offs: in tune 10, near 20');
+}
 console.log(fail ? `${fail} FAILED` : 'all evaluation tests passed'); process.exit(fail ? 1 : 0);

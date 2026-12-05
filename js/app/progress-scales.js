@@ -69,9 +69,9 @@ const runsChart = (runs, best) => smoothChart(runs.slice(-60).map(r => ({ t: r.t
 const pgChips = (id, items, cur) => `<div class="pg-chips" id="${id}" role="group">${items.map(([v, l]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
 
 // How a note is doing: colour from its average distance from centre and how often it was missed.
-const pgLevel = s => s.played === 0 ? 'none' : s.abs <= 8 && s.missed / s.tries < 0.25 ? 'ok' : s.abs <= 15 && s.missed / s.tries < 0.25 ? 'warn' : 'bad';
+const pgLevel = s => s.missed / s.tries >= 0.25 ? 'bad' : s.played === 0 ? 'none' : s.abs <= HIST_INTUNE ? 'ok' : s.abs <= HIST_NEAR ? 'warn' : 'bad';
 const pgShareLvl = v => v == null ? 'none' : v >= 0.85 ? 'ok' : v >= 0.65 ? 'warn' : 'bad';
-const pgTitle = s => `${pgName(s.name)}: ${s.played ? `${Math.round(s.inTune * 100)}% in tune, ${Math.abs(s.bias) < 5 ? 'centred' : pgSigned(s.bias) + (s.bias > 0 ? ' sharp' : ' flat')}, heard ${s.played} of ${s.tries} times` : 'not heard'}. Tap to follow it.`;
+const pgTitle = s => `${pgName(s.name)}: ${s.played ? `${Math.round(s.inTune * 100)}% in tune, ${Math.round(s.abs)}¢ off on average (${Math.abs(s.bias) < 5 ? 'no lean' : 'leans ' + pgSigned(s.bias) + (s.bias > 0 ? ' sharp' : ' flat')}), heard ${s.played} of ${s.tries} times` : `not heard in ${s.tries} tries`}. Tap to follow it.`;
 const PG_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const pgBare = n => pgName(n).replace(/-?\d+$/, '');
 // One small cell: the note, a ▲ (sharp) or ▼ (flat) when it leans 5 cents or more, and the share of times it was in tune.
@@ -113,11 +113,11 @@ function pgFingers(B, fretted) {
     <h5>Strings</h5>${B.byString.map(pgMeter).join('')}<h5>${fretted ? 'Where on the neck' : 'Fingers and positions'}</h5>${B.byFinger.map(pgMeter).join('')}`;
 }
 
-// "clean at 70 BPM of 100" with a bar toward the Trainer's goal tempo.
+// "85+ at 70 BPM of 100" with a bar toward the Trainer's goal tempo.
 function pgTempoBar(t, goal) {
   if (!t) return '';
   const v = t.bestClean, pct = goal && v ? Math.min(100, Math.round(v / goal * 100)) : 0;
-  return `<small class="pg-bpm">${v ? `clean at ${v} BPM${goal ? ` of ${goal}` : ''}` : `not clean yet · ${t.latest} BPM`}${goal ? `<i><u style="width:${pct}%"></u></i>` : ''}</small>`;
+  return `<small class="pg-bpm">${v ? `${HIST_CLEAN}+ at ${v} BPM${goal ? ` of ${goal}` : ''}` : `not ${HIST_CLEAN}+ yet · latest ${t.latest} BPM`}${goal ? `<i><u style="width:${pct}%"></u></i>` : ''}</small>`;
 }
 function renderRunHistory() {
   const body = $('anBody'), mine = runsOf(profile);
@@ -128,7 +128,7 @@ function renderRunHistory() {
   if (RH.scale !== 'all' && !scales.some(s => s.key === RH.scale)) RH.scale = 'all';
   const ofScale = RH.scale === 'all' ? ofInst : ofInst.filter(r => histScaleKey(r) === RH.scale), runs = histInRange(ofScale, RH.range);
   const setupCh = histSetupChanges(mine);   // every run of the player, so the run before is always known
-  const runInsts = [...new Set(runs.map(r => r.inst))], noteSets = runInsts.map(i => ({ inst: i, stats: histNoteStats(runs.filter(r => r.inst === i)) }));
+  const runInsts = [...new Set(runs.map(r => r.inst))], noteSets = runInsts.map(i => { const rs = runs.filter(r => r.inst === i); return { inst: i, runs: rs, stats: histNoteStats(rs) }; });
   const sel = RH.note != null ? ((noteSets.find(n => n.inst === RH.noteInst) || { stats: [] }).stats.find(s => s.m === RH.note) || null) : null; if (RH.note != null && !sel) RH.note = null;
   const ctxt = [RH.inst === 'all' ? 'All instruments' : instLabel(RH.inst), RH.scale === 'all' ? 'all scales' : (scales.find(s => s.key === RH.scale) || {}).label].join(' · ');
   const mName = (RH_MEASURES.find(x => x[0] === RH.measure) || RH_MEASURES[0])[1];
@@ -150,31 +150,32 @@ function renderRunHistory() {
   let chart, ctitle, legend;
   if (sel) {
     ctitle = `${pgName(sel.name)} <small>distance from centre on each run (${pgName(ctxt)})</small>`;
-    chart = smoothChart(sel.series.map(p => ({ t: p.t, y: p.c, cls: Math.abs(p.c) <= 10 ? 'merit' : Math.abs(p.c) <= 20 ? 'pass' : 'below', tip: `${dateOf(p.t)} · ${pgSigned(p.c)} ${Math.abs(p.c) < 5 ? 'centred' : p.c > 0 ? 'sharp' : 'flat'}` })), { kind: 'cents', label: `${sel.name} distance from centre per run` });
-    legend = 'Above the line: sharp. Below: flat. The shaded band is within 10¢.';
+    chart = smoothChart(sel.series.map(p => ({ t: p.t, y: p.c, cls: Math.abs(p.c) <= HIST_INTUNE ? 'merit' : Math.abs(p.c) <= HIST_NEAR ? 'pass' : 'below', tip: `${dateOf(p.t)} · ${pgSigned(p.c)} ${Math.abs(p.c) < 5 ? 'centred' : p.c > 0 ? 'sharp' : 'flat'}` })), { kind: 'cents', label: `${sel.name} distance from centre per run` });
+    legend = `Above the line: sharp. Below: flat. The shaded band is within ${HIST_INTUNE}¢. Measured as the drill marks it: on a violin, anywhere between the equal, just and Pythagorean pitch counts as centred, and up to 12¢ of a steady overall offset is already taken out.`;
   } else {
     const goal = typeof TR !== 'undefined' && TR.cfg ? TR.cfg.goal : 0;
     if (RH.measure === 'tempo') {
-      ctitle = `Tempo <small>fastest BPM played at 80+ so far (${pgName(ctxt)})</small>`;
-      chart = smoothChart(histTempoClimb(runs.slice(-120)).map(p => ({ t: p.t, y: p.y, cls: BAND_CLS[p.run.band], tip: `${dateOf(p.t)} · ${p.y} BPM · ${scaleShort(p.run)}` })), { kind: 'bpm', goal, label: 'Fastest tempo played well, over time' });
-      legend = 'The line only climbs: it is the fastest tempo at which you scored 80 or more. The dashed line is your Trainer goal.';
+      ctitle = `Tempo <small>fastest BPM scored ${HIST_CLEAN}+ so far (${pgName(ctxt)})</small>`;
+      chart = smoothChart(histTempoClimb(runs.slice(-120), HIST_CLEAN).map(p => ({ t: p.t, y: p.y, cls: BAND_CLS[p.run.band], tip: `${dateOf(p.t)} · ${p.y} BPM · ${scaleShort(p.run)}` })), { kind: 'bpm', goal, label: 'Fastest tempo played well, over time' });
+      legend = `The line only climbs: it is the fastest tempo at which a run scored ${HIST_CLEAN} or more out of 100 (the same mark as "${HIST_CLEAN}+ at N BPM" in the scales list). The dashed line is your Trainer goal.`;
     } else {
       ctitle = `${mName} <small>each run (${pgName(ctxt)})</small>`;
       chart = smoothChart(runs.slice(-80).map(r => { const ch = setupCh.get(r); return { t: r.t, y: r[RH.measure], cls: BAND_CLS[r.band], big: r === best, mark: !!ch, tip: `${dateOf(r.t)} · ${r[RH.measure]}${RH.measure === 'total' ? ' ' + r.band : ''} · ${scaleShort(r)} · ${r.bpm} BPM${ch ? ' · new ' + ch.join(' + ') : ''}` }; }), { kind: 'score', bands: RH.measure === 'total', label: `${mName} for each run` });
-      legend = 'Dots are single runs, the line is the average of your last few. A ▲ at the bottom marks a run where you changed bowing or position: a dip there is the harder setting, not a decline.';
+      legend = 'Dots are single runs, the line is the average of your last few. A ▲ at the bottom marks a run where you changed bowing, position or the grading mode (Strict or Practical): a dip there is the harder setting or the stricter marking, not a decline.';
     }
   }
   const chartCard = `<section class="pg-card pg-chartcard"><h3>${ctitle}${sel ? ' <button type="button" class="pg-x" id="pgNoteX">Show all runs ✕</button>' : ''}</h3>${chart}<p class="mut pg-legend">${legend}</p></section>`;
 
   // notes, one block per instrument: fingerboard on the left, strings and fingers in the middle, a row per octave on the right
-  const notesCard = `<section class="pg-card"><h3>Notes <small>tap a note, a cell or a dot to follow it · ▲ sharp ▼ flat · % in tune</small></h3>${noteSets.map(({ inst, stats }) => {
-    const weak = histWeakNotes(stats), strings = typeof stringsOf === 'function' ? stringsOf(inst) : [], B0 = histBoard(stats, inst, strings), B = B0 && B0.dots.length ? B0 : null, fretted = ruleFor(inst).fingering === 'fretted';
-    const wtxt = weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}`}`).join(' · ') : 'No note is consistently out.';
+  const notesCard = `<section class="pg-card"><h3>Notes <small>tap a note, a cell or a dot to follow it · ▲ sharp ▼ flat · % in tune</small></h3>${noteSets.map(({ inst, runs: iruns, stats }) => {
+    const weak = histWeakNotes(stats), strings = typeof stringsOf === 'function' ? stringsOf(inst) : [], B0 = histBoardRuns(iruns, inst, strings), B = B0 && B0.dots.length ? B0 : null, fretted = ruleFor(inst).fingering === 'fretted';
+    const off = histOffset(iruns), offTxt = off && Math.abs(off.median) >= 5 ? ` Overall your scales sit ${Math.round(Math.abs(off.median))}¢ ${off.median > 0 ? 'sharp' : 'flat'} (middle of ${off.n} runs). The drill takes up to 12¢ of a steady offset out before marking, so the notes here show what is left. If it is always the same, check your tuning or your first note.` : '';
+    const wtxt = (weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}`}`).join(' · ') + '.' : 'No note is consistently out.') + offTxt;
     return `<div class="pg-ninst">${noteSets.length > 1 ? `<h4 class="pg-ih">${esc(instLabel(inst))}</h4>` : ''}<div class="pg-nbody${B ? '' : ' nob'}">
       ${B ? `<div class="pg-sec pg-sec-fb"><h5>${fretted ? 'Fretboard' : 'Fingerboard'}</h5>${pgBoard(inst, B, strings)}</div><div class="pg-sec pg-sec-fi">${pgFingers(B, fretted)}</div>` : ''}
       <div class="pg-sec pg-sec-oct"><h5>Notes by octave</h5><p class="pg-weak">${wtxt}</p>${pgOctaves(stats, inst)}</div></div></div>`;
   }).join('')}
-    <div class="nm-key"><span class="ok">in tune (within 8¢ on average)</span><span class="warn">8 to 15¢</span><span class="bad">over 15¢ or often missed</span></div></section>`;
+    <div class="nm-key"><span class="ok">in tune (within ${HIST_INTUNE}¢ on average)</span><span class="warn">${HIST_INTUNE} to ${HIST_NEAR}¢</span><span class="bad">over ${HIST_NEAR}¢ or often missed</span></div></section>`;
 
   // scales
   const tempo = histTempo(ofInst), goalBpm = typeof TR !== 'undefined' && TR.cfg ? TR.cfg.goal : 0;
