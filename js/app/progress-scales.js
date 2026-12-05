@@ -34,7 +34,7 @@ function pgCurve(P) {
 // The hover or tap card is plain CSS (.pg-hit:hover), so there is no script on the chart.
 function smoothChart(pts, o = {}) {
   if (!pts.length) return '<p class="mut pg-empty">Nothing in this period.</p>';
-  const W = Math.max(300, Math.min(1000, ($('anBody').clientWidth || 340) - 36)), H = W < 480 ? 230 : 300, L = 38, R = 14, T = 14, B = 28, cents = o.kind === 'cents';
+  const W = Math.max(300, Math.min(2400, ($('anBody').clientWidth || 340) - 36)), H = W < 480 ? 230 : 300, L = 38, R = 14, T = 14, B = 28, cents = o.kind === 'cents';
   const ys = pts.map(p => p.y); let lo, hi;
   if (cents) { const r = Math.max(20, Math.ceil(Math.max(...ys.map(Math.abs)) / 10) * 10 + 5); lo = -r; hi = r; }
   else { lo = Math.max(0, Math.min(70, Math.floor((Math.min(...ys) - 8) / 10) * 10)); hi = Math.min(100, Math.max(lo + 30, Math.ceil((Math.max(...ys) + 6) / 10) * 10)); }
