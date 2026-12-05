@@ -20,6 +20,7 @@
 .staffbox .nh.ok .head{fill:var(--ok)} .staffbox .nh.ok .stem{stroke:var(--ok)}
 .staffbox .nh.close .head{fill:var(--warn)} .staffbox .nh.close .stem{stroke:var(--warn)}
 .staffbox .nh.bad .head{fill:var(--bad)} .staffbox .nh.bad .stem{stroke:var(--bad)}
+.staffbox .nh.gok .head{stroke:var(--ok);stroke-width:3;stroke-opacity:.55} .staffbox .nh.gclose .head{stroke:var(--warn);stroke-width:3;stroke-opacity:.55} .staffbox .nh.gbad .head{stroke:var(--bad);stroke-width:3;stroke-opacity:.55} .staffbox .nh.gpend .head{stroke:var(--muted,#888);stroke-width:3;stroke-opacity:.4}   /* ghost notes: the last pass */
 .staffbox .nh.cur.pend .head{fill:#fff} .staffbox .nh.cur.pend .stem{stroke:#fff} .staffbox .nh.cur .head{stroke:#fff;stroke-width:1.6} .staffbox .nh.cur .halo{opacity:.45}
 .staffbox .cur{stroke:var(--sv-cy);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--sv-cy))}
 .neckbox{min-height:20px}
@@ -225,3 +226,5 @@
 .pl-tools>#scTrainer{min-height:36px;padding:4px 12px;font-size:13.5px} #scTrainer.on{background:var(--sv-cy-d);border-color:var(--sv-cy);color:#fff}
 .pl-train-box{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} .pl-train-box[hidden]{display:none} .pl-train-box .hint2{grid-column:1/-1}
 .tr-bar{margin:6px 8px 0;padding:6px 12px;border-radius:10px;background:var(--sv-cy-d);border:1px solid var(--sv-cy);color:#fff;font-size:13.5px} .tr-bar[hidden]{display:none}
+
+.vis-bar [id$="GhostBtn"]{min-height:36px;min-width:42px;padding:2px 10px;font-size:19px;line-height:1;flex:0 0 auto} .vis-bar [id$="GhostBtn"][hidden]{display:none} .vis-bar [id$="GhostBtn"].on{background:var(--acc)}

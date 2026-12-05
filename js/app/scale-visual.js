@@ -11,11 +11,13 @@
 
 const SV = { key: '', nodes: [], where: [], rows: [], geo: [], hints: [], places: [], neckDot: null, raf: 0, curRow: -1, W: 0, view: 'staff', hw: null, hwNodes: [], hwCur: 0, hwKey: '', neckKey: '' };
 const SV_LG = 10, SV_ST = SV_LG / 2, SV_SP = 54, SV_PPB = 72;   // staff line gap, pixels per step, space per note, pixels per beat in Tab and Roll
-const SV_NECK_KEY = 'tuner-scneck', SV_ENG_KEY = 'tuner-sceng';
+const SV_NECK_KEY = 'tuner-scneck', SV_ENG_KEY = 'tuner-sceng', SV_GHOST_KEY = 'tuner-scghost';
+// Ghost notes: a ring in the colour each note got on the LAST pass, drawn round the note while you play the next. Same scale only (ghostKey).
+const ghostKey = () => sc.plan ? sc.plan.inst + '|' + sc.tl.map(n => n.midi).join() : '';
 const SV_VIEWS = ['staff', 'tab', 'board', 'roll'], SV_VIEW_KEY = 'tuner-scview';
 const svSharp = n => n.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
 const svFont = '"Noto Music","Segoe UI Symbol","Apple Symbols",serif';
-try { SV.showNeck = localStorage.getItem(SV_NECK_KEY) === '1'; SV.eng = localStorage.getItem(SV_ENG_KEY) === '1'; } catch {}
+try { SV.showNeck = localStorage.getItem(SV_NECK_KEY) === '1'; SV.eng = localStorage.getItem(SV_ENG_KEY) === '1'; SV.ghost = localStorage.getItem(SV_GHOST_KEY) === '1'; } catch {}
 try { const v = localStorage.getItem(SV_VIEW_KEY); if (SV_VIEWS.includes(v)) SV.view = v; } catch {}
 
 const svIsFretted = inst => ruleFor(inst).fingering === 'fretted', svIsBowed = inst => ruleFor(inst).fingering === 'bowed';
@@ -200,7 +202,8 @@ function svPaint() {
   const demo = demoIdx >= 0, idx = svCurIdx(), v = svEffective(sc.plan.inst);
   // colour = how the note was played (once heard), glow ('cur') = where the clock is
   const grade = i => demo ? (i < idx ? 'ok' : 'pend') : (i < sc.pos && sc.grades[i] ? ({ 'In tune': 'ok', 'Close': 'close', 'Skipped': 'pend' }[sc.grades[i]] || 'bad') : 'pend');
-  const cls = i => `${grade(i)}${i === idx ? ' cur' : ''}${sc.tl[i].direction === 'down' ? ' dn' : ''}`;
+  const gh = SV.ghost && sc.ghost && sc.ghost.key === ghostKey() ? sc.ghost.g : null, ghc = i => { const g = gh && gh[i]; return g ? ' g' + ({ 'In tune': 'ok', 'Close': 'close', 'Skipped': 'pend' }[g] || 'bad') : ''; };
+  const cls = i => `${grade(i)}${i === idx ? ' cur' : ''}${sc.tl[i].direction === 'down' ? ' dn' : ''}${ghc(i)}`;
   SV.paintIdx = idx;
   if (v === 'staff' && SV.eng) pgPaint('sc', idx, grade);   // the engraved staff (piece-engrave.js)
   else if (v === 'staff') SV.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`));
@@ -287,7 +290,7 @@ function svRender() {
   $('scVisTitle').textContent = `${svSharp(p.tl[0].noteName.replace(/-?\d+$/, ''))} ${SCALE_DEFS[p.type].label} — ${p.span} ${p.span > 1 ? 'Octaves' : 'Octave'}`;
   { const bp = $('scBpm'); $('scSetBpm').textContent = (bp && bp.value ? bp.value : '') + ' BPM'; }
   $('scShowW').hidden = v !== 'board' || inst === 'chromatic';
-  const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scCurBtn').hidden = v !== 'staff'; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
+  const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scCurBtn').hidden = v !== 'staff'; if ($('scGhostBtn')) $('scGhostBtn').hidden = v !== 'staff' || !!SV.eng; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
   { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll'; $('scNeck').style.zoom = plZoom(); $('scNeck').style.setProperty('--z', plZoom());
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.type, p.pos, p.bow, sigBeats(), W, useFlats, plZoom()].join('|');
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
@@ -323,6 +326,8 @@ $('scCardBtn').onclick = () => { const p = $('scCardPanel'), open = p.hidden; p.
 $('scSig').addEventListener('change', () => { SV.key = ''; svRender(); });   // the barlines and the time signature follow the Beats choice
 
 $('scEngBtn').onclick = () => { SV.eng = !SV.eng; try { localStorage.setItem(SV_ENG_KEY, SV.eng ? '1' : '0'); } catch {} SV.key = ''; svRender(); };
+const syncGhostBtn = () => { const b = $('scGhostBtn'); if (b) { b.classList.toggle('on', !!SV.ghost); b.setAttribute('aria-pressed', String(!!SV.ghost)); } };
+if ($('scGhostBtn')) { syncGhostBtn(); $('scGhostBtn').onclick = () => { SV.ghost = !SV.ghost; try { localStorage.setItem(SV_GHOST_KEY, SV.ghost ? '1' : '0'); } catch {} syncGhostBtn(); if (sc.plan) svPaint(); }; }
 $('scNeckBtn').onclick = () => { SV.showNeck = !SV.showNeck; try { localStorage.setItem(SV_NECK_KEY, SV.showNeck ? '1' : '0'); } catch {} SV.neckKey = ''; svRender(); };   // the instrument under the notation is optional
 
 // What the engraved staff draws for a scale: the scale written out as MusicXML (js/core/scale-xml.js), one note per beat, matched to the drawn notes by order.
