@@ -120,7 +120,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
 
 /* reading screens keep a comfortable width and sit in the middle; the displays (Scale, Piece, Free record) use everything */
 @media (min-width:1100px){
-  #tab-settings,#tab-analysis,#tab-pieces,#tab-lab{width:100%;max-width:980px;margin-inline:auto}
+  #tab-settings,#tab-pieces,#tab-lab{width:100%;max-width:980px;margin-inline:auto}
+#tab-analysis{width:100%;max-width:none}
   #tab-tuner{width:100%;max-width:1100px;margin-inline:auto}
 }
 
