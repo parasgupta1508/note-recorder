@@ -29,5 +29,19 @@ vm.runInContext(src.slice(src.indexOf('async function driveSaveRecording'), src.
   const xml = lib.midiToMusicXml(lib.writeMidi(r.midiNotes, { bpm: r.bpm, name: 'x' }), { title: 'x' });
   ok(r.notes.length === 8 && /<score-partwise/.test(xml) && lib.parseMusicXml(xml, {}).parts.length === 1, 'save: eight recorded notes become a MusicXML score that reads back');
   ok(/id="recSave"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')) && /recSave\)\.onclick|\$\('recSave'\)\.onclick/.test(fs.readFileSync(path.join(root, 'js/app/recorder.js'), 'utf8')), 'save: the button exists and is wired');
+
+  // ---- the saved list: files of one recording are one entry, newest first
+  vm.runInContext(src.slice(src.indexOf('function driveGroupRecordings'), src.indexOf('async function driveListRecordings')), ctx);
+  ctx.__f = [
+    { id: '1', name: '2026-12-05 09.00 Violin recording.mid', modifiedTime: '2026-12-05T09:00:01Z', appProperties: { notes: '5' } },
+    { id: '2', name: '2026-12-06 10.30 Violin recording.wav', modifiedTime: '2026-12-06T10:30:02Z', appProperties: { seconds: '12' } },
+    { id: '3', name: '2026-12-06 10.30 Violin recording.musicxml', modifiedTime: '2026-12-06T10:30:01Z', appProperties: { notes: '12', instrument: 'violin' } },
+    { id: '4', name: '2026-12-06 10.30 Violin recording.mid', modifiedTime: '2026-12-06T10:30:01Z', appProperties: {} },
+    { id: '5', name: 'notes.txt', modifiedTime: '2026-12-07T00:00:00Z' }];
+  const g = vm.runInContext('driveGroupRecordings(__f)', ctx);
+  ok(g.length === 2 && g[0].base === '2026-12-06 10.30 Violin recording' && g[1].base === '2026-12-05 09.00 Violin recording', 'list: two recordings, newest first, other files left out');
+  ok(g[0].xml.id === '3' && g[0].mid.id === '4' && g[0].wav.id === '2' && !g[1].wav && g[1].mid.id === '1', 'list: the score, MIDI and sound are matched by name');
+  ok(g[0].props.notes === '12' && g[0].props.seconds === '12', 'list: the notes and seconds come from the file tags');
+  ok(/id="recListBox"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')), 'list: the panel is in index.html');
   process.exit(fail ? 1 : 0);
 })();

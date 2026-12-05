@@ -266,6 +266,21 @@ async function driveSaveRecording(base, files, tags) {
   }
   return saved;
 }
+// The files in the Recordings folder, one entry per recording (the score, the MIDI and the sound share a name), newest first.
+// files: [{ id, name, modifiedTime, appProperties }]  ->  [{ base, when, props, xml, mid, wav }]
+function driveGroupRecordings(files) {
+  const by = new Map();
+  for (const f of files || []) {
+    const m = /^(.*)\.(musicxml|mid|wav)$/i.exec(f.name || ''); if (!m) continue;
+    const e = by.get(m[1]) || { base: m[1], when: '', props: {}, xml: null, mid: null, wav: null };
+    e[{ musicxml: 'xml', mid: 'mid', wav: 'wav' }[m[2].toLowerCase()]] = f; if ((f.modifiedTime || '') > e.when) e.when = f.modifiedTime; Object.assign(e.props, f.appProperties || {}); by.set(m[1], e);
+  }
+  return [...by.values()].sort((a, b) => (b.when || '').localeCompare(a.when || '') || b.base.localeCompare(a.base));
+}
+async function driveListRecordings() {
+  await driveToken(true); await driveEnsure();
+  return driveGroupRecordings(await driveKids(await driveFolder('Recordings', DRV.root)));
+}
 // Start-up: if Drive was connected before, fetch the list and sync quietly (a quiet renewal can need a tap; the Sync button asks).
 function driveStart() {
   driveRenderSettings(); driveRenderSel();

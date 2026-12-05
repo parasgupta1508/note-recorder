@@ -164,7 +164,7 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 
 - `TODO.md` is the running list of pending work. When something is deferred ("later", "add to the to-do list"), a follow-up is spotted, or an item is finished, update it in the same change.
 
-- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v189`) so installed copies update.
+- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v190`) so installed copies update.
 - Netlify is no longer used. GitHub Pages is the only host.
 
 ## Audit reports (token-efficient)
@@ -177,4 +177,4 @@ The rules are in `docs/audits/AUDIT_PROTOCOL.md`; the current report is `docs/au
 ## Free record: Tab view and saving
 
 - Free record has three views: Sheet, Falling and **Tab** (`drawTab` in `js/app/chart.js`, box `#rcTab`). The Tab uses the shared `tabBuild` (one second is one beat), places notes with `fingerHint` / `visPlace` (`tabPlace`), and follows the roll's direction preference (`fallOrient`, flipped by its own button). It needs a violin, guitar or ukulele; other instruments see a message.
-- **Save to Google Drive** (`recSaveDrive` in `recorder.js`, `driveSaveRecording` in `drive.js`) files `Tuner & Scale Trainer / Recordings / <date> <instrument> recording.<ext>`: MusicXML (through `audioToScore`, only with 4 or more notes), MIDI, and the WAV if ticked. Separate from the Pieces folder; the Recordings are not listed in the app yet.
+- **Save to Google Drive** (`recSaveDrive` in `recorder.js`, `driveSaveRecording` in `drive.js`) files `Tuner & Scale Trainer / Recordings / <date> <instrument> recording.<ext>`: MusicXML (through `audioToScore`, only with 4 or more notes), MIDI, and the WAV if ticked. Separate from the Pieces folder. The panel "Saved recordings" under the chart lists them (`recListLoad`, `driveListRecordings`): hear the sound, or open the score as a piece.

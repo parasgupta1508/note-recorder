@@ -259,8 +259,44 @@ async function recSaveDrive() {
     if ($('recSaveWav').checked && cap.n) files.push({ ext: 'wav', mime: 'audio/wav', body: writeWav16(cap.chunks, cap.n, cap.rate) });
     if (!files.length) return msg('Nothing to save yet.', true);
     const saved = await driveSaveRecording(base, files, { instrument: prof.k, notes: String(events.length), seconds: String(Math.round(recLen())) });
-    msg('Saved to Google Drive, in the Recordings folder: ' + saved.join(', '));
+    msg('Saved to Google Drive, in the Recordings folder: ' + saved.join(', ')); if ($('recList').open) recListLoad();
   } catch (e) { msg('Could not save: ' + (e && e.message ? e.message : e), true); }
   recUi();
 }
 $('recSave').onclick = recSaveDrive;
+
+// ----- the list of saved recordings (the Drive folder "Recordings") -----
+let recAud = null;
+const recEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function recStopAud() { if (recAud) { try { recAud.pause(); URL.revokeObjectURL(recAud.src); } catch {} recAud = null; } }
+async function recListLoad() {
+  const msg = (t, bad) => { $('recListMsg').textContent = t; $('recListMsg').className = 'hint2' + (bad ? ' bad-t' : ''); };
+  if (typeof driveConnected !== 'function' || !driveConnected()) { $('recListBox').innerHTML = ''; return msg('Sign in under Settings > Google Drive to see your saved recordings.', true); }
+  msg('Loading…'); $('recListGo').disabled = true;
+  try {
+    const list = await driveListRecordings(); RECL = list;
+    $('recListBox').innerHTML = list.map((r, i) => {
+      const p = r.props || {}, info = [p.notes && p.notes + ' notes', p.seconds && p.seconds + ' s', r.when && new Date(r.when).toLocaleDateString()].filter(Boolean).join(' · ');
+      return `<div class="pc-card"><b>${recEsc(r.base)}</b><p class="hint2">${recEsc(info)}</p><div class="row">${r.wav ? `<button type="button" data-ra="sound" data-i="${i}">▶ Hear the sound</button>` : ''}${r.xml || r.mid ? `<button type="button" class="sec" data-ra="score" data-i="${i}">Open as a piece</button>` : ''}</div></div>`;
+    }).join('');
+    msg(list.length ? list.length + (list.length === 1 ? ' recording' : ' recordings') + ' in Google Drive.' : 'Nothing saved yet. Record, then press Save to Google Drive.');
+  } catch (e) { msg('Could not load: ' + (e && e.message ? e.message : e), true); }
+  $('recListGo').disabled = false;
+}
+let RECL = [];
+$('recListGo').onclick = recListLoad;
+$('recList').addEventListener('toggle', () => { if ($('recList').open) recListLoad(); else recStopAud(); });
+$('recListBox').addEventListener('click', async e => {
+  const b = e.target.closest('[data-ra]'); if (!b || b.disabled) return; const r = RECL[+b.dataset.i]; if (!r) return;
+  const msg = t => { $('recListMsg').textContent = t; $('recListMsg').className = 'hint2'; };
+  b.disabled = true;
+  try {
+    if (b.dataset.ra === 'sound') {
+      if (recAud && b.dataset.on) { recStopAud(); b.textContent = '▶ Hear the sound'; delete b.dataset.on; }
+      else { recStopAud(); msg('Loading the sound…'); const bytes = await driveBytes(r.wav); recAud = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }))); recAud.onended = () => { b.textContent = '▶ Hear the sound'; delete b.dataset.on; }; await recAud.play(); b.textContent = '■ Stop'; b.dataset.on = '1'; msg(''); }
+    } else {
+      const f = r.xml || r.mid; msg('Opening…'); const ok = await ppOpenBytes(await driveBytes(f), f.name, 'file'); if (ok !== false) { msg(''); showTab('piece'); }
+    }
+  } catch (err) { msg('Could not open: ' + (err && err.message ? err.message : err)); }
+  b.disabled = false;
+});
