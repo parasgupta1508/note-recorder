@@ -1,40 +1,40 @@
 {
  "summary": {
-  "tempo": 0.741,
-  "onset": 0.49,
-  "dur": 0.784,
-  "bar": 0.85
+  "tempo": 0.875,
+  "onset": 0.823,
+  "dur": 0.882,
+  "bar": 0.952
  },
  "cases": {
   "steady": {
-   "tempo": 0.833,
-   "onset": 0.84,
-   "dur": 0.825,
-   "bar": 0.867
+   "tempo": 0.958,
+   "onset": 0.949,
+   "dur": 0.92,
+   "bar": 0.952
   },
   "human": {
-   "tempo": 0.833,
-   "onset": 0.427,
-   "dur": 0.777,
-   "bar": 0.85
+   "tempo": 1,
+   "onset": 0.978,
+   "dur": 0.935,
+   "bar": 0.999
   },
   "noisy": {
-   "tempo": 0.75,
-   "onset": 0.37,
-   "dur": 0.779,
-   "bar": 0.856
+   "tempo": 0.958,
+   "onset": 0.939,
+   "dur": 0.933,
+   "bar": 0.994
   },
   "tapped": {
    "tempo": 0.958,
-   "onset": 0.626,
+   "onset": 0.93,
    "dur": 0.912,
-   "bar": 0.957
+   "bar": 0.992
   },
   "rubato": {
-   "tempo": 0.333,
-   "onset": 0.185,
-   "dur": 0.626,
-   "bar": 0.72
+   "tempo": 0.5,
+   "onset": 0.32,
+   "dur": 0.713,
+   "bar": 0.825
   }
  }
 }
