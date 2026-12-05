@@ -192,6 +192,7 @@ function renderLegend() {
 function recUi() {
   const len = recLen(), has = hasRec();
   $('pbPlay').disabled = !has || recording; $('pbPlay').textContent = pb.playing ? '⏸ Pause' : '▶ Replay'; $('pbPlay').classList.toggle('playing', pb.playing);
+  $('recSave').disabled = !has || recording || detBusy;
   $('pbMode').disabled = !has; $('pbSpeed').disabled = !has || $('pbMode').value !== 'notes';
   $('pbTime').textContent = `${fmtT(recording ? len : pbPos())} / ${fmtT(len)}`;
   $('recInfo').textContent = recording ? `REC ${fmtT(len)} · ${events.length} ${events.length === 1 ? 'note' : 'notes'}`
@@ -241,3 +242,25 @@ $('pbPlay').onclick = () => { if (pb.playing) pbStop(); else pbPlay(); requestDr
 $('pbMode').onchange = () => { recUi(); if (pb.playing) pbSeek(pbPos()); };
 $('pbSpeed').onchange = () => { if (pb.playing) pbSeek(pbPos()); };
 
+
+// ----- save the recording to its own folder in Google Drive (Recordings): the notes as a score and as MIDI, and the sound if ticked -----
+async function recSaveDrive() {
+  const msg = (t, bad) => { $('recSaveMsg').textContent = t; $('recSaveMsg').className = 'hint2' + (bad ? ' bad-t' : ''); };
+  if (!hasRec() || recording) return;
+  if (typeof driveConnected !== 'function' || !driveConnected()) return msg('Sign in under Settings > Google Drive to save recordings.', true);
+  const d = new Date(), p = n => String(n).padStart(2, '0'), inst = (typeof DRV_INSTS !== 'undefined' && DRV_INSTS[prof.k]) || prof.k || 'Instrument';
+  const base = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())} ${inst} recording`, files = [], notes = events.map(e => ({ midi: e.midi, start: e.start, dur: e.dur, vel: 80 }));
+  $('recSave').disabled = true; msg('Saving…');
+  try {
+    if (notes.length) {
+      files.push({ ext: 'mid', mime: 'audio/midi', body: writeMidi(notes, { name: base }) });
+      try { if (notes.length >= 4) { const r = audioToScore(notes, bpmVal() ? { bpm: bpmVal() } : {}); if (r.notes.length >= 4) files.unshift({ ext: 'musicxml', mime: 'application/vnd.recordare.musicxml+xml', body: midiToMusicXml(writeMidi(r.midiNotes, { bpm: r.bpm, name: base }), { title: base }) }); } } catch {}   // the score is a bonus: a very short or free recording just gets the MIDI
+    }
+    if ($('recSaveWav').checked && cap.n) files.push({ ext: 'wav', mime: 'audio/wav', body: writeWav16(cap.chunks, cap.n, cap.rate) });
+    if (!files.length) return msg('Nothing to save yet.', true);
+    const saved = await driveSaveRecording(base, files, { instrument: prof.k, notes: String(events.length), seconds: String(Math.round(recLen())) });
+    msg('Saved to Google Drive, in the Recordings folder: ' + saved.join(', '));
+  } catch (e) { msg('Could not save: ' + (e && e.message ? e.message : e), true); }
+  recUi();
+}
+$('recSave').onclick = recSaveDrive;

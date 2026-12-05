@@ -251,6 +251,21 @@ async function driveUpload(items) {
   pcMsg((sent.length ? 'Added to Google Drive: ' + sent.join('; ') + '. ' : '') + (skipped.length ? 'Not uploaded: ' + skipped.join('; ') + '. ' : '') + (warned.length ? 'Check: ' + warned.join('; ') + '.' : ''), skipped.length && !sent.length ? 'bad-t' : 'ok-t');
   return done;
 }
+// ---- recordings from Free record: Tuner & Scale Trainer / Recordings / <date> <instrument> recording.<ext>  (their own folder, apart from the Pieces)
+// files: [{ ext, mime, body (Uint8Array | string) }]  ->  the names saved
+async function driveSaveRecording(base, files, tags) {
+  await driveToken(true); await driveEnsure();
+  const folder = await driveFolder('Recordings', DRV.root), saved = [];
+  for (const f of files) {
+    const name = await driveUniqueName(folder, base, f.ext), bd = 'tnr' + Date.now() + saved.length;
+    const meta = { name, description: 'Free record', parents: [folder], appProperties: Object.assign({ owner: (typeof profile !== 'undefined' && profile) || '', kind: 'recording' }, tags || {}) };
+    for (const k of Object.keys(meta.appProperties)) if (!meta.appProperties[k]) delete meta.appProperties[k];
+    const head = `--${bd}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: ${f.mime}\r\n\r\n`;
+    await driveFetch(DRV_UP + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: new Blob([head, f.body, `\r\n--${bd}--`]) });
+    saved.push(name);
+  }
+  return saved;
+}
 // Start-up: if Drive was connected before, fetch the list and sync quietly (a quiet renewal can need a tap; the Sync button asks).
 function driveStart() {
   driveRenderSettings(); driveRenderSel();

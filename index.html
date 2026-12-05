@@ -279,12 +279,14 @@
     <div class="segc" role="group" aria-label="Chart style">
       <button id="vwSheet" class="on" aria-pressed="true">Sheet</button>
       <button id="vwFall" aria-pressed="false">Falling</button>
+      <button id="vwTab" aria-pressed="false">Tab</button>
     </div>
     <button id="clear" class="sec">Clear</button>
   </div>
 
-  <div class="rwrap"><canvas id="roll" aria-label="Recorded notes"></canvas><div id="fallBox" class="rollbox" hidden></div><button id="msBtn" aria-pressed="false" title="Show note lengths in the bars" aria-label="Show note lengths">ms</button><button id="fsBtn" aria-pressed="false" title="Full screen (Esc to exit)" aria-label="Full screen">⛶</button></div>
+  <div class="rwrap"><canvas id="roll" aria-label="Recorded notes"></canvas><div id="fallBox" class="rollbox" hidden></div><div id="rcTab" class="tabbox" hidden></div><button id="msBtn" aria-pressed="false" title="Show note lengths in the bars" aria-label="Show note lengths">ms</button><button id="fsBtn" aria-pressed="false" title="Full screen (Esc to exit)" aria-label="Full screen">⛶</button></div>
   <div id="noteInfo" class="mut"></div>
+  <div class="row" id="recSaveRow"><button id="recSave" class="sec" disabled>Save to Google Drive</button><label class="mut"><input type="checkbox" id="recSaveWav" checked> with the sound</label><span id="recSaveMsg" class="hint2" role="status"></span></div>
 
   <div class="tport">
     <div class="tr1">
@@ -557,6 +559,7 @@
 <script src="js/core/midi.js"></script>
 <script src="js/core/midi-xml.js"></script>
 <script src="js/core/audio-score.js"></script>
+<script src="js/core/wav.js"></script>
 <script src="js/core/musicxml.js"></script>
 <script src="js/core/piece.js"></script>
 <script src="js/core/piece-practice.js"></script>

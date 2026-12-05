@@ -1,6 +1,9 @@
 /* Piano roll as falling notes (js/app/falling-roll.js), used by the Scale drills (#scRoll), Piece practice (#pzRoll) and Free record (#fallBox); vertical or horizontal. */
 .rollbox{position:relative;border-radius:12px;overflow:hidden;background:#080c16}
-#fallBox{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none} #fallBox[hidden]{display:none} #fallBox.drag{cursor:grabbing}   /* Free record: sits on the canvas that holds the space */
+#fallBox{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none} #fallBox[hidden]{display:none} #fallBox.drag{cursor:grabbing}
+#rcTab{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;overflow:hidden;background:#080c16;border-radius:12px} #rcTab[hidden]{display:none} #rcTab.drag{cursor:grabbing} #rcTab svg{display:block;width:100%;height:100%}
+#rcTab .hn.sel rect{stroke:#fff;stroke-width:2.5} #rcTab .rcmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:#c9d2e6;font-size:14px}
+#rcTab .rcflip{position:absolute;top:8px;right:8px;width:34px;height:34px;padding:0;border-radius:8px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px;line-height:1;opacity:.55;cursor:pointer;z-index:3} #rcTab .rcflip:hover,#rcTab .rcflip:focus-visible{opacity:1;background:rgba(255,255,255,.22)}   /* Free record: sits on the canvas that holds the space */
 .rollbox .flip{position:absolute;top:8px;right:8px;width:34px;height:34px;padding:0;border-radius:8px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px;line-height:1;opacity:.55;cursor:pointer;backdrop-filter:blur(2px)} .rollbox .flip:hover,.rollbox .flip:focus-visible{opacity:1;background:rgba(255,255,255,.22)}
 .rollbox svg{display:block;width:100%;height:auto}
 /* charcoal stage like a piano tutorial video: lanes are invisible, faint guide lines at C and F, beat lines barely there */

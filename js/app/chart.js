@@ -43,7 +43,7 @@ function sizeCanvas(Wc, H) {
   g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.textBaseline = 'alphabetic';
 }
 function syncCtl(pos, max) {      // slider + follow button
-  const sl = $('rvPos'); sl.disabled = max <= 0 || (view.mode === 'fall' && recording);
+  const sl = $('rvPos'); sl.disabled = max <= 0 || (isFl() && recording);
   sl.value = max > 0 ? Math.round(Math.max(0, Math.min(1, pos / max)) * 1000) : 0;
   $('rvLive').classList.toggle('on', view.follow);
 }
@@ -66,10 +66,11 @@ $('fsBtn').onclick = () => setFS(!FS());
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && FS()) setFS(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && FS()) setFS(false); });
 addEventListener('resize', () => { if (FS()) requestDraw(); });
+const isFl = () => view.mode === 'fall' || view.mode === 'tab';   // both are "time scrolls past a fixed line" views
 function drawRoll() {
   drawReq = 0;
   if (tab !== 'rec' || !cv.clientWidth) return;
-  if (view.mode === 'fall') drawFall(); else drawSheet();
+  if (view.mode === 'fall') drawFall(); else if (view.mode === 'tab') drawTab(); else drawSheet();
 }
 
 // ----- view 1: the music sheet (time runs left → right) -----
@@ -232,9 +233,51 @@ function drawFall() {
   syncCtl(now, len);
 }
 
+
+// ----- view 3: the Tab. Drawn by the SHARED tab builder (tabBuild in player-chrome.js, the one the Scale drills and Piece practice use). One second is one "beat" here. -----
+// Needs a violin, guitar or ukulele (where a note is played depends on the strings). The notes are placed with fingerHint() like everywhere else.
+const TB = { sig: '', h: null, nodes: [], act: '', all: [], vertical: false, play: 0, ppb: 90, places: [] };
+const tabStrings = () => ((PRESETS[prof.k] && PRESETS[prof.k].strings) || []).map(nameToMidi);
+function tabPlace(midi, strings, bowed) {                    // -> { row, label } or null
+  if (bowed) {                                               // lowest position in which a finger reaches the note, else say which string
+    let h = null; for (const p of Object.keys(VIOLIN_POSITIONS)) { h = fingerHint(prof.k, midi, strings, +p); if (h && h.finger) break; }
+    const pl = visPlace(h, strings, midi); return pl ? { row: pl.row, label: h.finger === 'open' ? '0' : pl.finger || '·' } : null;
+  }
+  const h = fingerHint(prof.k, midi, strings, 'auto'), pl = visPlace(h, strings, midi); return pl ? { row: pl.row, label: String(pl.offset) } : null;
+}
+function drawTab() {
+  const Wc = cv.clientWidth, box = $('rcTab'), strings = tabStrings(), fing = ruleFor(prof.k).fingering;
+  const live = liveEvent(), all = live ? events.concat([live]) : events, len = recLen(), now = recording ? len : pbPos();
+  const H = FS() ? Math.max(200, innerHeight - chromeH()) : Math.round(Math.min(760, Math.max(320, Math.min(Wc * 0.9, innerHeight * 0.62))));
+  sizeCanvas(Wc, H); lay = { rulerTop: 1e9 };
+  if (!fing || !strings.length) { if (TB.sig !== 'none') { TB.sig = 'none'; TB.h = null; TB.nodes = []; box.innerHTML = '<div class="rcmsg">Tab shows where each note is played on a violin, guitar or ukulele. Choose one of those instruments in the player menu.</div>'; } syncCtl(now, len); return; }
+  const bowed = fing === 'bowed', o = fallOrient(), vertical = o !== 'h', fps = view.fps, tick = recording ? Math.floor(performance.now() / 90) : 0;
+  const sig = [prof.k, events.length, events.length ? events[events.length - 1].start + events[events.length - 1].dur : 0, live ? 1 : 0, tick, Wc, H, fps | 0, o, recording ? 1 : 0, recSel, $('recColor').value, $('tol').value, useFlats ? 1 : 0].join();
+  if (sig !== TB.sig) {
+    TB.sig = sig; TB.all = all;
+    if (!all.length) { box.innerHTML = ''; TB.h = null; TB.nodes = []; }
+    else {
+      TB.places = all.map(e => tabPlace(e.midi, strings, bowed));
+      const rowName = r => nm(midiName(strings[strings.length - 1 - r]).replace(/-?\d+$/, '')), beats = Math.ceil(len + 2);
+      const fr = tabBuild({ pre: 'rc', W: Wc, ppb: fps, vertical, n: all.length, rows: strings.length, beatOf: i => all[i].start, dq: i => Math.max(0.05, all[i].dur / 1000), rowOf: i => TB.places[i] ? TB.places[i].row : -1,
+        label: i => TB.places[i].label, name: i => nm(all[i].note), rowName, beats, per: 100000, firstBar: 0, tag: `Played notes: ${all.length}` });
+      box.innerHTML = fr.svg + `<button type="button" class="rcflip" title="${vertical ? 'Flip to horizontal (notes slide in from the right)' : 'Flip to vertical (notes fall)'}" aria-label="Flip the tab direction">${vertical ? '⇅' : '⇄'}</button>`;
+      TB.vertical = vertical; TB.play = fr.play; TB.h = box.querySelector('#rcHw'); TB.nodes = [...box.querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []); TB.act = '';
+      TB.nodes.forEach((g, i) => { const e = all[i]; if (!e) return; const r = g.querySelector('rect'); if (r) r.style.fill = recColorOf(e); g.querySelectorAll('text').forEach(t => { t.style.fill = '#06131c'; }); g.classList.toggle('sel', i === recSel && !e.live); g.classList.toggle('live', !!e.live); });
+    }
+  }
+  if (TB.h) {
+    tabScroll(TB.h, TB.vertical, TB.play, now * fps);
+    const on = []; TB.all.forEach((e, i) => { if (e.start <= now && e.start + e.dur / 1000 >= now - 0.001) on.push(i); });
+    const a = on.join(); if (a !== TB.act) { TB.act = a; TB.nodes.forEach((g, i) => g && g.classList.toggle('cur', on.includes(i))); }
+  }
+  syncCtl(now, len);
+}
+$('rcTab').addEventListener('click', e => { if (e.target.closest && e.target.closest('.rcflip')) fallSetOrient(fallOrient() === 'h' ? 'v' : 'h'); });
+
 // ----- moving around the chart: drag, pinch, wheel, slider, buttons -----
 function zoomBy(f, cx) {
-  if (view.mode === 'fall') { view.fps = Math.max(25, Math.min(600, view.fps * f)); requestDraw(); return; }
+  if (isFl()) { view.fps = Math.max(25, Math.min(600, view.fps * f)); requestDraw(); return; }
   const Wc = cv.clientWidth, c = cx == null ? GUT + (Wc - GUT) / 2 : cx, t = view.vs + (c - GUT) / view.pps;
   view.pps = Math.max(4, Math.min(700, view.pps * f)); view.vs = t - (c - GUT) / view.pps; requestDraw();
 }
@@ -249,7 +292,7 @@ function bindSurface(el) {
   });
   el.addEventListener('pointermove', e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
-    const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, fl = view.mode === 'fall', hz = fallOrient() === 'h';
+    const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, fl = isFl(), hz = fallOrient() === 'h';
     if (ptrs.size === 2) {
       const o = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1], d0 = Math.abs(fl ? (hz ? p.x - o.x : p.y - o.y) : p.x - o.x), d1 = Math.abs(fl ? (hz ? x - o.x : y - o.y) : x - o.x);
       if (d0 > 20 && d1 > 20) zoomBy(d1 / d0, (x + o.x) / 2);
@@ -263,17 +306,17 @@ function bindSurface(el) {
   });
   const end = e => {
     const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); el.classList.remove('drag');
-    if (p && !p.moved && ptrs.size === 0 && e.type === 'pointerup' && performance.now() - p.t < 700) { if (view.mode === 'fall') { const i = p.hit ? +p.hit.dataset.i : -1; selectNote(i >= 0 && i < events.length ? i : -1, true); } else tapChart(p.x, p.y); }
+    if (p && !p.moved && ptrs.size === 0 && e.type === 'pointerup' && performance.now() - p.t < 700) { if (isFl()) { const i = p.hit ? +p.hit.dataset.i : -1; selectNote(i >= 0 && i < events.length ? i : -1, true); } else tapChart(p.x, p.y); }
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('wheel', e => {
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - el.getBoundingClientRect().left); }
-    else if (view.mode === 'fall') { if (recording) return; e.preventDefault(); if (pb.playing) pbStop(); pb.pos = Math.max(0, Math.min(recLen(), pb.pos - e.deltaY / view.fps)); recUi(); requestDraw(); }
+    else if (isFl()) { if (recording) return; e.preventDefault(); if (pb.playing) pbStop(); pb.pos = Math.max(0, Math.min(recLen(), pb.pos - e.deltaY / view.fps)); recUi(); requestDraw(); }
     else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) { e.preventDefault(); view.follow = false; view.vs += (e.deltaX || e.deltaY) / view.pps; requestDraw(); }
   }, { passive: false });
 }
-bindSurface(cv); bindSurface(fb);
-document.addEventListener('fall-orient', () => { FR.sig = ''; requestDraw(); });   // the piano roll was flipped (horizontal / vertical)
+bindSurface(cv); bindSurface(fb); bindSurface($('rcTab'));
+document.addEventListener('fall-orient', () => { FR.sig = ''; TB.sig = ''; requestDraw(); });   // the piano roll was flipped (horizontal / vertical)
 function tapChart(x, y) {
   if (y >= lay.rulerTop - 4) { if (hasRec() && !recording) { view.follow = false; pbSeek(view.vs + (x - GUT) / view.pps); } return; }
   let bi = -1, bd = 1e9;
@@ -301,9 +344,9 @@ $('rows').addEventListener('click', e => {
 });
 $('rvStart').onclick = () => { view.follow = false; view.vs = 0; if (hasRec() && !recording) pbSeek(0); else requestDraw(); };
 $('rvIn').onclick = () => zoomBy(1.5); $('rvOut').onclick = () => zoomBy(1 / 1.5);
-$('rvFit').onclick = () => { if (view.mode === 'fall') { view.spanF = 60; if (hasRec()) { const A = (fallOrient() === 'h' ? cv.clientWidth : cv.clientHeight) - 32; view.fps = Math.max(25, Math.min(600, A / Math.max(1, recLen()))); pbSeek(recLen() * 0.6); } return; } view.follow = false; view.vs = 0; view.pps = Math.max(4, (cv.clientWidth - GUT - 24) / Math.max(2, recLen())); requestDraw(); };
+$('rvFit').onclick = () => { if (isFl()) { view.spanF = 60; if (hasRec()) { const A = (fallOrient() === 'h' ? cv.clientWidth : cv.clientHeight) - 32; view.fps = Math.max(25, Math.min(600, A / Math.max(1, recLen()))); pbSeek(recLen() * 0.6); } return; } view.follow = false; view.vs = 0; view.pps = Math.max(4, (cv.clientWidth - GUT - 24) / Math.max(2, recLen())); requestDraw(); };
 $('rvLive').onclick = () => { view.follow = !view.follow; requestDraw(); };
-$('rvPos').oninput = () => { if (view.mode === 'fall') { if (!recording) pbSeek(+$('rvPos').value / 1000 * recLen()); return; } const Wc = cv.clientWidth, vsMax = Math.max(0, recLen() - (Wc - GUT) / view.pps * 0.2); view.follow = false; view.vs = +$('rvPos').value / 1000 * vsMax; requestDraw(); };
+$('rvPos').oninput = () => { if (isFl()) { if (!recording) pbSeek(+$('rvPos').value / 1000 * recLen()); return; } const Wc = cv.clientWidth, vsMax = Math.max(0, recLen() - (Wc - GUT) / view.pps * 0.2); view.follow = false; view.vs = +$('rvPos').value / 1000 * vsMax; requestDraw(); };
 window.addEventListener('resize', requestDraw);
 const MODE_DESC = {
   auto: ['Listens to the room and the music, then picks the best mode by itself.', 'Switches live between Fast, Standard, Noisy room and Soft as the sound changes.'],
@@ -320,14 +363,14 @@ function modeDesc() {
 }
 $('recMode').addEventListener('change', modeDesc); $('fmin').addEventListener('input', modeDesc); $('fmin').addEventListener('change', modeDesc); modeDesc();
 function setView(m) {
-  view.mode = m; $('tab-rec').dataset.view = m; cv.classList.toggle('fall', m === 'fall'); fb.hidden = m !== 'fall';
-  for (const [id, k] of [['vwSheet', 'sheet'], ['vwFall', 'fall']]) { $(id).classList.toggle('on', m === k); $(id).setAttribute('aria-pressed', m === k); }
+  view.mode = m; $('tab-rec').dataset.view = m; cv.classList.toggle('fall', m === 'fall' || m === 'tab'); fb.hidden = m !== 'fall'; $('rcTab').hidden = m !== 'tab';
+  for (const [id, k] of [['vwSheet', 'sheet'], ['vwFall', 'fall'], ['vwTab', 'tab']]) { $(id).classList.toggle('on', m === k); $(id).setAttribute('aria-pressed', m === k); }
   if (recSel < 0) $('noteInfo').textContent = infoHint();
   try { localStorage.setItem('tuner-recview', m); } catch {}
   requestDraw();
 }
-$('vwSheet').onclick = () => setView('sheet'); $('vwFall').onclick = () => setView('fall');
-try { if (localStorage.getItem('tuner-recview') === 'fall') setView('fall'); else $('noteInfo').textContent = infoHint(); } catch { $('noteInfo').textContent = infoHint(); }
+$('vwSheet').onclick = () => setView('sheet'); $('vwFall').onclick = () => setView('fall'); $('vwTab').onclick = () => setView('tab');
+try { if (['fall', 'tab'].includes(localStorage.getItem('tuner-recview'))) setView(localStorage.getItem('tuner-recview')); else $('noteInfo').textContent = infoHint(); } catch { $('noteInfo').textContent = infoHint(); }
 ['recColor', 'recBpm'].forEach(id => $(id).addEventListener('input', () => { renderLegend(); requestDraw(); }));
 $('tol').addEventListener('input', () => { renderLegend(); updateStats(); requestDraw(); });
 const RP_KEY = 'tuner-recprefs-v2', RP_IDS = ['recMode', 'recColor', 'recBpm'];   // only these three options are remembered, never any recording

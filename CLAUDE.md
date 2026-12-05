@@ -40,6 +40,8 @@ Each benchmark runs the real code and compares with a saved baseline in `tests/b
 | `node tests/attempt-detector.js` | `AttemptDetector`: a repeated note without a pause is found only when a repeat is expected and only by a deep, quick dip in level (never by vibrato or a swell); the capture helpers (`holdClarity`, `heldRatio`, `heardShare`); the listening share in the result; the piece coach keys notes by place | Any change to `AttemptDetector` or the helpers in `scoring.js` |
 | `node tests/audio-score.js` | Recording to written line (`js/core/audio-score.js`: tempo, eighth grid, note values) on a known melody played with human timing, drift, shortened notes and blips; tapped tempo; rubato is the weak case | Any change to `audio-score.js` |
 | `node tests/melody-mix.js` | One tune out of a band: violin melody over chords, bass and a second violin through the real Basic Pitch model, then `melodyLine` (`js/core/detailed.js`); `METHOD=extractMelody` compares the older picker. About 3 min, needs `tools/node_modules` | Any change to `melodyLine` / `extractMelody` |
+| `node tests/rec-tab.js` | Free record's Tab view: where a recorded note sits on the violin, guitar and ukulele strings (`tabPlace` in `chart.js`) and the shared `tabBuild` output | Any change to the Tab view or `tabBuild` |
+| `node tests/rec-save.js` | Free record to Google Drive: the WAV writer (`js/core/wav.js`) and `driveSaveRecording` into the `Recordings` folder, with Drive faked; the recording to MusicXML step | Any change to `wav.js`, `driveSaveRecording` or `recSaveDrive` |
 | `node tests/trainer.js` | Scale Trainer rule (`js/core/trainer.js`): slow start, speed up after two clean passes (85%), down after two weak (under 55%), goal, never past the limits | Any change to `trainer.js` |
 | `node tests/scale-xml.js` | A scale written as MusicXML (`js/core/scale-xml.js`) for the engraved staff | Any change to `scale-xml.js` |
 | `node tests/library.js` | Library model: packs to category tree, search, generated scales, transposition and range, bar grid | Any change to `library.js` |
@@ -162,7 +164,7 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 
 - `TODO.md` is the running list of pending work. When something is deferred ("later", "add to the to-do list"), a follow-up is spotted, or an item is finished, update it in the same change.
 
-- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v188`) so installed copies update.
+- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v189`) so installed copies update.
 - Netlify is no longer used. GitHub Pages is the only host.
 
 ## Audit reports (token-efficient)
@@ -171,3 +173,8 @@ The rules are in `docs/audits/AUDIT_PROTOCOL.md`; the current report is `docs/au
 
 - **"give me full report" (Smart Delta Mode):** follow `docs/audits/AUDIT_PROTOCOL.md` in **Delta Mode**. Read ONLY `docs/audits/LATEST_AUDIT.md` and the files changed since the commit hash recorded in it (`git diff --name-only <hash>..HEAD`). Update `docs/audits/LATEST_AUDIT.md` and print a compact summary in chat.
 - **"give me deep report" (Full Scan Mode):** follow `docs/audits/AUDIT_PROTOCOL.md` in **Deep Mode**. Re-read all the core engine files from scratch and ignore the earlier audit's assumptions. Overwrite `docs/audits/LATEST_AUDIT.md` and print it in chat.
+
+## Free record: Tab view and saving
+
+- Free record has three views: Sheet, Falling and **Tab** (`drawTab` in `js/app/chart.js`, box `#rcTab`). The Tab uses the shared `tabBuild` (one second is one beat), places notes with `fingerHint` / `visPlace` (`tabPlace`), and follows the roll's direction preference (`fallOrient`, flipped by its own button). It needs a violin, guitar or ukulele; other instruments see a message.
+- **Save to Google Drive** (`recSaveDrive` in `recorder.js`, `driveSaveRecording` in `drive.js`) files `Tuner & Scale Trainer / Recordings / <date> <instrument> recording.<ext>`: MusicXML (through `audioToScore`, only with 4 or more notes), MIDI, and the WAV if ticked. Separate from the Pieces folder; the Recordings are not listed in the app yet.
