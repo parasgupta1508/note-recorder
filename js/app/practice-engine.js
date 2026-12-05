@@ -39,7 +39,7 @@ function droneRetune() { if (typeof DRONE !== 'undefined' && DRONE.on) droneSet(
 function resetPractice() {
   finalizeHold(); clearTimeout(sc.countTimer); clearTimeout(sc.runTimer); clearTimeout(sc.trainTimer); sc.runPass = 0; sc.pass = 1; sc.passes = []; clearResult();
   const p = planNow(); sc.plan = p; sc.tl = p.tl; sc.seq = p.tl.map(n => n.midi); sc.bpm = p.bpm; sc.label = null;
-  sc.pos = 0; sc.grades = []; sc.attempts = []; sc.wrong = 0; sc.running = false; sc.slots = []; sc.slotAt = {}; sc.clock = null; sc.waitFrames = []; sc.waitOk = 0; sc.devHist = [];
+  sc.pos = 0; sc.grades = []; sc.attempts = []; sc.wrong = 0; sc.running = false; sc.slots = []; sc.slotAt = {}; sc.live = {}; sc.clock = null; sc.waitFrames = []; sc.waitOk = 0; sc.devHist = [];
   liveBuf = []; liveC = []; silentFrames = 99; det.cur = null; det.lastMidi = null;
   $('scStart').textContent = 'Start practice'; $('scSum').innerHTML = ''; setMsg('');
 }
@@ -150,7 +150,7 @@ function onAttempt(a) {
     const skipped = [];
     for (let i = sc.pos; i < k; i++) { markSkip(i, a.t); skipped.push(tl[i].noteName); }
     const g = gradeCents(a.cents - sh, T), e = terr(k);
-    sc.attempts.push({ ...rec, index: k + 1, expected: tl[k].noteName, direction: tl[k].direction, grade: g, timing_ms: e }); sc.grades[k] = g;
+    sc.attempts.push({ ...rec, index: k + 1, expected: tl[k].noteName, direction: tl[k].direction, grade: g, timing_ms: e }); sc.grades[k] = g; (sc.live = sc.live || {})[sc.pass + ':' + k] = { c: a.cents, e };   // for the ghost heads
     finalizeHold(); hold = newHold(a, T, k, e);   // scored when the note ends
     sc.pos = k + 1; liveBuf = []; liveC = []; silentFrames = 99; neutralLive();
     const fb = `${tl[k].noteName} ${scCents(a.cents - sh)} — ${g}` + (e != null && Math.abs(e) > 120 ? ` · ${e > 0 ? 'late' : 'early'} ${Math.abs(e)} ms` : '') + (skipped.length ? ` · skipped ${skipped.join(', ')}` : '');

@@ -62,7 +62,6 @@ function runsReplaceFor(player, runs) { runsDeleteFor(player); if (typeof driveR
 // ---- a run is finished: evaluate, save, show
 // endPass() queues the run. The last note is still being held at that moment, so the run is evaluated once that note has been scored (finalizeHold), or after a moment.
 function queueRun() {
-  sc.ghost = { key: ghostKey(), g: sc.grades.slice() };   // the ghost notes: how this pass was played, shown over the next one
   sc.runPass = sc.pass; clearTimeout(sc.runTimer);
   if (!hold) flushRun(); else sc.runTimer = setTimeout(() => { finalizeHold(); flushRun(); }, 1500);
 }

@@ -20,7 +20,8 @@
 .staffbox .nh.ok .head{fill:var(--ok)} .staffbox .nh.ok .stem{stroke:var(--ok)}
 .staffbox .nh.close .head{fill:var(--warn)} .staffbox .nh.close .stem{stroke:var(--warn)}
 .staffbox .nh.bad .head{fill:var(--bad)} .staffbox .nh.bad .stem{stroke:var(--bad)}
-.staffbox .nh.gok .head{stroke:var(--ok);stroke-width:3;stroke-opacity:.55} .staffbox .nh.gclose .head{stroke:var(--warn);stroke-width:3;stroke-opacity:.55} .staffbox .nh.gbad .head{stroke:var(--bad);stroke-width:3;stroke-opacity:.55} .staffbox .nh.gpend .head{stroke:var(--muted,#888);stroke-width:3;stroke-opacity:.4}   /* ghost notes: the last pass */
+.staffbox .gh{stroke:#fff;stroke-width:1.4;opacity:.92;pointer-events:none} .staffbox .gh.ok{fill:var(--ok)} .staffbox .gh.close{fill:var(--warn)} .staffbox .gh.bad{fill:var(--bad)}
+#scStaff[data-gh] .nh.ok .head,#scStaff[data-gh] .nh.close .head,#scStaff[data-gh] .nh.bad .head{fill:var(--sv-note)} #scStaff[data-gh] .nh.ok .stem,#scStaff[data-gh] .nh.close .stem,#scStaff[data-gh] .nh.bad .stem{stroke:var(--sv-note)}   /* ghost notes: the written note stays neutral, the ghost head carries the grade */
 .staffbox .nh.cur.pend .head{fill:#fff} .staffbox .nh.cur.pend .stem{stroke:#fff} .staffbox .nh.cur .head{stroke:#fff;stroke-width:1.6} .staffbox .nh.cur .halo{opacity:.45}
 .staffbox .cur{stroke:var(--sv-cy);stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--sv-cy))}
 .neckbox{min-height:20px}
