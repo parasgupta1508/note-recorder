@@ -39,11 +39,22 @@ function svPlan() {
 const svNoteName = i => svSharp(sc.tl[i].noteName);
 
 // ================= Staff =================
+// The staff fills the display: one row is only about 175 px tall, so it is drawn bigger (a uniform zoom) until it meets the frame's height or its width.
+// It is laid out for the narrower width W / f first, so the notes keep their spacing and nothing needs to scroll.
 function svBuildStaff(W) {
+  const vis = $('scVis'), box = $('scStaff'), room = vis && vis.clientHeight > 200 ? vis.clientHeight - 28 : 0;
+  SV.f = 1; svBuildStaff0(W);
+  if (room && !document.querySelector('#tab-scale .player.fs, #scPlayer:fullscreen')) {
+    const n = sc.plan.tl.length, left = 62 + 14 * (visKeySig(sc.plan.pc, sc.plan.type, prefersFlats(sc.plan.pc, sc.plan.type, useFlats ? true : null)).n), minW = left + n * SV_SP + 14;
+    const f = Math.max(1, Math.min(2.4, room / (SV.sh || 175), W / minW));
+    if (f > 1.06) { SV.f = f; svBuildStaff0(Math.floor(W / f)); const st = box.querySelector('.stin'); if (st) st.style.zoom = f; }
+  }
+}
+function svBuildStaff0(W) {
   const p = sc.plan, tl = p.tl, inst = p.inst, strings = stringsOf(inst), flats = prefersFlats(p.pc, p.type, useFlats ? true : null);
   const sig = visKeySig(p.pc, p.type, flats), left = 62 + 14 * sig.n, n = tl.length;
   // one row, never squeezed: at least 54px per note (wider when the screen has room, so nothing is left empty); a longer scale scrolls sideways and the cursor keeps itself centred
-  const zm = plZoom(), sp = Math.min(84 * zm, Math.max(SV_SP * zm, (W - left - 14) / n)), full = left + n * sp + 14, SW = Math.max(W, Math.ceil(full)); SV.sw = SW;
+  const zm = SV.f > 1 ? 1 : plZoom(), sp = Math.min(84 * zm, Math.max(SV_SP * zm, (W - left - 14) / n)), full = left + n * sp + 14, SW = Math.max(W, Math.ceil(full)); SV.sw = SW;
   const rows = visLayout(tl, { perRow: n, beatsPerBar: sigBeats(), octaveShift: inst === 'guitar' ? 1 : 0, sig, left, spacing: sp, noShift: true });
   const hints = SV.hints, slurs = visSlurs(tl), glyph = typeof clefGlyphs === 'function' && clefGlyphs();
   let y = 6, out = '', pre = '';   // pre: clef, key and time signature, drawn in their own layer that stays put while the notes scroll
@@ -100,7 +111,7 @@ function svBuildStaff(W) {
     y = end + 6;
   });
   out = `<rect id="svBand" class="bandhl" x="-18" width="36" y="0" height="0" rx="4" style="display:none"/>` + out + `<line id="svCur" class="cur" x1="0" x2="0" y1="0" y2="0" style="display:none"/>`;
-  $('scStaff').innerHTML = `<div class="stin" style="width:${SW}px"><svg class="stk" style="width:${left}px;height:${y}px" viewBox="0 0 ${left} ${y}" aria-hidden="true"><rect class="stbg" width="${left}" height="${y}"/>${pre}</svg><svg class="stm" viewBox="0 0 ${SW} ${y}" style="width:${SW}px;height:${y}px;margin-top:-${y}px" role="img" aria-label="Scale notation: ${tl.length} notes">${out}</svg></div>`;
+  SV.sh = y; $('scStaff').innerHTML = `<div class="stin" style="width:${SW}px"><svg class="stk" style="width:${left}px;height:${y}px" viewBox="0 0 ${left} ${y}" aria-hidden="true"><rect class="stbg" width="${left}" height="${y}"/>${pre}</svg><svg class="stm" viewBox="0 0 ${SW} ${y}" style="width:${SW}px;height:${y}px;margin-top:-${y}px" role="img" aria-label="Scale notation: ${tl.length} notes">${out}</svg></div>`;
   SV.nodes = [...$('scStaff').querySelectorAll('g.nh')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
   SV.curEl = $('svCur'); SV.bandEl = $('svBand'); SV.curRow = -1;
 }
@@ -280,7 +291,7 @@ function svRender() {
   { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll'; $('scNeck').style.zoom = plZoom(); $('scNeck').style.setProperty('--z', plZoom());
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.type, p.pos, p.bow, sigBeats(), W, useFlats, plZoom()].join('|');
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
-  if (v === 'staff' && !eng && SV.staffKey !== base) { SV.staffKey = base; svBuildStaff(W); }
+  if (v === 'staff' && !eng && SV.staffKey !== base + '|' + $('scVis').clientHeight) { SV.staffKey = base + '|' + $('scVis').clientHeight; svBuildStaff(W); }
   const nk = base + '|' + v + '|' + $('scShow').value + '|' + ($('scNeck').clientHeight || 0); if ((v === 'board' || (v === 'staff' && SV.showNeck)) && SV.neckKey !== nk) { SV.neckKey = nk; svBuildNeck(W, v === 'board'); }
   const hk = base + '|' + ($('scRoll').clientHeight || 0) + '|' + v + '|' + sc.bpm + '|' + fallOrient() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
   if (eng) pgRender('sc', W, pgScaleSource());

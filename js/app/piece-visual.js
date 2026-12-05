@@ -56,10 +56,20 @@ function pwGhostStaff(g, y0, c, k) {
 }
 
 // ================= Staff =================
+// Same as the Scale drills: a short piece is drawn bigger (a uniform zoom) to fill the frame; a long one keeps its size and scrolls.
 function pwBuildStaff(W) {
+  const vis = $('pzVis'), box = $('pzStaff'), room = vis && vis.clientHeight > 200 ? vis.clientHeight - 28 : 0;
+  PW.f = 1; pwBuildStaff0(W);
+  if (room && !document.querySelector('#pzPlayer.fs, #pzPlayer:fullscreen')) {
+    const gh = ppGhosts(), nAll = Math.max(PE.plan.tl.length, ...gh.map(g => g.tl.length)), sg = visKeySig(PE.plan.pc, 'major', PE.plan.flats), minW = 62 + 14 * sg.n + nAll * PW_SP + 14;
+    const f = Math.max(1, Math.min(2.4, room / (PW.sh || 175), W / minW));
+    if (f > 1.06) { PW.f = f; pwBuildStaff0(Math.floor(W / f)); const st = box.querySelector('.stin'); if (st) st.style.zoom = f; }
+  }
+}
+function pwBuildStaff0(W) {
   const p = PE.plan, tl = p.tl, inst = p.inst, strings = pwStrings(inst), sig = visKeySig(p.pc, 'major', p.flats), left = 62 + 14 * sig.n, n = tl.length;
   // one row, never squeezed: at least 54px per note (wider when the screen has room); a longer piece scrolls sideways and the cursor keeps itself centred
-  const gh = ppGhosts(), nAll = Math.max(n, ...gh.map(g => g.tl.length)), zm = plZoom(), sp = Math.min(84 * zm, Math.max(PW_SP * zm, (W - left - 14) / nAll)), full = left + nAll * sp + 14, SW = Math.max(W, Math.ceil(full)); PW.sw = SW;
+  const gh = ppGhosts(), nAll = Math.max(n, ...gh.map(g => g.tl.length)), zm = PW.f > 1 ? 1 : plZoom(), sp = Math.min(84 * zm, Math.max(PW_SP * zm, (W - left - 14) / nAll)), full = left + nAll * sp + 14, SW = Math.max(W, Math.ceil(full)); PW.sw = SW;
   const rows = pwLayout(tl, { left, spacing: sp, sig, octaveShift: inst === 'guitar' ? 1 : 0 });
   const hints = PW.hints, glyph = typeof clefGlyphs === 'function' && clefGlyphs();
   let y = 6, out = '', pre = '';   // pre: clef, key and time signature, drawn in their own layer that stays put while the notes scroll
@@ -114,7 +124,7 @@ function pwBuildStaff(W) {
   });
   gh.forEach((g, k) => { const r = pwGhostStaff(g, y, { left, sp, sig, SW, glyph }, k); out += r.out; pre += r.pre; y = r.y; });   // the other ticked parts, under it
   out = `<rect id="pwBand" class="bandhl" x="-18" width="36" y="0" height="0" rx="4" style="display:none"/>` + out + `<line id="pwCur" class="cur" x1="0" x2="0" y1="0" y2="0" style="display:none"/>`;
-  $('pzStaff').innerHTML = `<div class="stin" style="width:${SW}px"><svg class="stk" style="width:${left}px;height:${y}px" viewBox="0 0 ${left} ${y}" aria-hidden="true"><rect class="stbg" width="${left}" height="${y}"/>${pre}</svg><svg class="stm" viewBox="0 0 ${SW} ${y}" style="width:${SW}px;height:${y}px;margin-top:-${y}px" role="img" aria-label="Piece notation: ${tl.length} notes">${out}</svg></div>`;
+  PW.sh = y; $('pzStaff').innerHTML = `<div class="stin" style="width:${SW}px"><svg class="stk" style="width:${left}px;height:${y}px" viewBox="0 0 ${left} ${y}" aria-hidden="true"><rect class="stbg" width="${left}" height="${y}"/>${pre}</svg><svg class="stm" viewBox="0 0 ${SW} ${y}" style="width:${SW}px;height:${y}px;margin-top:-${y}px" role="img" aria-label="Piece notation: ${tl.length} notes">${out}</svg></div>`;
   PW.nodes = [...$('pzStaff').querySelectorAll('g.nh')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
   PW.curEl = $('pwCur'); PW.bandEl = $('pwBand'); PW.curRow = -1;
 }
@@ -289,7 +299,7 @@ function pwRender() {
   { const nb = $('pzNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!PW.showNeck); nb.setAttribute('aria-pressed', PW.showNeck ? 'true' : 'false'); } $('pzRoll').hidden = v !== 'roll'; $('pzNeck').style.zoom = plZoom(); $('pzNeck').style.setProperty('--z', plZoom());
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.pos, p.bow, p.timeSig.join('/'), W, p.key, plZoom(), ppGhosts().map(g => g.j + ':' + g.tl.length + ':' + g.tl[0].midi).join()].join('|');
   if (base !== PW.key) { PW.key = base; pwPlan(); PW.staffKey = PW.neckKey = PW.hwKey = ''; }
-  if (v === 'staff' && !eng && PW.staffKey !== base) { PW.staffKey = base; pwBuildStaff(W); }
+  if (v === 'staff' && !eng && PW.staffKey !== base + '|' + $('pzVis').clientHeight) { PW.staffKey = base + '|' + $('pzVis').clientHeight; pwBuildStaff(W); }
   if (eng) pgRender('pz', W, pgPieceSource());
   const nk = base + '|' + v + '|' + $('pzShow').value + '|' + ($('pzNeck').clientHeight || 0); if ((v === 'board' || (v === 'staff' && PW.showNeck)) && PW.neckKey !== nk) { PW.neckKey = nk; pwBuildNeck(W, v === 'board'); }
   const hk = base + '|' + ($('pzRoll').clientHeight || 0) + '|' + v + '|' + PE.bpm + '|' + fallOrient() + '|' + plZoom() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
