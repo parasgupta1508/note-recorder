@@ -200,3 +200,33 @@ function histCalendar(runs, weeks = 12, now = Date.now()) {
   for (let i = 0; i < weeks * 7; i++) { const d = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() - back + i), k = d.getTime(); cells.push({ t: k + 12 * 3600000, n: cnt.get(k) || 0, future: k > todayK }); }
   return { cells, days: cells.filter(c => c.n).length };
 }
+
+// ---- tempo and setup changes (pure) ----
+const HIST_CLEAN = 85;   // a run this good counts as "clean" at its tempo (the Scale Trainer's own threshold)
+// Per scale (root, type, span) of one instrument's runs: the fastest tempo played clean, the latest tempo, and the points of the climb.
+function histTempo(runs) {
+  const by = new Map();
+  for (const r of runs.slice().sort((a, b) => a.t - b.t)) { if (r.mode === 'wait' || !r.bpm) continue; const k = histScaleKey(r); (by.get(k) || by.set(k, []).get(k)).push(r); }
+  const out = new Map();
+  for (const [k, rs] of by) {
+    const clean = rs.filter(r => r.total >= HIST_CLEAN);
+    out.set(k, { bestClean: clean.length ? Math.max(...clean.map(r => r.bpm)) : null, latest: rs[rs.length - 1].bpm, fastest: Math.max(...rs.map(r => r.bpm)) });
+  }
+  return out;
+}
+// The tempo line for the chart: after each run, the fastest BPM reached so far in runs that scored at least `min`. Runs before the first such run are left out.
+function histTempoClimb(runs, min = 80) {
+  let top = 0; const out = [];
+  for (const r of runs.slice().sort((a, b) => a.t - b.t)) { if (r.mode === 'wait' || !r.bpm) continue; if (r.total >= min && r.bpm > top) top = r.bpm; if (top) out.push({ t: r.t, y: top, run: r }); }
+  return out;
+}
+// Which runs changed the setup since the run before them (same instrument and scale): 'bowing' or 'position'. Returns a Map from run to labels.
+function histSetupChanges(runs) {
+  const last = new Map(), out = new Map();
+  for (const r of runs.slice().sort((a, b) => a.t - b.t)) {
+    const k = r.inst + '|' + histScaleKey(r), p = last.get(k);
+    if (p) { const c = []; if ((p.bow || '') !== (r.bow || '')) c.push('bowing'); if ((p.pos || '') !== (r.pos || '')) c.push('position'); if (c.length) out.set(r, c); }
+    last.set(k, r);
+  }
+  return out;
+}

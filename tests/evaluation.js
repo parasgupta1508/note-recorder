@@ -270,4 +270,15 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   const cal = lib.histCalendar(runs, 4, now);
   ok(cal.cells.length === 28 && cal.days === 4 && cal.cells.filter(c => c.n).length === 4, 'histCalendar: 4 weeks of cells, one per practice day');
 }
+// ---- tempo and setup changes
+{
+  const mk = (i, bpm, total, e = {}) => Object.assign({ t: 1000 + i * 1000, inst: 'violin', type: 'major', root: 7, span: 1, label: 'G major · 1 oct', bpm, mode: 'tempo', bow: 'separate', pos: '1', total, notes: [] }, e);
+  const runs = [mk(0, 60, 70), mk(1, 60, 86), mk(2, 70, 82), mk(3, 80, 60), mk(4, 80, 88, { bow: 'slur4' }), mk(5, 90, 70, { mode: 'wait', bow: 'slur4' })];
+  const tp = lib.histTempo(runs).get('7:major:1');
+  ok(tp.bestClean === 80 && tp.latest === 80 && tp.fastest === 80, 'histTempo: fastest clean tempo (85+), wait runs left out');
+  ok(lib.histTempoClimb(runs, 80).map(p => p.y).join() === '60,70,70,80', 'histTempoClimb: starts at the first good run and only climbs');
+  const ch = lib.histSetupChanges(runs);
+  ok(ch.size === 1 && ch.get(runs[4]).join() === 'bowing', 'histSetupChanges: a new bowing is marked on the run that changed it');
+  ok(lib.histSetupChanges([mk(0, 60, 70), mk(1, 60, 70, { root: 2, bow: 'slur4' })]).size === 0, 'histSetupChanges: a different scale is not a change');
+}
 console.log(fail ? `${fail} FAILED` : 'all evaluation tests passed'); process.exit(fail ? 1 : 0);

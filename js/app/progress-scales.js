@@ -5,9 +5,9 @@
 
 const instLabel = k => (PRACTICE_INSTRUMENTS.find(x => x[0] === k) || [k, k])[1];
 const scaleShort = r => (r.label || '').split(' · ').slice(0, 2).join(' · ');
-const RH = { inst: null, scale: 'all', range: 30, measure: 'total', note: null };
+const RH = { inst: null, scale: 'all', range: 30, measure: 'total', note: null, noteInst: null };
 const RH_RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']];
-const RH_MEASURES = [['total', 'Score'], ['pitch', 'Pitch'], ['fluency', 'Fluency'], ['tone', 'Tone']];
+const RH_MEASURES = [['total', 'Score'], ['pitch', 'Pitch'], ['fluency', 'Fluency'], ['tone', 'Tone'], ['tempo', 'Tempo']];
 const pgName = n => String(n).replace('#', '♯');
 const pgSigned = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(0)}¢`;
 const pgDelta = d => d == null ? '' : d === 0 ? '<span class="dl same">no change</span>' : `<span class="dl ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲ +' : '▼ −'}${Math.abs(d)}</span>`;
@@ -37,13 +37,15 @@ function smoothChart(pts, o = {}) {
   const W = Math.max(300, Math.min(2400, ($('anBody').clientWidth || 340) - 36)), H = W < 480 ? 230 : 300, L = 38, R = 14, T = 14, B = 28, cents = o.kind === 'cents';
   const ys = pts.map(p => p.y); let lo, hi;
   if (cents) { const r = Math.max(20, Math.ceil(Math.max(...ys.map(Math.abs)) / 10) * 10 + 5); lo = -r; hi = r; }
+  else if (o.kind === 'bpm') { lo = Math.max(0, Math.floor((Math.min(...ys, o.goal || 1e9) - 10) / 10) * 10); hi = Math.ceil((Math.max(...ys, o.goal || 0) + 10) / 10) * 10; }
   else { lo = Math.max(0, Math.min(70, Math.floor((Math.min(...ys) - 8) / 10) * 10)); hi = Math.min(100, Math.max(lo + 30, Math.ceil((Math.max(...ys) + 6) / 10) * 10)); }
   const X = i => pts.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   let g = '';
-  const step = cents ? (hi - lo > 80 ? 20 : 10) : (hi - lo > 60 ? 20 : 10);
+  const step = o.kind === 'bpm' ? Math.max(10, Math.ceil((hi - lo) / 5 / 10) * 10) : cents ? (hi - lo > 80 ? 20 : 10) : (hi - lo > 60 ? 20 : 10);
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line class="pg-grid${cents && v === 0 ? ' zero' : ''}" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="pg-ax" x="${L - 7}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`;
   if (cents) g = `<rect class="pg-zone" x="${L}" width="${W - L - R}" y="${Y(10).toFixed(1)}" height="${(Y(-10) - Y(10)).toFixed(1)}" rx="4"/>` + g;
   else if (o.bands) for (const [v, name] of [[87, 'Distinction'], [75, 'Merit'], [60, 'Pass']].filter(b => b[0] > lo && b[0] < hi)) g += `<line class="pg-band" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="pg-bt" x="${W - R - 4}" y="${(Y(v) - 4).toFixed(1)}" text-anchor="end">${name}</text>`;
+  if (o.goal && o.goal > lo && o.goal < hi) g += `<line class="pg-goal" x1="${L}" x2="${W - R}" y1="${Y(o.goal).toFixed(1)}" y2="${Y(o.goal).toFixed(1)}"/><text class="pg-gt" x="${W - R - 4}" y="${(Y(o.goal) - 5).toFixed(1)}" text-anchor="end">Goal ${o.goal} BPM</text>`;
   // date labels where the day changes, at most six
   const marks = []; pts.forEach((p, i) => { if (i === 0 || dateOf(p.t) !== dateOf(pts[i - 1].t)) marks.push(i); });
   const every = Math.ceil(marks.length / (W < 480 ? 4 : 7));
@@ -55,7 +57,7 @@ function smoothChart(pts, o = {}) {
   else if (pts.length === 2) g += `<path class="pg-line" d="${pgCurve(P)}"/>`;
   pts.forEach((p, i) => {
     const x = X(i), y = Y(p.y), left = x > W * 0.6, tw = Math.min(250, 8 * p.tip.length * 0.62 + 18), tx = left ? x - tw - 8 : x + 8, ty = Math.max(T, Math.min(H - B - 30, y - 34));
-    g += `<g class="pg-hit"><rect class="pg-strip" x="${(x - Math.max(6, (W - L - R) / pts.length / 2)).toFixed(1)}" y="${T}" width="${Math.max(12, (W - L - R) / pts.length).toFixed(1)}" height="${H - T - B}"/>
+    g += `<g class="pg-hit">${p.mark ? `<line class="pg-mark" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T}" y2="${H - B}"/><path class="pg-mk" d="M${(x - 6).toFixed(1)},${H - B} L${(x + 6).toFixed(1)},${H - B} L${x.toFixed(1)},${H - B - 11} Z"/>` : ''}<rect class="pg-strip" x="${(x - Math.max(6, (W - L - R) / pts.length / 2)).toFixed(1)}" y="${T}" width="${Math.max(12, (W - L - R) / pts.length).toFixed(1)}" height="${H - T - B}"/>
       <line class="pg-guide" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T}" y2="${H - B}"/><circle class="pg-dot ${p.cls || ''}${p.big ? ' big' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${p.big ? 6 : 4}"/>
       <g class="pg-tip"><rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(0)}" height="26" rx="7"/><text x="${(tx + 9).toFixed(1)}" y="${(ty + 17).toFixed(1)}">${esc(p.tip)}</text></g></g>`;
   });
@@ -66,14 +68,20 @@ const runsChart = (runs, best) => smoothChart(runs.slice(-60).map(r => ({ t: r.t
 
 const pgChips = (id, items, cur) => `<div class="pg-chips" id="${id}" role="group">${items.map(([v, l]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
 
-function pgNoteCell(s, sel) {
+function pgNoteCell(s, sel, inst) {
   const lvl = s.played === 0 ? 'none' : s.abs <= 8 && s.missed / s.tries < 0.25 ? 'ok' : s.abs <= 15 && s.missed / s.tries < 0.25 ? 'warn' : 'bad';
   const lean = s.played === 0 ? 'not heard' : Math.abs(s.bias) < 5 ? 'centred' : `${pgSigned(s.bias)} ${s.bias > 0 ? 'sharp' : 'flat'}`;
-  return `<button type="button" class="pn ${lvl}${sel ? ' sel' : ''}" data-m="${s.m}" aria-pressed="${sel}" title="${pgName(s.name)}: tap to see how it moved from run to run">
+  return `<button type="button" class="pn ${lvl}${sel ? ' sel' : ''}" data-m="${s.m}" data-i="${esc(inst)}" aria-pressed="${sel}" title="${pgName(s.name)}: tap to see how it moved from run to run">
     <b>${esc(pgName(s.name))}</b><span class="pn-l">${lean}</span><i class="pn-bar"><u style="width:${s.inTune == null ? 0 : Math.round(s.inTune * 100)}%"></u></i>
     <small>${s.inTune == null ? '' : Math.round(s.inTune * 100) + '% in tune · '}${s.tries}×${s.missed ? ` · missed ${s.missed}` : ''}</small></button>`;
 }
 
+// "clean at 70 BPM of 100" with a bar toward the Trainer's goal tempo.
+function pgTempoBar(t, goal) {
+  if (!t) return '';
+  const v = t.bestClean, pct = goal && v ? Math.min(100, Math.round(v / goal * 100)) : 0;
+  return `<small class="pg-bpm">${v ? `clean at ${v} BPM${goal ? ` of ${goal}` : ''}` : `not clean yet · ${t.latest} BPM`}${goal ? `<i><u style="width:${pct}%"></u></i>` : ''}</small>`;
+}
 function renderRunHistory() {
   const body = $('anBody'), mine = runsOf(profile);
   if (!mine.length) { body.innerHTML = `<div class="card2"><h3>${esc(profile || 'Scale progress')}</h3><p class="mut pg-empty">No scored runs yet. Finish a scale in Scale drills (one pass up and down) and it is scored out of 100 and saved here, with every note.</p></div>`; return; }
@@ -82,7 +90,9 @@ function renderRunHistory() {
   const ofInst = RH.inst === 'all' ? mine : mine.filter(r => r.inst === RH.inst), scales = histScaleStats(ofInst);
   if (RH.scale !== 'all' && !scales.some(s => s.key === RH.scale)) RH.scale = 'all';
   const ofScale = RH.scale === 'all' ? ofInst : ofInst.filter(r => histScaleKey(r) === RH.scale), runs = histInRange(ofScale, RH.range);
-  const nstat = histNoteStats(runs), sel = RH.note != null ? nstat.find(s => s.m === RH.note) : null; if (RH.note != null && !sel) RH.note = null;
+  const setupCh = histSetupChanges(mine);   // every run of the player, so the run before is always known
+  const runInsts = [...new Set(runs.map(r => r.inst))], noteSets = runInsts.map(i => ({ inst: i, stats: histNoteStats(runs.filter(r => r.inst === i)) }));
+  const sel = RH.note != null ? ((noteSets.find(n => n.inst === RH.noteInst) || { stats: [] }).stats.find(s => s.m === RH.note) || null) : null; if (RH.note != null && !sel) RH.note = null;
   const ctxt = [RH.inst === 'all' ? 'All instruments' : instLabel(RH.inst), RH.scale === 'all' ? 'all scales' : (scales.find(s => s.key === RH.scale) || {}).label].join(' · ');
   const mName = (RH_MEASURES.find(x => x[0] === RH.measure) || RH_MEASURES[0])[1];
 
@@ -106,20 +116,29 @@ function renderRunHistory() {
     chart = smoothChart(sel.series.map(p => ({ t: p.t, y: p.c, cls: Math.abs(p.c) <= 10 ? 'merit' : Math.abs(p.c) <= 20 ? 'pass' : 'below', tip: `${dateOf(p.t)} · ${pgSigned(p.c)} ${Math.abs(p.c) < 5 ? 'centred' : p.c > 0 ? 'sharp' : 'flat'}` })), { kind: 'cents', label: `${sel.name} distance from centre per run` });
     legend = 'Above the line: sharp. Below: flat. The shaded band is within 10¢.';
   } else {
-    ctitle = `${mName} <small>each run (${pgName(ctxt)})</small>`;
-    chart = smoothChart(runs.slice(-80).map(r => ({ t: r.t, y: r[RH.measure], cls: BAND_CLS[r.band], big: r === best, tip: `${dateOf(r.t)} · ${r[RH.measure]}${RH.measure === 'total' ? ' ' + r.band : ''} · ${scaleShort(r)} · ${r.bpm} BPM` })), { kind: 'score', bands: RH.measure === 'total', label: `${mName} for each run` });
-    legend = 'Dots are single runs, the line is the average of your last few. Tap or hover a dot for the details.';
+    const goal = typeof TR !== 'undefined' && TR.cfg ? TR.cfg.goal : 0;
+    if (RH.measure === 'tempo') {
+      ctitle = `Tempo <small>fastest BPM played at 80+ so far (${pgName(ctxt)})</small>`;
+      chart = smoothChart(histTempoClimb(runs.slice(-120)).map(p => ({ t: p.t, y: p.y, cls: BAND_CLS[p.run.band], tip: `${dateOf(p.t)} · ${p.y} BPM · ${scaleShort(p.run)}` })), { kind: 'bpm', goal, label: 'Fastest tempo played well, over time' });
+      legend = 'The line only climbs: it is the fastest tempo at which you scored 80 or more. The dashed line is your Trainer goal.';
+    } else {
+      ctitle = `${mName} <small>each run (${pgName(ctxt)})</small>`;
+      chart = smoothChart(runs.slice(-80).map(r => { const ch = setupCh.get(r); return { t: r.t, y: r[RH.measure], cls: BAND_CLS[r.band], big: r === best, mark: !!ch, tip: `${dateOf(r.t)} · ${r[RH.measure]}${RH.measure === 'total' ? ' ' + r.band : ''} · ${scaleShort(r)} · ${r.bpm} BPM${ch ? ' · new ' + ch.join(' + ') : ''}` }; }), { kind: 'score', bands: RH.measure === 'total', label: `${mName} for each run` });
+      legend = 'Dots are single runs, the line is the average of your last few. A ▲ at the bottom marks a run where you changed bowing or position: a dip there is the harder setting, not a decline.';
+    }
   }
   const chartCard = `<section class="pg-card pg-chartcard"><h3>${ctitle}${sel ? ' <button type="button" class="pg-x" id="pgNoteX">Show all runs ✕</button>' : ''}</h3>${chart}<p class="mut pg-legend">${legend}</p></section>`;
 
-  // notes of the instrument
-  const weak = histWeakNotes(nstat), wtxt = weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}`}`).join(' · ') : 'No note is consistently out. Every note averages within 10¢.';
-  const notesCard = `<section class="pg-card"><h3>Notes on the ${esc(RH.inst === 'all' ? 'instruments' : instLabel(RH.inst).toLowerCase())} <small>low to high · tap a note to follow it</small></h3><p class="pg-weak">${wtxt}</p>
-    <div class="pg-notes">${nstat.map(s => pgNoteCell(s, s.m === RH.note)).join('')}</div>
+  // notes, one block per instrument (an instrument's notes are never mixed with another's)
+  const notesCard = `<section class="pg-card"><h3>Notes <small>low to high · tap a note to follow it</small></h3>${noteSets.map(({ inst, stats }) => {
+    const weak = histWeakNotes(stats), wtxt = weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}`}`).join(' · ') : 'No note is consistently out. Every note averages within 10¢.';
+    return `<div class="pg-ninst">${noteSets.length > 1 ? `<h4>${esc(instLabel(inst))}</h4>` : ''}<p class="pg-weak">${wtxt}</p><div class="pg-notes">${stats.map(s => pgNoteCell(s, s.m === RH.note && inst === RH.noteInst, inst)).join('')}</div></div>`;
+  }).join('')}
     <div class="nm-key"><span class="ok">within 8¢ on average</span><span class="warn">8 to 15¢</span><span class="bad">over 15¢ or often missed</span></div></section>`;
 
   // scales
-  const scRows = histScaleStats(ofInst.filter(r => histInRange([r], RH.range).length)).map(s => `<button type="button" class="pg-sr${s.key === RH.scale ? ' on' : ''}" data-k="${esc(s.key)}"><span>${esc(s.label)}</span><em>${s.runs}</em><b>${s.latest}</b><i>${s.change == null ? '' : pgDelta(s.change)}</i></button>`).join('');
+  const tempo = histTempo(ofInst), goalBpm = typeof TR !== 'undefined' && TR.cfg ? TR.cfg.goal : 0;
+  const scRows = histScaleStats(ofInst.filter(r => histInRange([r], RH.range).length)).map(s => `<button type="button" class="pg-sr${s.key === RH.scale ? ' on' : ''}" data-k="${esc(s.key)}"><span>${esc(s.label)}${pgTempoBar(tempo.get(s.key), goalBpm)}</span><em>${s.runs}</em><b>${s.latest}</b><i>${s.change == null ? '' : pgDelta(s.change)}</i></button>`).join('');
   const scalesCard = `<section class="pg-card"><h3>Scales <small>runs · latest · change</small></h3><div class="pg-scales">${scRows}</div></section>`;
 
   // practice calendar
@@ -142,11 +161,11 @@ function renderRunHistory() {
 
 function pgBind() {
   const b = $('anBody'), chips = (id, fn) => { const el = $(id); if (el) el.onclick = e => { const x = e.target.closest('button'); if (x) { fn(x.dataset.v); renderRunHistory(); } }; };
-  chips('pgInst', v => { RH.inst = v; RH.scale = 'all'; RH.note = null; });
+  chips('pgInst', v => { RH.inst = v; RH.scale = 'all'; RH.note = null; RH.noteInst = null; });
   chips('pgRange', v => { RH.range = +v; });
   chips('pgMeasure', v => { RH.measure = v; RH.note = null; });
   const s = $('pgScale'); if (s) s.onchange = () => { RH.scale = s.value; renderRunHistory(); };
-  b.querySelectorAll('.pn').forEach(n => n.onclick = () => { const m = +n.dataset.m; RH.note = RH.note === m ? null : m; renderRunHistory(); });
+  b.querySelectorAll('.pn').forEach(n => n.onclick = () => { const m = +n.dataset.m, i = n.dataset.i, same = RH.note === m && RH.noteInst === i; RH.note = same ? null : m; RH.noteInst = same ? null : i; renderRunHistory(); });
   b.querySelectorAll('.pg-sr').forEach(n => n.onclick = () => { RH.scale = RH.scale === n.dataset.k ? 'all' : n.dataset.k; renderRunHistory(); });
   const x = $('pgNoteX'); if (x) x.onclick = () => { RH.note = null; renderRunHistory(); };
   const c = $('rhCsv'); if (c) c.onclick = () => download(`scale-scores-${stamp()}.csv`, ['date,instrument,scale,bpm,mode,total,band,pitch,fluency,tone,pulse,lag_ms,up_bias_c,down_bias_c,wrong,skipped',

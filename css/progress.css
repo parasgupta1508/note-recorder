@@ -71,3 +71,9 @@
 
 .pg-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center} .pg-foot .mut{flex:1 1 280px;font-size:14px}
 @media (max-width:600px){.pg-run summary{grid-template-columns:14px 50px minmax(0,1fr) 30px auto 24px 60px} .pg-run .m{display:none} .pg-card{padding:14px} .pg-chips button{padding:7px 11px} .pg-filters{gap:12px} .pg-f{flex:1 1 100%} .pg-chips{width:100%} .pg-chips button{flex:1}}
+
+/* tempo goal, setup-change markers, notes per instrument */
+.pg-goal{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:6 5;opacity:.8} .pg-gt{fill:var(--warn);font-size:12.5px}
+.pg-mark{stroke:var(--mut);stroke-width:1;stroke-dasharray:2 4;opacity:.55} .pg-mk{fill:var(--warn);opacity:.9}
+.pg-ninst+.pg-ninst{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)} .pg-ninst h4{margin:0 0 4px;font-size:17px}
+.pg-bpm{display:block;font-size:13px;color:var(--mut);font-weight:400;margin-top:3px} .pg-bpm i{display:block;height:5px;border-radius:3px;background:var(--bg);margin-top:4px;overflow:hidden} .pg-bpm u{display:block;height:100%;background:var(--warn);border-radius:3px}
