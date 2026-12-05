@@ -149,8 +149,8 @@ const HIST_DAY = 86400000;
 // One set of cut-offs for the whole Progress page (cells, dots, the note chart and the result card all use these): a note is "in tune" within HIST_INTUNE cents of where the
 // grader wanted it (after the grader's own allowances: the just / Pythagorean zone on bowed strings and the forgiven overall offset), "near" within HIST_NEAR.
 const HIST_INTUNE = 10, HIST_NEAR = 20;
-// One yardstick for every colour, percentage and weak spot on the Notes panel: the SHARE OF TRIES that were in tune, a note that was not heard counting as not in tune (the drill's pitch score
-// gives an unplayed note 0 as well). Green from HIST_GOOD, red below HIST_WEAK.
+// One yardstick for every colour, percentage and weak spot on the Notes panel: the share of the HEARD notes that were in tune. A note that was not heard is left out of the analysis (it can
+// be the microphone or its calibration, not the playing); how many were not heard is only reported. Green from HIST_GOOD, red below HIST_WEAK.
 const HIST_GOOD = 0.85, HIST_WEAK = 0.65;
 // Runs inside the last `days` days (0 = all of them).
 const histInRange = (runs, days, now = Date.now()) => days ? runs.filter(r => now - r.t < days * HIST_DAY) : runs;
@@ -170,12 +170,12 @@ function histNoteStats(runs) {
     }
     for (const [m, cs] of seen) by.get(m).series.push({ t: r.t, c: cs.reduce((s, v) => s + v, 0) / cs.length });
   }
-  return [...by.values()].map(o => ({ m: o.m, name: o.name, tries: o.tries, played: o.played, missed: o.tries - o.played, ok: o.ok, share: o.tries ? o.ok / o.tries : null,
+  return [...by.values()].map(o => ({ m: o.m, name: o.name, tries: o.tries, played: o.played, missed: o.tries - o.played, ok: o.ok, share: o.played ? o.ok / o.played : null,
     inTune: o.played ? o.ok / o.played : null, bias: o.played ? o.sum / o.played : null, abs: o.played ? o.abs / o.played : null, series: o.series })).sort((a, b) => a.m - b.m);
 }
-// The notes that need the most work: the ones in the red on the Notes panel (under HIST_WEAK of their tries in tune, a miss counting against), worst first. Needs 3 attempts. A note that was
-// never heard is the worst case and is included ("missed 5 of 5"): the run's own result names a not-played note first, too.
-const histWeakNotes = (stats, max = 3) => stats.filter(s => s.tries >= 3 && s.share != null && s.share < HIST_WEAK)
+// The notes that need the most work: the ones in the red on the Notes panel (under HIST_WEAK of the heard times in tune), worst first. Needs 3 heard times. Notes that were not heard are not
+// judged at all.
+const histWeakNotes = (stats, max = 3) => stats.filter(s => s.played >= 3 && s.share != null && s.share < HIST_WEAK)
   .sort((a, b) => a.share - b.share || (b.abs || 0) - (a.abs || 0)).slice(0, max);
 // The player's overall tuning offset over these runs (cents, + = sharp): the median of what the Practical grader measured and reported for each run (`off`). The drill forgives most of
 // it (70%, at most 12 cents) before the notes are marked, so the per-note figures hide it; this puts it back. Null with fewer than 3 runs that recorded one (Strict runs record none).
@@ -252,7 +252,7 @@ function histPosOf(inst, r) {
 function histMergeStat(a, b) {
   const pa = a.played, pb = b.played, w = (x, y) => pa + pb ? ((x == null ? 0 : x) * pa + (y == null ? 0 : y) * pb) / (pa + pb) : null;
   const ok = (a.ok || 0) + (b.ok || 0), tries = a.tries + b.tries;
-  return { m: a.m, name: b.name, tries, played: pa + pb, missed: a.missed + b.missed, ok, share: tries ? ok / tries : null, inTune: w(a.inTune, b.inTune), bias: w(a.bias, b.bias), abs: w(a.abs, b.abs),
+  return { m: a.m, name: b.name, tries, played: pa + pb, missed: a.missed + b.missed, ok, share: pa + pb ? ok / (pa + pb) : null, inTune: w(a.inTune, b.inTune), bias: w(a.bias, b.bias), abs: w(a.abs, b.abs),
     series: a.series.concat(b.series).sort((x, y) => x.t - y.t) };
 }
 // runs: the runs of ONE instrument (already filtered by scale and period). strings: open-string MIDI notes, lowest first.
@@ -289,9 +289,9 @@ function histBoardGroups(groups, inst, strings) {
       const ck = sn + '|' + fk[0], c = combo.get(ck) || Object.assign(sum(), { label: (fretted ? '' : fk[1] + ' on the ') + sName + ' string' + (fretted ? ', ' + fk[1].toLowerCase() : '') }); add(c, s); combo.set(ck, c);
     }
   }
-  const share = o => o.tries ? o.ok / o.tries : null;
+  const share = o => o.played ? o.ok / o.played : null;
   const fin2 = o => Object.assign(o, { share: share(o) });
-  const weakC = [...combo.values()].filter(c => c.tries >= 8 && share(c) < HIST_WEAK).sort((a, b) => share(a) - share(b))[0];
+  const weakC = [...combo.values()].filter(c => c.played >= 8 && share(c) < HIST_WEAK).sort((a, b) => share(a) - share(b))[0];
   return { dots: [...dots.values()].sort((a, b) => a.m - b.m || a.row - b.row), byString: [...str.values()].sort((a, b) => b.key - a.key).map(fin2),
-    byFinger: [...fin.values()].sort((a, b) => finOrd(a.key) - finOrd(b.key)).map(fin2), weak: weakC ? { label: weakC.label, share: share(weakC), tries: weakC.tries } : null };
+    byFinger: [...fin.values()].sort((a, b) => finOrd(a.key) - finOrd(b.key)).map(fin2), weak: weakC ? { label: weakC.label, share: share(weakC), tries: weakC.played } : null };
 }

@@ -261,7 +261,7 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   ok(ns.map(x => x.m).join() === '60,62,64' && n60.tries === 4 && n60.played === 4 && Math.abs(n60.bias - 17) < 1e-9 && n60.inTune === 0 && n60.series.length === 4, 'histNoteStats: per note, low to high, bias and in-tune share');
   ok(n64.tries === 4 && n64.missed === 2 && n64.played === 2 && n64.inTune === 1, 'histNoteStats: a missed note counts as an attempt, not as a pitch');
   const weak = lib.histWeakNotes(ns);
-  ok(weak.length === 2 && weak[0].m === 60 && weak[1].m === 64 && weak.every(x => x.m !== 62), 'histWeakNotes: under 65% of tries in tune (a miss counts against), worst first, in-tune notes left out');
+  ok(weak.length === 1 && weak[0].m === 60, 'histWeakNotes: under 65% of the heard times in tune, needing 3 heard times (the note heard only twice is not judged), in-tune notes left out');
   const sc = lib.histScaleStats(runs.concat([mk(2, 50, [], { root: 2, label: 'D major · 1 oct' })]));
   ok(sc.length === 2 && sc.find(x => x.label === 'G major · 1 oct').runs === 4 && sc.find(x => x.label === 'G major · 1 oct').best === 82 && sc.find(x => x.label === 'G major · 1 oct').change === 16, 'histScaleStats: one row per scale, best and change');
   ok(lib.histPeriodChange(runs, 20, now) === null && lib.histPeriodChange(runs, 0, now) === null && lib.histPeriodChange(runs, 6, now) === 17, 'histPeriodChange: this period against the one before, null when either is empty');
@@ -319,9 +319,9 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   const gS = [40, 45, 50, 55, 59, 64], gRun = (pos) => ({ t: 1, inst: 'guitar', type: 'major', root: 4, span: 1, pos, notes: [64, 64, 64].map(m => ({ n: 'E4', m, d: 'u', k: 1, c: 0 })) });
   const gOpen = lib.histBoardRuns([gRun('open')], 'guitar', gS).dots[0], gMid = lib.histBoardRuns([gRun('mid')], 'guitar', gS).dots[0];
   ok(gOpen.offset === 0 && gMid.offset >= 5 && gMid.offset <= 9, 'histBoardRuns: guitar notes sit where the run was played (open string, or frets 5 to 9 in mid-neck)');
-  // a note that was never heard is named
-  const never = [{ m: 60, name: 'C4', tries: 5, played: 0, missed: 5, ok: 0, share: 0, inTune: null, bias: null, abs: null, series: [] }, { m: 62, name: 'D4', tries: 5, played: 5, missed: 0, ok: 5, share: 1, inTune: 1, bias: 1, abs: 2, series: [] }];
-  ok(lib.histWeakNotes(never).length === 1 && lib.histWeakNotes(never)[0].m === 60, 'histWeakNotes: a note that was never heard is the first to work on');
+  // notes that were not heard are not judged (they can be the microphone, not the playing)
+  const never = [{ m: 60, name: 'C4', tries: 5, played: 0, missed: 5, ok: 0, share: null, inTune: null, bias: null, abs: null, series: [] }, { m: 62, name: 'D4', tries: 5, played: 5, missed: 0, ok: 5, share: 1, inTune: 1, bias: 1, abs: 2, series: [] }];
+  ok(lib.histWeakNotes(never).length === 0, 'histWeakNotes: a note that was never heard is not in the weak list');
   // overall offset, from what the grader reported
   ok(lib.histOffset([{ off: 8 }, { off: 12 }, { off: 6 }, { off: null }]).median === 8 && lib.histOffset([{ off: 8 }, { off: 12 }]) === null && lib.histOffset([{}, {}, {}]) === null, 'histOffset: the middle of the reported offsets, nothing with fewer than 3');
   // marks from another grader are not a decline
@@ -332,18 +332,22 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   ok(lib.histTempoClimb(tr).map(p => p.y).join() === '70,70' && lib.HIST_CLEAN === 85, 'histTempoClimb: the default is the same 85 as the scales list (a score of 82 is not "played well")');
   ok(lib.HIST_INTUNE === 10 && lib.HIST_NEAR === 20, 'one set of cut-offs: in tune 10, near 20');
 }
-// ---- one yardstick: the colour, the percentage, the finger and the weak spot all say the same thing
+// ---- one yardstick: the colour, the percentage, the finger and the weak spot all say the same thing, and a note that was not heard is not part of any of them
 {
   const V = [55, 62, 69, 76], nt = (m, c, k = 1) => ({ n: 'N' + m, m, d: 'u', k, c: k ? c : null });
-  // F4 (2nd finger on the D string): 30 tries, 7 not heard, 13 of the 23 heard within 10 cents. A4 (open A): 30 tries, 9 not heard, every heard one in tune. D4 (open D): all 30 in tune.
-  const runs = [...Array(30)].map((_, i) => ({ t: i, inst: 'violin', pos: '1', type: 'major', root: 0, span: 1, notes: [nt(62, 2), nt(65, i < 7 ? 0 : i < 20 ? 3 : 25, i < 7 ? 0 : 1), nt(69, 1, i < 9 ? 0 : 1)] }));
-  const st = lib.histNoteStats(runs), f4 = st.find(x => x.m === 65), a4 = st.find(x => x.m === 69), d4 = st.find(x => x.m === 62);
-  ok(Math.abs(f4.share - 13 / 30) < 1e-9 && Math.abs(f4.inTune - 13 / 23) < 1e-9 && f4.ok === 13, 'histNoteStats: share = in tune out of all tries (43%), inTune = out of the heard ones (57%)');
-  ok(Math.abs(a4.share - 21 / 30) < 1e-9 && a4.inTune === 1, 'histNoteStats: an always-in-tune note that was often missed is 70% of its tries, not 100%');
+  // F4 (2nd finger on the D string): 30 tries, 7 not heard, 13 of the 23 heard within 10 cents. A4 (open A): 9 not heard, every heard one in tune. D4 (open D): all in tune.
+  const mk = f4miss => [...Array(30)].map((_, i) => ({ t: i, inst: 'violin', pos: '1', type: 'major', root: 0, span: 1, notes: [nt(62, 2), nt(65, i < f4miss ? 0 : i < 20 ? 3 : 25, i < f4miss ? 0 : 1), nt(69, 1, i < 9 ? 0 : 1)] }));
+  const runs = mk(7), st = lib.histNoteStats(runs), f4 = st.find(x => x.m === 65), a4 = st.find(x => x.m === 69), d4 = st.find(x => x.m === 62);
+  ok(Math.abs(f4.share - 13 / 23) < 1e-9 && f4.share === f4.inTune && f4.ok === 13 && f4.missed === 7, 'histNoteStats: share = in tune out of the HEARD times (57%); the 7 not heard are only counted');
+  ok(a4.share === 1 && a4.missed === 9, 'histNoteStats: an always-in-tune note that was often not heard is 100%, not marked down');
   const b = lib.histBoardRuns(runs, 'violin', V), fin2 = b.byFinger.find(f => f.key === '2'), open = b.byFinger.find(f => f.key === '0');
   ok(Math.abs(fin2.share - f4.share) < 1e-9, 'the 2nd-finger meter is the same number as the F4 cell');
-  ok(Math.abs(open.share - (d4.ok + a4.ok) / (d4.tries + a4.tries)) < 1e-9, 'the open-string meter is the same measure as the cells it is made of');
-  ok(b.weak && /2nd finger on the D string/.test(b.weak.label) && Math.abs(b.weak.share - 13 / 30) < 1e-9, 'the weak spot is named from the same figures (2nd finger on the D string, 43%)');
-  ok(b.dots.find(d => d.m === 65).stat.share === f4.share && lib.histWeakNotes(st).map(x => x.m).join() === '65', 'a dot carries the same share as its cell, and only the note under 65% is in the weak list (A4 at 70% is not)');
+  ok(Math.abs(open.share - (d4.ok + a4.ok) / (d4.played + a4.played)) < 1e-9, 'the open-string meter is made of the heard times of its cells');
+  ok(b.weak && /2nd finger on the D string/.test(b.weak.label) && Math.abs(b.weak.share - 13 / 23) < 1e-9, 'the weak spot is named from the same figures (2nd finger on the D string, 57%)');
+  ok(b.dots.find(d => d.m === 65).stat.share === f4.share && lib.histWeakNotes(st).map(x => x.m).join() === '65', 'a dot carries the same share as its cell; only F4 is in the weak list, A4 (often not heard) is not');
+  // the same playing with more notes not heard added gives the same figures everywhere
+  const bm = r => { const bb = lib.histBoardRuns(r, 'violin', V); return bb.byString.concat(bb.byFinger).map(x => x.label + Math.round(x.share * 100)).join() + '|' + (bb.weak ? bb.weak.label : '') + '|' + lib.histNoteStats(r).map(x => x.m + ':' + (x.share == null ? '-' : Math.round(x.share * 100))).join(); };
+  const more = runs.map(r => Object.assign({}, r, { notes: r.notes.concat([nt(62, 0, 0), nt(62, 0, 0), nt(69, 0, 0), nt(65, 0, 0)]) }));
+  ok(bm(more) === bm(runs) && lib.histNoteStats(more).find(x => x.m === 65).missed === 7 + 30, 'notes that were not heard change no colour, percentage, meter or weak spot (only the not-heard count)');
 }
 console.log(fail ? `${fail} FAILED` : 'all evaluation tests passed'); process.exit(fail ? 1 : 0);
