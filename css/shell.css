@@ -234,3 +234,9 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
   .pl-cmd .pl-sp{display:none}
 }
 @media (min-width:900px) and (max-width:1500px){ .pl-cmd .vis-bar .zoomg{display:none} }
+
+/* Phone and tablet: the view-options bar wraps instead of making the whole page wider than the screen. */
+@media (max-width:899px){
+  .pl-cmd .vis-bar{flex:1 1 100%;flex-wrap:wrap;min-width:0;max-width:100%}
+  .pl-cmd .vis-bar .seg{flex-wrap:wrap;min-width:0;max-width:100%}
+}
