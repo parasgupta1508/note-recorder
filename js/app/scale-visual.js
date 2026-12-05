@@ -177,7 +177,7 @@ function svBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): one note per beat, so a note's start is its index times the beat
   const p = sc.plan, tl = p.tl, beat = 60000 / sc.bpm;
   const fr = fallBuild({ tl, ppm: FL_PPB / beat * plZoom(), W, H: $('scRoll').clientHeight > 150 ? $('scRoll').clientHeight : undefined, pre: 'sv', onsetMs: i => i * beat, grid: { stepMs: beat, count: tl.length }, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
-  SV.fall = fallMount($('scRoll'), fr); SV.hw = SV.fall.hw;
+  SV.fallPpm = FL_PPB / beat * plZoom(); SV.fall = fallMount($('scRoll'), fr); SV.hw = SV.fall.hw;
   SV.hwNodes = [...$('scRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
 
@@ -203,8 +203,23 @@ function svGhostOf(i) {
   const g = sc.grades[i]; if (i >= sc.pos || !g || g === 'Skipped') return null;
   const a = sc.live && sc.live[sc.pass + ':' + i]; return a ? { c: a.c, e: a.e, cls: { 'In tune': 'ok', 'Close': 'close' }[g] || 'bad' } : null;
 }
+// Tab and Piano roll: a copy of each note's bar, drawn beside it in the same moving group, shifted along the time axis by the real timing error and across it by the pitch error.
+// Roll: across is the pitch axis, 100 cents = 0.6 of a key (as a piano is built). Tab has no pitch axis (the rows are strings), so the pitch is a small exaggerated nudge: 50 cents = 10 px.
+function svHwGhosts(v, on) {
+  const beatMs = 60000 / (sc.bpm || 80), horiz = v === 'roll' ? fallOrient() === 'h' : !SV.tabV, ppm = v === 'roll' ? SV.fallPpm : SV.ppb / beatMs;   // ppm: pixels per ms along the time axis
+  (SV.hwNodes || []).forEach((g, i) => {
+    if (!g) return; const a = on ? svGhostOf(i) : null; let el = g._hg; if (el && !el.isConnected) el = g._hg = null;
+    if (!a) { if (el) el.style.display = 'none'; return; }
+    if (!el) { const body = g.querySelector('rect'); if (!body || !g.parentNode) return; el = g._hg = body.cloneNode(false); el.removeAttribute('style'); g.parentNode.appendChild(el); g._hgs = Math.min(+body.getAttribute(horiz === (v === 'roll') ? 'height' : 'width') || 30, 60); }
+    const t = (a.e == null ? 0 : a.e) * ppm * (horiz ? 1 : -1), p = v === 'roll' ? Math.max(-1, Math.min(1, a.c / 100 * 0.6)) * (g._hgs || 30) : Math.max(-12, Math.min(12, a.c / 50 * 10));
+    el.setAttribute('transform', horiz ? `translate(${t.toFixed(1)} ${(v === 'roll' ? p : -p).toFixed(1)})` : `translate(${p.toFixed(1)} ${t.toFixed(1)})`);
+    el.setAttribute('class', 'hg hg-' + a.cls); el.style.display = '';
+  });
+}
 function svGhosts(demo) {
   const on = !!SV.ghost && !demo; $('scStaff').toggleAttribute('data-gh', on); $('scEng').toggleAttribute('data-gh', on);
+  const v = svEffective(sc.plan.inst); $('scTab').toggleAttribute('data-gh', on); $('scRoll').toggleAttribute('data-gh', on);
+  if (v === 'tab' || v === 'roll') { svHwGhosts(v, on); return; }
   if (SV.eng) { pgGhosts('sc', on ? svGhostOf : () => null, 60000 / (sc.bpm || 80)); return; }
   const beatMs = 60000 / (sc.bpm || 80), sp = SV.sp || 54;
   SV.nodes.forEach((g, i) => {
@@ -224,7 +239,7 @@ function svPaint() {
   SV.paintIdx = idx;
   if (v === 'staff' && SV.eng) { pgPaint('sc', idx, grade); svGhosts(demo); }   // the engraved staff (piece-engrave.js)
   else if (v === 'staff') { SV.nodes.forEach((g, i) => g.setAttribute('class', `nh ${cls(i)}`)); svGhosts(demo); }
-  if (v === 'tab' || v === 'roll') SV.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`));
+  if (v === 'tab' || v === 'roll') { SV.hwNodes.forEach((g, i) => g && g.setAttribute('class', `hn ${cls(i)}`)); svGhosts(demo); }
   if (v === 'roll') fallLight($('scRoll'), idx >= 0 && idx < sc.tl.length ? sc.tl[idx].midi : null);
   if (v === 'staff' || v === 'board') {
     if (SV.neckDot) {
@@ -307,7 +322,7 @@ function svRender() {
   $('scVisTitle').textContent = `${svSharp(p.tl[0].noteName.replace(/-?\d+$/, ''))} ${SCALE_DEFS[p.type].label} — ${p.span} ${p.span > 1 ? 'Octaves' : 'Octave'}`;
   { const bp = $('scBpm'); $('scSetBpm').textContent = (bp && bp.value ? bp.value : '') + ' BPM'; }
   $('scShowW').hidden = v !== 'board' || inst === 'chromatic';
-  const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scCurBtn').hidden = v !== 'staff'; if ($('scGhostBtn')) $('scGhostBtn').hidden = v !== 'staff'; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
+  const eng = v === 'staff' && SV.eng; $('scStaff').hidden = v !== 'staff' || eng; $('scEngBox').hidden = !eng; $('scEngBtn').hidden = v !== 'staff'; $('scCurBtn').hidden = v !== 'staff'; if ($('scGhostBtn')) $('scGhostBtn').hidden = v === 'board'; $('scEngBtn').classList.toggle('on', !!SV.eng); $('scEngBtn').setAttribute('aria-pressed', SV.eng ? 'true' : 'false'); $('scTab').hidden = v !== 'tab'; $('scNeck').hidden = !(v === 'board' || (v === 'staff' && SV.showNeck));
   { const nb = $('scNeckBtn'); nb.hidden = v !== 'staff'; nb.textContent = inst === 'chromatic' ? '🎹' : inst === 'guitar' ? '🎸' : inst === 'ukulele' ? '🪕' : '🎻'; nb.classList.toggle('on', !!SV.showNeck); nb.setAttribute('aria-pressed', SV.showNeck ? 'true' : 'false'); } $('scRoll').hidden = v !== 'roll'; $('scNeck').style.zoom = plZoom(); $('scNeck').style.setProperty('--z', plZoom());
   const base = [p.tl.map(n => n.midi).join(), inst, p.pc, p.type, p.pos, p.bow, sigBeats(), W, useFlats, plZoom()].join('|');
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
