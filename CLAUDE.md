@@ -38,6 +38,8 @@ Each benchmark runs the real code and compares with a saved baseline in `tests/b
 | `node tests/sampler.js` | The instrument sampler (`js/core/sampler.js`) and the real recordings in `data/samples/` (CC0: VSCO 2 CE solo violin, FreePats classical guitar, ukulele, upright piano): notes come out at the pitch asked (within 3¢), start on the beat, keep their own vibrato or decay, a long bowed note loops, a whole performance reads back as its truth. Needs ffmpeg | Any change to `sampler.js`, `perf-synth.js` or `data/samples/` |
 | `node tests/smoke-sampler.js` | The browser side (`js/app/sampler.js`): the recordings load and decode over HTTP, a note played into an offline context is in tune, Hear scale plays the recordings and falls back to the plain tone without a bank | Any change to `js/app/sampler.js` or the playback code |
 | `node tests/attempt-detector.js` | `AttemptDetector`: a repeated note without a pause is found only when a repeat is expected and only by a deep, quick dip in level (never by vibrato or a swell); the capture helpers (`holdClarity`, `heldRatio`, `heardShare`); the listening share in the result; the piece coach keys notes by place | Any change to `AttemptDetector` or the helpers in `scoring.js` |
+| `node tests/audio-score.js` | Recording to written line (`js/core/audio-score.js`: tempo, eighth grid, note values) on a known melody played with human timing, drift, shortened notes and blips; tapped tempo; rubato is the weak case | Any change to `audio-score.js` |
+| `node tests/melody-mix.js` | One tune out of a band: violin melody over chords, bass and a second violin through the real Basic Pitch model, then `melodyLine` (`js/core/detailed.js`); `METHOD=extractMelody` compares the older picker. About 3 min, needs `tools/node_modules` | Any change to `melodyLine` / `extractMelody` |
 | `node tests/trainer.js` | Scale Trainer rule (`js/core/trainer.js`): slow start, speed up after two clean passes (85%), down after two weak (under 55%), goal, never past the limits | Any change to `trainer.js` |
 | `node tests/scale-xml.js` | A scale written as MusicXML (`js/core/scale-xml.js`) for the engraved staff | Any change to `scale-xml.js` |
 | `node tests/library.js` | Library model: packs to category tree, search, generated scales, transposition and range, bar grid | Any change to `library.js` |
@@ -160,7 +162,7 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 
 - `TODO.md` is the running list of pending work. When something is deferred ("later", "add to the to-do list"), a follow-up is spotted, or an item is finished, update it in the same change.
 
-- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v182`) so installed copies update.
+- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v187`) so installed copies update.
 - Netlify is no longer used. GitHub Pages is the only host.
 
 ## Audit reports (token-efficient)

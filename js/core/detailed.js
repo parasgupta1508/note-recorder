@@ -110,3 +110,30 @@ function extractMelody(ev, o = {}) {
   }
 }
 
+
+// One tune out of what a many-notes-at-once model heard (chords, a bass, a second part under the melody). Instead of judging each note against the
+// ones that sound with it, pick the best whole LINE: every candidate note is worth its strength and length, and moving from one chosen note to the
+// next costs more the bigger the leap, so the line that hangs together beats a set of loud single notes from other instruments.
+// ev: [{ midi, start (s), dur (ms), amp }]  ->  notes in time order.  o: { lo, hi, minDur, jump (cost of an octave leap), top (bonus per semitone above middle C) }
+function melodyLine(ev, o = {}) {
+  const lo = o.lo ?? 0, hi = o.hi ?? 127, minDur = o.minDur ?? 90, lam = o.jump ?? 0.3, top = o.top ?? 0.012;
+  let n = ev.filter(e => e.midi >= lo && e.midi <= hi && e.dur >= minDur).sort((a, b) => a.start - b.start || b.midi - a.midi);
+  const end = e => e.start + e.dur / 1000, ov = (a, b) => Math.max(0, Math.min(end(a), end(b)) - Math.max(a.start, b.start));
+  const keep = n.map(() => true);
+  for (let i = 0; i < n.length; i++) for (let j = 0; j < n.length; j++) {            // an octave, twelfth or double octave above a stronger note that starts with it is its overtone
+    if (i === j) continue; const a = n[i], b = n[j], d = b.midi - a.midi;
+    if ((d === -12 || d === -19 || d === -24) && (b.amp || 0.1) >= (a.amp || 0.1) * 0.8 && Math.abs(a.start - b.start) < 0.08 && ov(a, b) / (a.dur / 1000) >= 0.6) keep[i] = false;
+  }
+  n = n.filter((_, i) => keep[i]); if (!n.length) return [];
+  const amps = n.map(e => e.amp || 0.1).sort((a, b) => a - b), ref = amps[Math.floor(amps.length * 0.9)] || 1;
+  const w = n.map(e => (0.4 + Math.min(1.5, (e.amp || 0.1) / ref)) * Math.sqrt(e.dur / 1000) + top * (e.midi - 60)), best = w.slice(), prev = n.map(() => -1);
+  for (let i = 0; i < n.length; i++) for (let j = 0; j < i; j++) {
+    const a = n[j], b = n[i], lap = ov(a, b); if (lap > 0.35 * Math.min(a.dur, b.dur) / 1000) continue;
+    const gap = Math.max(0, b.start - end(a)), c = best[j] + w[i] - lam * Math.min(1, Math.abs(b.midi - a.midi) / 12) - 0.1 * Math.min(1, gap);
+    if (c > best[i]) { best[i] = c; prev[i] = j; }
+  }
+  let k = 0; for (let i = 1; i < n.length; i++) if (best[i] > best[k]) k = i;
+  const line = []; for (; k >= 0; k = prev[k]) line.push({ ...n[k] }); line.reverse();
+  for (let i = 0; i + 1 < line.length; i++) if (end(line[i]) > line[i + 1].start) line[i].dur = Math.max(minDur * 0.6, (line[i + 1].start - line[i].start) * 1000);
+  return extractMelody(line, { ...o, poly: true, lo, hi, minDur: 1 });
+}

@@ -1,0 +1,9 @@
+{
+ "mean": 0.954,
+ "cases": {
+  "band -6dB": 0.985,
+  "band equal": 0.941,
+  "band +4dB": 0.921,
+  "harmony": 0.97
+ }
+}
