@@ -70,7 +70,7 @@ function svBuildStaff0(W) {
       const exB = { hi: Math.max(26, ...nB.map(n => n.step)), lo: Math.min(18, ...nB.map(n => n.step)) }, bTop = base + 34 + SV_ST * (exB.hi - 26);   // room between the staves for middle C's ledger line
       bYS = s => bTop + (26 - s) * SV_ST; bBottom = bYS(18); base = bYS(Math.min(exB.lo, 18));
     }
-    const end = base + (bowed ? 66 : 40);
+    const end = base + 66;
     SV.geo.push({ top, bottom: bBottom, y0: y, y1: end });
     const lines = (t, x2) => { let o = ''; for (let k = 0; k < 5; k++) o += `<line class="sl" x1="4" x2="${x2}" y1="${t + k * SV_LG}" y2="${t + k * SV_LG}"/>`; return o; };
     out += lines(top, SW - 4); pre += lines(top, left);
@@ -99,7 +99,7 @@ function svBuildStaff0(W) {
       out += `<text class="nm" x="${n.x}" y="${base + 28}" text-anchor="middle" font-size="12">${svNoteName(n.i)}</text>`;
       if (f !== '') out += `<text class="fing" x="${n.x}" y="${y + 20}" text-anchor="middle" font-size="16">${f}</text>`;
     }
-    if (bowed) {
+    {
       let a = 0; const ns = row.notes;
       while (a < ns.length) {
         let b = a; const q = SV.places[ns[a].i]; while (b + 1 < ns.length && SV.places[ns[b + 1].i] && q && SV.places[ns[b + 1].i].row === q.row) b++;
