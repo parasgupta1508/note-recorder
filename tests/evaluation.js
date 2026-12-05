@@ -225,4 +225,19 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   ok(!rv.focus.some(t => /whole scale/.test(t)), 'a small offset (5 cents) is not called out');
 }
 
+// ---- result-card insights
+{
+  const now = Date.now(), mk = (i, total, extra = {}) => Object.assign({ t: now - (20 - i) * 60000, inst: 'violin', type: 'major', root: 7, span: 1, label: 'G major · 1 oct', bpm: 60, mode: 'tempo', total, pitch: total, fluency: total, tone: total, notes: [] }, extra);
+  const prior = [mk(0, 60), mk(1, 64), mk(2, 70)], cur = mk(3, 80, { notes: [{ n: 'G4', m: 67, d: 'u', k: 1, c: 3 }, { n: 'A4', m: 69, d: 'u', k: 1, c: -22 }, { n: 'B4', m: 71, d: 'u', k: 0, c: null }, { n: 'C5', m: 72, d: 'd', k: 1, c: 12 }] });
+  const c = lib.histCompare(prior, cur);
+  ok(c.n === 3 && c.dPrev === 10 && c.dAvg === 15 && c.series.join() === '60,64,70,80', 'histCompare: change against last run, the recent average, and the series');
+  ok(lib.histCompare([], cur).prev === null && lib.histCompare([], cur).dPrev === null, 'histCompare: first run has no comparison');
+  const sp = lib.histSpots(cur);
+  ok(sp.length === 3 && sp[0].name === 'B4' && sp[0].miss && sp[1].name === 'A4' && sp[1].c === -22 && sp[2].name === 'C5', 'histSpots: missed first, then furthest from centre, in-tune notes left out');
+  const hb = lib.histHabits(prior.concat([cur]), cur, now);
+  ok(hb.stats.sessionRuns === 4 && hb.stats.todayRuns >= 1 && Array.isArray(hb.tips), 'histHabits: session and day counts');
+  const many = Array.from({ length: 6 }, (_, i) => mk(i, 85));
+  ok(lib.histHabits(many, many[5], now).tips.some(x => /raise the tempo/.test(x)), 'histHabits: same tempo and good scores suggests a faster tempo');
+}
+
 console.log(fail ? `${fail} FAILED` : 'all evaluation tests passed'); process.exit(fail ? 1 : 0);

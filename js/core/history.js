@@ -45,3 +45,83 @@ function histDayStreak(runs, now = Date.now()) {
   while (days.has(d)) { n++; d--; }
   return n;
 }
+
+// ---- result-card insights (pure) ----
+// How this run compares with the earlier runs of the same scale on the same instrument.
+function histCompare(prior, rec) {
+  const same = prior.filter(r => r.inst === rec.inst && histScaleKey(r) === histScaleKey(rec) && r.t < rec.t).sort((a, b) => a.t - b.t);
+  const avg = (a, k) => { const v = a.map(r => r[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+  const recent = same.slice(-5), prev = same[same.length - 1] || null;
+  const d = (k, from) => from == null || rec[k] == null ? null : Math.round(rec[k] - from);
+  return {
+    n: same.length, prev, best: histBest(same),
+    dPrev: prev ? rec.total - prev.total : null,
+    dAvg: recent.length ? d('total', avg(recent, 'total')) : null,
+    dPitch: recent.length ? d('pitch', avg(recent, 'pitch')) : null,
+    dFluency: recent.length ? d('fluency', avg(recent, 'fluency')) : null,
+    dTone: recent.length ? d('tone', avg(recent, 'tone')) : null,
+    series: same.slice(-7).map(r => r.total).concat([rec.total]),
+  };
+}
+
+// The weakest notes of one run, worst first: not played, or the furthest from centre (10 cents or more).
+function histSpots(rec, max = 4) {
+  const out = [];
+  for (const x of rec.notes || []) {
+    const dir = x.d === 'u' ? 'going up' : 'coming down';
+    if (!x.k) out.push({ name: x.n, dir, miss: true, c: null, w: 100 });
+    else if (typeof x.c === 'number' && Math.abs(x.c) >= 10) out.push({ name: x.n, dir, miss: false, c: x.c, w: Math.abs(x.c) });
+  }
+  return out.sort((a, b) => b.w - a.w).slice(0, max);
+}
+
+// Habit insights from the whole history of one player. Returns { stats, tips } where tips are short plain sentences.
+// A "session" is a run of practice with no gap longer than 30 minutes.
+function histHabits(runs, rec, now = Date.now()) {
+  const all = runs.slice().sort((a, b) => a.t - b.t), DAY = 86400000, tips = [];
+  const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
+  const week = all.filter(r => now - r.t < 7 * DAY), days = new Set(week.map(r => dayKey(r.t)));
+  const today = all.filter(r => dayKey(r.t) === dayKey(now));
+  // current session
+  let i = all.length - 1; const sess = [];
+  while (i >= 0 && (sess.length === 0 || sess[0].t - all[i].t < 30 * 60000)) { sess.unshift(all[i]); i--; }
+  const stats = { weekRuns: week.length, weekDays: days.size, todayRuns: today.length, sessionRuns: sess.length, sessionMin: sess.length > 1 ? Math.max(1, Math.round((sess[sess.length - 1].t - sess[0].t) / 60000)) : 0 };
+
+  if (days.size >= 5) tips.push(`You practised on ${days.size} of the last 7 days. That regularity is what moves the score.`);
+  else if (days.size >= 1 && days.size <= 2 && all.length >= 6) tips.push(`Only ${days.size} practice day${days.size > 1 ? 's' : ''} in the last 7. Ten short minutes on four days beats one long hour.`);
+
+  // warm-up or tiring inside this session
+  if (sess.length >= 4) {
+    const h = Math.floor(sess.length / 2), a = sess.slice(0, h), b = sess.slice(h), m = x => x.reduce((s, r) => s + r.total, 0) / x.length;
+    const d = m(b) - m(a);
+    if (d >= 4) tips.push(`You warm up well: the second half of this session scored ${Math.round(d)} higher than the first. Start with a slow scale to get there sooner.`);
+    else if (d <= -4) tips.push(`Scores fell ${Math.round(-d)} points in the second half of this session. A short rest, or stopping here, may help more than another run.`);
+  }
+  // tempo habit on this scale
+  if (rec) {
+    const same = all.filter(r => r.inst === rec.inst && histScaleKey(r) === histScaleKey(rec)).slice(-8);
+    if (same.length >= 5 && same.every(r => r.bpm === same[0].bpm) && same.slice(-3).every(r => r.total >= 80))
+      tips.push(`The last ${same.length} runs of this scale were all at ${same[0].bpm} BPM and scoring well. Time to raise the tempo.`);
+    else if (same.length >= 5 && same.slice(-5).every(r => r.total < 70)) tips.push(`Five runs of this scale in a row under 70. Slow down 10 to 15 BPM and aim for clean, not fast.`);
+    if (same.length >= 3) { const st = same.slice(-3), up = st.every((r, k) => k === 0 || r.total >= st[k - 1].total); if (up && st[2].total > st[0].total) tips.push(`Three runs rising in a row (${st.map(r => r.total).join(' → ')}). Keep this scale for one more session.`); }
+  }
+  // variety: one scale taking nearly all the practice
+  const last = all.slice(-12);
+  if (last.length >= 8) {
+    const cnt = {}; last.forEach(r => { const k = scaleShort0(r); cnt[k] = (cnt[k] || 0) + 1; });
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+    if (top[1] / last.length >= 0.75) tips.push(`${top[1]} of your last ${last.length} runs were ${top[0]}. Add a second scale so your ear does not only learn one pattern.`);
+  }
+  // mode habit
+  const m10 = all.slice(-10);
+  if (m10.length >= 8 && m10.every(r => r.mode === 'wait')) tips.push('You have only used Wait for note lately. Try Tempo-locked: it trains the pulse, which is 30% of the score.');
+  // time of day (needs enough runs in two parts of the day)
+  if (all.length >= 12) {
+    const part = t => { const h = new Date(t).getHours(); return h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; }, g = {};
+    all.slice(-60).forEach(r => { (g[part(r.t)] = g[part(r.t)] || []).push(r.total); });
+    const ps = Object.entries(g).filter(([, v]) => v.length >= 4).map(([k, v]) => [k, v.reduce((s, x) => s + x, 0) / v.length]).sort((a, b) => b[1] - a[1]);
+    if (ps.length >= 2 && ps[0][1] - ps[ps.length - 1][1] >= 4) tips.push(`You score best in the ${ps[0][0]} (${Math.round(ps[0][1])} on average, against ${Math.round(ps[ps.length - 1][1])} in the ${ps[ps.length - 1][0]}). Put the hard work there.`);
+  }
+  return { stats, tips };
+}
+const scaleShort0 = r => `${r.label || ''}`.split(' · ').slice(0, 2).join(' · ') || `${r.root} ${r.type}`;

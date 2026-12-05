@@ -73,13 +73,21 @@ function flushRun() {
   const prior = runsOf(profile), sameScale = prior.filter(r => r.inst === rec.inst && histScaleKey(r) === histScaleKey(rec)), best = histIsBest(sameScale, rec);
   const coach = coachReview(rec, prior, { best });
   runsAdd(rec);
-  sc.lastRun = { rec, coach, best, streak: histDayStreak(runsOf(profile)) };
+  const mine = runsOf(profile);
+  sc.lastRun = { rec, coach, best, streak: histDayStreak(mine), cmp: histCompare(prior, rec), spots: histSpots(rec), habits: histHabits(mine, rec) };
   renderResult();
 }
 
 // ---- the result card
 const BAND_CLS = { Distinction: 'dist', Merit: 'merit', Pass: 'pass', 'Below Pass': 'below' };
-const resBar = (label, w, v) => `<div class="rb"><span>${label}<small> ${w}%</small></span><div class="rb-t"><i style="width:${Math.max(2, Math.min(100, v)).toFixed(0)}%"></i></div><b>${v.toFixed(0)}</b></div>`;
+const resDelta = d => d == null ? '' : d === 0 ? '<span class="dl same">same</span>' : `<span class="dl ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲ +' : '▼ −'}${Math.abs(d)}</span>`;
+const resBar = (label, w, v, d) => `<div class="rb"><span>${label}<small> ${w}%</small></span><div class="rb-t"><i style="width:${Math.max(2, Math.min(100, v)).toFixed(0)}%"></i></div><b>${v.toFixed(0)}</b>${resDelta(d) || '<span></span>'}</div>`;
+const resCell = x => {
+  const cls = !x.k || typeof x.c !== 'number' ? 'miss' : Math.abs(x.c) <= 10 ? 'ok' : Math.abs(x.c) <= 20 ? 'warn' : 'bad';
+  const v = !x.k ? 'missed' : typeof x.c !== 'number' ? '–' : `${x.c > 0 ? '+' : x.c < 0 ? '−' : ''}${Math.abs(x.c).toFixed(0)}¢`;
+  return `<div class="nc ${cls}" title="${esc(x.n)}: ${x.k ? v : 'not played'}"><b>${esc(String(x.n).replace('#', '♯'))}</b><span>${v}</span></div>`;
+};
+const resMap = r => ['u', 'd'].map(d => { const ns = (r.notes || []).filter(x => x.d === d); return ns.length ? `<div class="nm-row"><em>${d === 'u' ? 'Up' : 'Down'}</em><div class="nm">${ns.map(resCell).join('')}</div></div>` : ''; }).join('');
 const resDir = (name, d) => d.n ? `${name} ${d.bias == null ? 'not played' : `${d.bias >= 0 ? '+' : '−'}${Math.abs(d.bias).toFixed(0)}¢ ${Math.abs(d.bias) < 5 ? '(centred)' : d.bias > 0 ? '(sharp)' : '(flat)'}`}` : '';
 // The result stays until the next session starts, so it has a Result button like the Scorecard: shown when a run ends, hidden or shown again on demand.
 let resOpen = true;
@@ -88,16 +96,34 @@ function clearResult() { sc.lastRun = null; const el = $('scResult'); if (el) el
 function renderResult() {
   const el = $('scResult'), L = sc.lastRun; if (!el) return;
   if (!L) { el.innerHTML = ''; syncResBtn(); return; }
-  const r = L.rec, list = a => `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  el.innerHTML = `<div class="res-head"><div class="res-score"><b>${r.total}</b><small>/100</small></div>
+  const r = L.rec, c = L.cmp || {}, H = L.habits || { stats: {}, tips: [] }, list = a => `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  const vs = c.prev ? `${resDelta(c.dPrev)} vs your last run (${c.prev.total})` : 'First run of this scale. It becomes your baseline.';
+  const spark = c.series && c.series.length > 1 ? `<div class="res-spark" title="Your last runs of this scale">${c.series.map((v, i) => `<i class="${i === c.series.length - 1 ? 'now' : ''}" style="height:${Math.max(8, v)}%" title="${v}"></i>`).join('')}</div>` : '';
+  const spots = L.spots && L.spots.length ? `<ul class="spots">${L.spots.map(x => `<li><b>${esc(String(x.name).replace('#', '♯'))}</b> ${x.miss ? `was not played (${x.dir})` : `${Math.abs(x.c).toFixed(0)}¢ ${x.c > 0 ? 'sharp' : 'flat'} (${x.dir}): aim the finger a touch ${x.c > 0 ? 'lower' : 'higher'}`}</li>`).join('')}</ul>` : '<p class="mut">No note was more than 10¢ out. Clean.</p>';
+  const hs = H.stats || {};
+  el.innerHTML = `<div class="res-grid">
+  <section class="res-a">
+    <div class="res-head"><div class="res-score"><b>${r.total}</b><small>/100</small></div>
     <div><span class="band ${BAND_CLS[r.band]}">${r.band}</span>${L.best ? ' <span class="pbadge">★ Personal best</span>' : ''}
+    <div class="res-vs">${vs}</div></div>${spark}</div>
     <div class="mut res-sub">${esc(r.label.split(' · ').slice(0, 2).join(' · '))} · ${r.bpm} BPM · ${r.mode === 'wait' ? 'Wait for note' : 'Tempo-locked'} · pass ${r.pass}${r.eng ? ' · ' + (r.eng === 'strict' ? 'Strict' : 'Practical') + ' grading' : ''}</div>
     ${r.cov != null && r.cov < 0.6 ? `<div class="warn-t res-sub">The microphone heard only ${Math.round(r.cov * 100)}% of each note. Move it closer, quiet the room, or raise the input level: this score may be lower than your playing deserves.</div>` : ''}
     ${r.off != null && Math.abs(r.off) >= 8 ? `<div class="mut res-sub">Your whole scale sat ${Math.abs(r.off).toFixed(0)}¢ ${r.off > 0 ? 'sharp' : 'flat'}. Up to 12¢ of that is forgiven in the score${Math.abs(r.off) > 12 ? ' and the rest counts against you' : ''}, so check your tuning or your first note.</div>` : ''}
-    ${L.streak > 1 ? `<div class="mut res-sub">${L.streak}-day practice streak</div>` : ''}</div></div>
-    <div class="res-bars">${resBar('Pitch &amp; intonation', 50, r.pitch)}${resBar('Fluency &amp; pulse', 30, r.fluency)}${resBar('Tone &amp; steadiness', 20, r.tone)}</div>
+    <div class="res-bars">${resBar('Pitch &amp; intonation', 50, r.pitch, c.dPitch)}${resBar('Fluency &amp; pulse', 30, r.fluency, c.dFluency)}${resBar('Tone &amp; steadiness', 20, r.tone, c.dTone)}</div>
+    ${c.n ? `<div class="mut res-sub">Changes are against the average of your last ${Math.min(5, c.n)} runs of this scale.</div>` : ''}
     <div class="mut res-dir">${[resDir('Going up', r.up), resDir('Coming down', r.down)].filter(Boolean).join(' · ')}</div>
-    <h4>What you're doing well</h4>${list(L.coach.strengths)}<h4>What to improve</h4>${list(L.coach.focus)}`;
+  </section>
+  <section class="res-b">
+    <h4>Note by note <small>cents from the centre of each note</small></h4>${resMap(r)}
+    <div class="nm-key"><span class="ok">within 10¢</span><span class="warn">10 to 20¢</span><span class="bad">over 20¢</span><span class="miss">missed</span></div>
+    <h4 class="h-fix">Where to improve</h4>${spots}
+  </section>
+  <section class="res-c"><h4 class="h-ok">What you're doing well</h4>${list(L.coach.strengths)}</section>
+  <section class="res-c"><h4 class="h-fix">What to work on next</h4>${list(L.coach.focus)}</section>
+  <section class="res-h"><h4 class="h-hab">Your practice habits</h4>
+    <div class="hab-tiles"><div><b>${hs.todayRuns || 1}</b><span>runs today</span></div><div><b>${hs.weekDays || 1}<small>/7</small></b><span>days this week</span></div><div><b>${L.streak || 1}</b><span>day streak</span></div><div><b>${hs.sessionRuns || 1}</b><span>runs this session${hs.sessionMin ? ` · ${hs.sessionMin} min` : ''}</span></div></div>
+    ${H.tips.length ? list(H.tips) : '<p class="mut">Keep practising: habit tips appear once there are a few days of runs.</p>'}</section>
+  </div>`;
   resOpen = true; syncResBtn();   // a fresh result opens by itself
 }
 if ($('scResBtn')) $('scResBtn').onclick = () => { resOpen = !resOpen; syncResBtn(); if (resOpen) $('scResult').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
