@@ -353,7 +353,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('scPlaye
 // the settings pop-up is shared with Piece practice (js/app/player-chrome.js)
 plWirePopover({ btn: 'scSetBtn', pop: 'scSetPop', bpm: 'scBpm', bpmTxt: 'scSetBpm', bpmBtns: ['bpmDn', 'bpmUp'], shutOn: ['scStart', 'scDemo'] });
 // the scorecard stays hidden until asked for, so the display has the screen
-$('scCardBtn').onclick = () => { const p = $('scCardPanel'), open = p.hidden; p.hidden = !open; $('scCardBtn').setAttribute('aria-expanded', String(open)); if (open) { renderCard(); renderSummary(); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
+if ($('scCardBtn')) $('scCardBtn').onclick = () => { const p = $('scCardPanel'), open = p.hidden; p.hidden = !open; $('scCardBtn').setAttribute('aria-expanded', String(open)); if (open) { renderCard(); renderSummary(); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
 
 $('scSig').addEventListener('change', () => { SV.key = ''; svRender(); });   // the barlines and the time signature follow the Beats choice
 
