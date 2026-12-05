@@ -96,10 +96,10 @@ function loop() {
   const t = ctx.currentTime - t0;
   if (t < recTickT) recTickT = -1;   // the microphone was switched off and on again: this clock started over
   let rms = 0, pk = 0; for (let i = 0; i < buf.length; i++) { rms += buf[i] * buf[i]; const a = Math.abs(buf[i]); if (a > pk) pk = a; } rms = Math.sqrt(rms / buf.length);
-  updateLevel(rms, pk); calibFrame(rms, pk);
+  updateLevel(rms, pk); calibFrame(rms, pk); recCalFrame(rms, pk);
   let f = null, fR = null, rA = null; frameCl = null; frameT = t; frameRms = rms; { let s = 0; const n = Math.min(1024, buf.length); for (let i = buf.length - n; i < buf.length; i++) s += buf[i] * buf[i]; frameFast = Math.sqrt(s / n); }   // the newest 23 ms: where a re-strike shows first
   const G = +$('gate').value;
-  gateOn = rms > G || (gateOn && rms > G * 0.6);   // hysteresis: a fading note does not chatter the gate
+  gateOn = rcal ? true : rms > G || (gateOn && rms > G * 0.6);   // hysteresis: a fading note does not chatter the gate
   // Sustain tracking: once the tuner has a note, a decaying string keeps reading (down to about -14 dB under the gate)
   // as long as it stays within 45 cents of that note. A new note still has to pass the normal gate and confidence.
   const track = (tab === 'tuner' || sc.running) && !recording && trkF > 0 && t - trkT < 0.4;   // same for the tuner and for Practice
@@ -115,6 +115,7 @@ function loop() {
       lo = Math.max(25, noteToFreq(Math.min(...sc.seq) - 5, a4())); hi = noteToFreq(Math.max(...sc.seq) + 5, a4());
     }
     if (tab === 'piece' && typeof peFreqRange === 'function') { const R = peFreqRange(); if (R) { lo = R[0]; hi = R[1]; } }   // Piece practice knows its notes: search only around them
+    if (rcal) { lo = 55; hi = 2200; }   // calibrating the Recorder: listen wide, the notes played set the range
     const hp = lo < 50 ? Math.max(20, lo * 0.7) : 70;   // only low instruments (bass) need a lower cut-off
     if (Math.abs(hp - hpCut) > 3) { hpCut = hp; hpNode.frequency.value = hp; }
     const cut = Math.min(6000, Math.max(1000, hi * 3));
@@ -122,6 +123,7 @@ function loop() {
     const rm = recording ? recModeCfg() : null, dl = recording ? null : drillListen(lo);
     const yb = rm && rm.win && lo >= 80 ? buf.subarray(buf.length - rm.win) : dl && dl.win < buf.length ? buf.subarray(buf.length - dl.win) : buf; frameWinS = yb.length / ctx.sampleRate;   // fast mode and quick music: only the newest samples, so a quick note change is not smeared
     const r = f0Engine().frame(yb, ctx.sampleRate, lo, hi), conf = +$('conf').value;
+    if (rcal) recCalPitch(r);
     const near = r && track && Math.abs(centsBetween(r.freq, trkF)) < 45;
     if (r && (gateOn ? r.clarity > conf : near && r.clarity > 0.5) || (near && r.clarity > 0.5)) { f = r.freq; frameCl = r.clarity; }
     if (recording && gateOn) { fR = recPitch(r, rms, pk, conf); rA = r; }   // the recorder is stricter than the tuner: fewer wrong notes from noise

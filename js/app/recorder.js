@@ -300,3 +300,36 @@ $('recListBox').addEventListener('click', async e => {
   } catch (err) { msg('Could not open: ' + (err && err.message ? err.message : err)); }
   b.disabled = false;
 });
+
+// ---- Calibrate for recording: 2 s of quiet, then 8 s of real music; js/core/rec-calib.js works out the boost, gate and pitch range ----
+let rcal = null;
+const recCalMsg = t => { $('recInfo').textContent = t; };
+function recCalFrame(rms, pk) {   // called for every microphone frame (profiles.js); the pitch is added by recCalPitch
+  if (!rcal) return;
+  if (recording) { rcal = null; $('recCal').disabled = false; return; }
+  const now = performance.now();
+  if (rcal.phase === 'quiet') {
+    if (now > rcal.skip) rcal.quiet.push(rms);   // not the sound of the button press
+    if (now >= rcal.end) { rcal.phase = 'play'; rcal.end = now + 8000; recCalMsg('Now play your music for 8 seconds: soft notes and loud notes, across the range you use.'); }
+  } else {
+    rcal.fr.push({ rms, pk, f: null, c: 0 });
+    const left = Math.ceil((rcal.end - now) / 1000); if (left !== rcal.left) { rcal.left = left; recCalMsg(`Keep playing… ${left} s`); }
+    if (now >= rcal.end) recCalDone();
+  }
+}
+function recCalPitch(r) { const l = rcal && rcal.fr[rcal.fr.length - 1]; if (l && r) { l.f = r.freq; l.c = r.clarity; } }
+function recCalDone() {
+  const c = rcal; rcal = null; $('recCal').disabled = false;
+  const R = recCalibSolve(c.quiet, c.fr, { boost: +$('boost').value, a4: a4() });
+  if (!R.ok) { recCalMsg(R.why); return; }
+  $('boost').value = R.boost; $('boostVal').textContent = R.boost + '×'; if (boostNode) boostNode.gain.value = R.boost;
+  $('gate').value = R.gate; updateGateMark(); $('fmin').value = R.fmin; $('fmax').value = R.fmax; saveSettings();
+  recCalMsg(`${R.rating}: ${R.snr.toFixed(0)} dB over the room. Gate ${R.gate.toFixed(3)}, boost ${R.boost}×, range ${R.fmin}-${R.fmax} Hz. ${R.advice}`);
+}
+$('recCal').onclick = async () => {
+  if (recording || detBusy || rcal) return;
+  if (!listening) { await ensureMic(); if (!listening) return; }
+  const now = performance.now(), c = rcal = { phase: 'quiet', quiet: [], fr: [], skip: now + 300, end: now + 2300, left: -1 };
+  $('recCal').disabled = true; recCalMsg('Stay quiet for 2 seconds…');
+  setTimeout(() => { if (rcal === c) { rcal = null; $('recCal').disabled = false; recCalMsg('Calibration stopped: no sound arrived from the microphone.'); } }, 20000);
+};
