@@ -267,8 +267,6 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   ok(lib.histPeriodChange(runs, 20, now) === null && lib.histPeriodChange(runs, 0, now) === null && lib.histPeriodChange(runs, 6, now) === 17, 'histPeriodChange: this period against the one before, null when either is empty');
   const sm = lib.histSmooth([10, 20, 30, 40], 2);
   ok(sm.join() === '10,15,25,35', 'histSmooth: moving average that reaches the first point');
-  const cal = lib.histCalendar(runs, 4, now);
-  ok(cal.cells.length === 28 && cal.days === 4 && cal.cells.filter(c => c.n).length === 4, 'histCalendar: 4 weeks of cells, one per practice day');
 }
 // ---- tempo and setup changes
 {

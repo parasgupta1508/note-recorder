@@ -192,14 +192,6 @@ function histPeriodChange(runs, days, now = Date.now()) {
 }
 // Moving average with a window that shrinks at the start, so the line reaches the first point.
 const histSmooth = (v, win = 5) => v.map((_, i) => { const a = v.slice(Math.max(0, i - win + 1), i + 1); return a.reduce((s, x) => s + x, 0) / a.length; });
-// Practice calendar: one cell per day for `weeks` weeks ending today, oldest first, Monday-first columns. n = runs that day.
-function histCalendar(runs, weeks = 12, now = Date.now()) {
-  const mid = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();   // local midnight, so a daylight-saving change cannot shift a day
-  const cnt = new Map(); runs.forEach(r => { const k = mid(new Date(r.t)); cnt.set(k, (cnt.get(k) || 0) + 1); });
-  const nd = new Date(now), todayK = mid(nd), dow = (nd.getDay() + 6) % 7, back = dow + (weeks - 1) * 7, cells = [];
-  for (let i = 0; i < weeks * 7; i++) { const d = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() - back + i), k = d.getTime(); cells.push({ t: k + 12 * 3600000, n: cnt.get(k) || 0, future: k > todayK }); }
-  return { cells, days: cells.filter(c => c.n).length };
-}
 
 // ---- tempo and setup changes (pure) ----
 const HIST_CLEAN = 85;   // a run this good counts as "clean" at its tempo (the Scale Trainer's own threshold)
