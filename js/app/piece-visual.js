@@ -124,7 +124,7 @@ function pwBuildStaff(W) {
 function pwBuildNeck(W, big) {
   const p = PE.plan, inst = p.inst, tl = p.tl, strings = pwStrings(inst), box = $('pzNeck'), showAll = big && $('pzShow').value === 'all', inPiece = new Set(tl.map(n => n.midi % 12));
   if (inst === 'chromatic') {   // piano keys, filling the width, the name on every key the piece uses
-    const lo = Math.min(...tl.map(n => n.midi)), hi = Math.max(...tl.map(n => n.midi)), kb = visKeys(lo - 1, hi + 1), kw = Math.min(big ? 72 : 60, (W - 8) / kb.units), H = big ? 170 : 110, ox = Math.max(4, (W - kb.units * kw) / 2), inMidi = new Set(tl.map(n => n.midi));
+    const lo = Math.min(...tl.map(n => n.midi)), hi = Math.max(...tl.map(n => n.midi)), kb = visKeys(lo - 1, hi + 1), kw = Math.min(big ? 72 : 60, (W - 8) / kb.units), H = big ? neckFitH(box, true, 1, 170, 70, 460) : 110, ox = Math.max(4, (W - kb.units * kw) / 2), inMidi = new Set(tl.map(n => n.midi));
     let out = '';
     for (const k of kb.keys.filter(k => !k.black)) out += `<rect class="pk${inMidi.has(k.midi) ? ' sc' : ''}" data-m="${k.midi}" x="${ox + k.x * kw}" y="2" width="${kw - 1.5}" height="${H}" rx="4"/>` + (inMidi.has(k.midi) || k.midi % 12 === 0 ? `<text class="kn${inMidi.has(k.midi) ? ' sc' : ''}" x="${ox + k.x * kw + (kw - 1.5) / 2}" y="${H - 8}" text-anchor="middle" font-size="${big ? 13 : 12}">${pwSharp(midiName(k.midi))}</text>` : '');
     for (const k of kb.keys.filter(k => k.black)) out += `<rect class="pk blk${inMidi.has(k.midi) ? ' sc' : ''}" data-m="${k.midi}" x="${ox + k.x * kw}" y="2" width="${k.w * kw}" height="${H * 0.6}" rx="3"/>` + (inMidi.has(k.midi) ? `<text class="kn blkn" x="${ox + k.x * kw + k.w * kw / 2}" y="${H * 0.6 - 7}" text-anchor="middle" font-size="${big ? 11 : 10}">${pwSharp(midiName(k.midi).replace(/-?\d+$/, ''))}</text>` : '');
@@ -132,7 +132,7 @@ function pwBuildNeck(W, big) {
   }
   const bowed = pwBowed(inst), places = PW.places, rowsN = strings.length, vp = VIOLIN_POSITIONS[p.pos] ? VIOLIN_POSITIONS[p.pos][1] : VIOLIN_POSITIONS[1][1];
   const maxOff = Math.max(5, ...places.filter(Boolean).map(q => q.offset)), total = bowed ? Math.max(big ? 9 : 8, maxOff + 2) : Math.min(15, Math.max(big ? 8 : 5, maxOff + 1));
-  const x0 = 52, bw = W - x0 - 10, rh = big ? 40 : 28, H = 14 + rowsN * rh, xAt = n => x0 + visFretX(n, total) * bw, yRow = r => 12 + r * rh + rh / 2 - 2;
+  const x0 = 52, bw = W - x0 - 10, rh = big ? neckFitH(box, true, rowsN, 40, 110, 120) : 28, nk = rh / 40, H = 14 + rowsN * rh, xAt = n => x0 + visFretX(n, total) * bw, yRow = r => 12 + r * rh + rh / 2 - 2;
   const xDot = off => off === 0 ? x0 - 18 : bowed ? xAt(off) : (xAt(off - 1) + xAt(off)) / 2, openOf = r => strings[strings.length - 1 - r];
   let out = `<defs><linearGradient id="pwWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3422"/><stop offset=".5" stop-color="#2c1f14"/><stop offset="1" stop-color="#1a120b"/></linearGradient><linearGradient id="pwStr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f3f8"/><stop offset="1" stop-color="#9aa3b8"/></linearGradient></defs><rect class="board" x="${x0}" y="8" width="${bw}" height="${rowsN * rh}" rx="4"/>`;
   if (!bowed) for (let f = 0; f <= total; f++) out += `<line class="fret${f === 0 ? ' nut' : ''}" x1="${xAt(f)}" x2="${xAt(f)}" y1="8" y2="${8 + rowsN * rh}"/>` + (f > 0 && (big || [3, 5, 7, 9, 12, 15].includes(f)) ? `<text class="fn" x="${(xAt(f - 1) + xAt(f)) / 2}" y="${H + 9}" text-anchor="middle" font-size="9">${f}</text>` : '');
@@ -145,7 +145,7 @@ function pwBuildNeck(W, big) {
     let f = ''; if (bowed) { const d = FINGER_BY_DELTA[off - vp.f1]; if (off === 0) f = '0'; else if (d) f = d[0]; else continue; } else if (off > total) continue;
     seen.add(r + ':' + off); dots.push({ row: r, off, scale: inPiece.has((openOf(r) + off) % 12), f });
   }
-  dots.sort((a, b) => a.scale - b.scale).forEach(d => { out += `<circle class="dot${d.scale ? ' sc' : ''} f${/^\d$/.test(d.f) ? d.f : 'x'}" cx="${xDot(d.off)}" cy="${yRow(d.row)}" r="${big ? (d.scale ? 12 : 6) : (d.scale ? 8 : 4)}"/>` + (d.scale && d.f !== '' && (big || d.off === 0) ? `<text class="df" x="${xDot(d.off)}" y="${yRow(d.row) + (big ? 4.5 : 3.5)}" text-anchor="middle" font-size="${big ? 13 : 10}">${d.f}</text>` : ''); });
+  dots.sort((a, b) => a.scale - b.scale).forEach(d => { out += `<circle class="dot${d.scale ? ' sc' : ''} f${/^\d$/.test(d.f) ? d.f : 'x'}" cx="${xDot(d.off)}" cy="${yRow(d.row)}" r="${big ? (d.scale ? 12 : 6) * Math.max(1, nk) : (d.scale ? 8 : 4)}"/>` + (d.scale && d.f !== '' && (big || d.off === 0) ? `<text class="df" x="${xDot(d.off)}" y="${yRow(d.row) + (big ? 4.5 * Math.max(1, nk) : 3.5)}" text-anchor="middle" font-size="${big ? 13 * Math.max(1, nk) : 10}">${d.f}</text>` : ''); });
   out += `<g id="pwDot" style="display:none"><circle class="ring" r="${big ? 19 : 14}"/><circle class="on" r="${big ? 14 : 10}"/><text class="dn2" text-anchor="middle" y="${big ? 5 : 4}" font-size="${big ? 14 : 12}"></text></g>`;
   const legend = big && bowed ? `<div class="sv-leg"><i class="f0"></i>Open<i class="f1"></i>1st finger<i class="f2"></i>2nd finger<i class="f3"></i>3rd finger<i class="f4"></i>4th finger</div>` : '';
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="${bowed ? 'Fingerboard' : 'Fretboard'}">${out}</svg>` + legend + (big ? '<div id="pwRead" class="sv-read mut" aria-live="polite"></div>' : '');
@@ -291,7 +291,7 @@ function pwRender() {
   if (base !== PW.key) { PW.key = base; pwPlan(); PW.staffKey = PW.neckKey = PW.hwKey = ''; }
   if (v === 'staff' && !eng && PW.staffKey !== base) { PW.staffKey = base; pwBuildStaff(W); }
   if (eng) pgRender('pz', W, pgPieceSource());
-  const nk = base + '|' + v + '|' + $('pzShow').value; if ((v === 'board' || (v === 'staff' && PW.showNeck)) && PW.neckKey !== nk) { PW.neckKey = nk; pwBuildNeck(W, v === 'board'); }
+  const nk = base + '|' + v + '|' + $('pzShow').value + '|' + ($('pzNeck').clientHeight || 0); if ((v === 'board' || (v === 'staff' && PW.showNeck)) && PW.neckKey !== nk) { PW.neckKey = nk; pwBuildNeck(W, v === 'board'); }
   const hk = base + '|' + v + '|' + PE.bpm + '|' + fallOrient() + '|' + plZoom() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
   pwPaint(); if (!PE.running && PE.demo < 0) pwProgress(0);
   if (!PW.raf && (PE.running || PE.demo >= 0 || ((v === 'tab' || v === 'roll') && PW.hw))) PW.raf = requestAnimationFrame(pwFrame);
