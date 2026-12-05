@@ -1,0 +1,40 @@
+{
+ "summary": {
+  "tempo": 0.741,
+  "onset": 0.49,
+  "dur": 0.784,
+  "bar": 0.85
+ },
+ "cases": {
+  "steady": {
+   "tempo": 0.833,
+   "onset": 0.84,
+   "dur": 0.825,
+   "bar": 0.867
+  },
+  "human": {
+   "tempo": 0.833,
+   "onset": 0.427,
+   "dur": 0.777,
+   "bar": 0.85
+  },
+  "noisy": {
+   "tempo": 0.75,
+   "onset": 0.37,
+   "dur": 0.779,
+   "bar": 0.856
+  },
+  "tapped": {
+   "tempo": 0.958,
+   "onset": 0.626,
+   "dur": 0.912,
+   "bar": 0.957
+  },
+  "rubato": {
+   "tempo": 0.333,
+   "onset": 0.185,
+   "dur": 0.626,
+   "bar": 0.72
+  }
+ }
+}
