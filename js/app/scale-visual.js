@@ -164,7 +164,7 @@ function svBuildTab(W) {
 function svBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): one note per beat, so a note's start is its index times the beat
   const p = sc.plan, tl = p.tl, beat = 60000 / sc.bpm;
-  const fr = fallBuild({ tl, ppm: FL_PPB / beat * plZoom(), W, pre: 'sv', onsetMs: i => i * beat, grid: { stepMs: beat, count: tl.length }, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
+  const fr = fallBuild({ tl, ppm: FL_PPB / beat * plZoom(), W, H: $('scRoll').clientHeight > 150 ? $('scRoll').clientHeight : undefined, pre: 'sv', onsetMs: i => i * beat, grid: { stepMs: beat, count: tl.length }, name: svNoteName, sharp: svSharp, hands: p.inst === 'chromatic', tag: `Piano roll: ${tl.length} notes` });
   SV.fall = fallMount($('scRoll'), fr); SV.hw = SV.fall.hw;
   SV.hwNodes = [...$('scRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
@@ -282,7 +282,7 @@ function svRender() {
   if (base !== SV.key) { SV.key = base; svPlan(); SV.staffKey = SV.neckKey = SV.hwKey = ''; }
   if (v === 'staff' && !eng && SV.staffKey !== base) { SV.staffKey = base; svBuildStaff(W); }
   const nk = base + '|' + v + '|' + $('scShow').value + '|' + ($('scNeck').clientHeight || 0); if ((v === 'board' || (v === 'staff' && SV.showNeck)) && SV.neckKey !== nk) { SV.neckKey = nk; svBuildNeck(W, v === 'board'); }
-  const hk = base + '|' + v + '|' + sc.bpm + '|' + fallOrient() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
+  const hk = base + '|' + ($('scRoll').clientHeight || 0) + '|' + v + '|' + sc.bpm + '|' + fallOrient() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && SV.hwKey !== hk) { SV.hwKey = hk; (v === 'tab' ? svBuildTab : svBuildRoll)(W); SV.hwCur = 0; }
   if (eng) pgRender('sc', W, pgScaleSource());
   svPaint(); if (!sc.running && demoIdx < 0) svProgress(0);
   if (!SV.raf && (sc.running || demoIdx >= 0 || ((v === 'tab' || v === 'roll') && SV.hw))) SV.raf = requestAnimationFrame(svFrame);

@@ -18,8 +18,9 @@
 .rollbox .hn.cur rect{stroke:#fff;stroke-width:1.4;filter:brightness(1.1) drop-shadow(0 0 7px #fff8)}
 /* hit line and keyboard */
 .rollbox .play{stroke:#f97316;stroke-width:3;stroke-linecap:butt} .rollbox .bloom{pointer-events:none;opacity:.45}
-.rollbox .gk{fill:#fffdf8;stroke:#c9c4b8;stroke-width:.7;transition:fill .06s}
-.rollbox .gk.blk{fill:#15171c;stroke:#000;stroke-width:1}
+.rollbox .gk{stroke:#8d887b;stroke-width:.8;transition:fill .06s}
+.rollbox .gk.blk{stroke:#000;stroke-width:1}
+.rollbox .felt{fill:#7a1f24}
 .rollbox .gk.on{fill:#ffe066;filter:none} .rollbox .gk.blk.on{fill:#d9a800}
 .rollbox .kn{fill:#2a2a2e;font-weight:800;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.rollbox .gk{transition:none}}

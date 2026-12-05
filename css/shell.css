@@ -184,7 +184,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
 @media (min-width:720px){
   #tab-scale,#tab-piece{--stage:clamp(340px,calc(100dvh - 250px),700px)}
   #scPlayer:not(.fs):not(:fullscreen)>.visual,#pzPlayer:not(.fs):not(:fullscreen)>.visual{flex:none;height:var(--stage);min-height:0;overflow:hidden;align-content:center}
-  #scRoll,#pzRoll{height:100%}
+  #scRoll,#pzRoll{height:100%} #scPlayer:not(.fs):not(:fullscreen) #scRoll,#pzPlayer:not(.fs):not(:fullscreen) #pzRoll{height:calc(var(--stage) - 16px)}
   #scPlayer:not(.fs):not(:fullscreen) #scNeck,#pzPlayer:not(.fs):not(:fullscreen) #pzNeck{height:calc((var(--stage) - 16px) / var(--z,1))}
   #scRoll>svg,#pzRoll>svg{width:100%;height:100%} #scNeck>svg,#pzNeck>svg{width:100%;max-height:var(--stage)}
 }

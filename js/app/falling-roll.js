@@ -19,13 +19,18 @@ const flClamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function fallBuild(o) {
   const tl = o.tl, W = o.W, pre = o.pre, horiz = (o.orient || FL_ORIENT) === 'h', rec = !!o.rec, ppm = o.ppm;
   let lo = Math.min(...tl.map(n => n.midi)) - 1, hi = Math.max(...tl.map(n => n.midi)) + 1;
-  while (hi - lo < 23) { lo--; hi++; }               // at least two octaves, so a short scale does not get giant keys
+  // A = size across (the pitch axis), Kk = keyboard thickness, Lt = length of the falling area, along the time axis
+  const A = horiz ? (o.H || flClamp(Math.round(W * 0.55), 240, Math.max(260, Math.min(460, Math.round((window.innerHeight || 800) * 0.55))))) : W;
+  // the keyboard fills the width: keys about as wide as a real tutorial's (46 px, 30 px sideways), so the range grows round the notes, up to the 88 keys of a piano, and starts on a C and ends on a B
+  const want = Math.min(52, Math.max(14, Math.ceil(A / (horiz ? 30 : 46))));
+  const whites = () => { let n = 0; for (let m = lo; m <= hi; m++) if (!flBlack(m)) n++; return n; };
+  for (let up = false; whites() < want && (lo > 21 || hi < 108); up = !up) { if (up && hi < 108) hi++; else if (lo > 21) lo--; else hi++; }
+  while (lo % 12 !== 0 && lo > 21) lo--; while (hi % 12 !== 11 && hi < 108) hi++;
   while (flBlack(lo)) lo--; while (flBlack(hi)) hi++;
   const wIdx = {}; let nw = 0;
   for (let m = lo; m <= hi; m++) { wIdx[m] = nw; if (!flBlack(m)) nw++; }
-  // A = size across (the pitch axis), Kk = keyboard thickness, Lt = length of the falling area, along the time axis
-  const A = horiz ? (o.H || flClamp(Math.round(W * 0.55), 240, Math.max(260, Math.min(460, Math.round((window.innerHeight || 800) * 0.55))))) : W, kw = A / nw, bw = kw * 0.62;
-  const Kk = horiz ? flClamp(Math.round(W * 0.14), 56, 100) : flClamp(Math.round(kw * 3.3), 72, 150);
+  const kw = A / nw, bw = kw * 0.62;
+  const Kk = horiz ? flClamp(Math.round(W * 0.14), 56, 100) : flClamp(Math.round(kw * 3.8), 72, 170);
   const Lt = horiz ? W - Kk : (o.H ? o.H - Kk : flClamp(Math.round(W * 0.85), 220, Math.max(240, Math.min(760, Math.round((window.innerHeight || 800) - Kk - 190)))));
   const H = horiz ? A : Lt + Kk;
   const kbStart = horiz ? (rec ? Lt : 0) : (rec ? 0 : Lt);           // where the keyboard begins along the time axis
@@ -39,7 +44,10 @@ function fallBuild(o) {
   const gl = horiz ? 'x1="0" y1="0" x2="0" y2="1"' : 'x1="0" y1="0" x2="1" y2="0"';
   const bl = horiz ? (rec ? 'x1="0" y1="0" x2="1" y2="0"' : 'x1="1" y1="0" x2="0" y2="0"') : (rec ? 'x1="0" y1="1" x2="0" y2="0"' : 'x1="0" y1="0" x2="0" y2="1"');
   const clip = abs(0, A, areaStart, Lt);
-  const defs = `<clipPath id="${pre}FlClip">${R(clip)}/></clipPath>` +
+  const ax = hitAtStart ? (horiz ? 'x1="0" y1="0" x2="1" y2="0"' : 'x1="0" y1="0" x2="0" y2="1"') : (horiz ? 'x1="1" y1="0" x2="0" y2="0"' : 'x1="0" y1="1" x2="0" y2="0"');   // along a key, from the hit side to the free end
+  const defs = `<clipPath id="${pre}FlClip">${R(clip)}/></clipPath><clipPath id="${pre}FlKb">${R(abs(0, A, kbStart, Kk))}/></clipPath>` +
+    `<linearGradient id="${pre}FlWk" ${ax}><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f4f2ec"/><stop offset="1" stop-color="#d9d5ca"/></linearGradient>` +
+    `<linearGradient id="${pre}FlBk" ${ax}><stop offset="0" stop-color="#2d3038"/><stop offset=".78" stop-color="#0e0f13"/><stop offset=".8" stop-color="#262a31"/><stop offset="1" stop-color="#3d424b"/></linearGradient>` +
     `<linearGradient id="${pre}FlGloss" ${gl}><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>` +
     `<linearGradient id="${pre}FlBloom" ${bl}><stop offset="0" stop-color="#22d3ee" stop-opacity="0"/><stop offset="1" stop-color="#22d3ee" stop-opacity=".28"/></linearGradient>`;
   // lanes (one per key) and the time grid
@@ -64,19 +72,24 @@ function fallBuild(o) {
     if (len >= 18 && bs >= 13) s += horiz ? `<text x="${(r.x + 6).toFixed(1)}" y="${(r.y + r.h / 2 + fs * 0.35).toFixed(1)}" font-size="${fs.toFixed(1)}">${nm}</text>` : `<text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.h - 5).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}">${nm}</text>`;
     dyn += s + '</g>';
   });
-  // the keyboard
-  let keys = '', blacks = ''; const bl2 = Kk * 0.62;
+  // the keyboard: pale keys with a soft shade towards the player, glossy black keys, a dark felt strip where the notes arrive.
+  // Every key is a rounded rectangle that starts a little before the keyboard (on the hit side) and is clipped there, so only the free end is rounded.
+  let keys = '', blacks = ''; const bl2 = Kk * 0.62, ext = 12, rr = Math.min(7, kw * 0.18 + 2);
+  const kA = r => hitAtStart ? [kbStart - ext, r + ext] : [kbStart, r + ext];             // along the keys: start and length, with the hidden bit on the hit side
   for (let m = lo; m <= hi; m++) {
-    if (flBlack(m)) blacks += R(abs(lane0(m), bw, hitAtStart ? kbStart : kbStart + Kk - bl2, bl2), 'gk blk', ` data-m="${m}" rx="3"`) + '/>';
+    if (flBlack(m)) { const a0 = hitAtStart ? kbStart - ext : kbStart + Kk - bl2; blacks += R(abs(lane0(m), bw, a0, bl2 + ext), 'gk blk', ` data-m="${m}" rx="${Math.min(4, bw * 0.25).toFixed(1)}" fill="url(#${pre}FlBk)"`) + '/>'; }
     else {
-      keys += R(abs(lane0(m) + 0.5, kw - 1, kbStart, Kk), 'gk', ` data-m="${m}" rx="4"`) + '/>';
+      const [a0, al] = kA(Kk);
+      keys += R(abs(lane0(m) + 0.5, kw - 1, a0, al), 'gk', ` data-m="${m}" rx="${rr.toFixed(1)}" fill="url(#${pre}FlWk)"`) + '/>';
       if (kw >= 15 || m % 12 === 0) {
-        const t = o.sharp(flPcName(m)) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), fs = Math.max(9, Math.min(22, kw * 0.38)).toFixed(1);
-        keys += horiz ? `<text class="kn" x="${(hitAtStart ? kbStart + Kk - 6 : kbStart + 6).toFixed(1)}" y="${(lane0(m) + kw / 2 + 4).toFixed(1)}" text-anchor="${hitAtStart ? 'end' : 'start'}" font-size="${fs}">${t}</text>`
-          : `<text class="kn" x="${(lane0(m) + kw / 2).toFixed(1)}" y="${(hitAtStart ? kbStart + Kk - 7 : kbStart + 14).toFixed(1)}" text-anchor="middle" font-size="${fs}">${t}</text>`;
+        const t = o.sharp(flPcName(m)) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), fs = Math.max(9, Math.min(20, kw * 0.36)).toFixed(1);
+        keys += horiz ? `<text class="kn" x="${(hitAtStart ? kbStart + Kk - 8 : kbStart + 8).toFixed(1)}" y="${(lane0(m) + kw / 2 + 4).toFixed(1)}" text-anchor="${hitAtStart ? 'end' : 'start'}" font-size="${fs}">${t}</text>`
+          : `<text class="kn" x="${(lane0(m) + kw / 2).toFixed(1)}" y="${(hitAtStart ? kbStart + Kk - 9 : kbStart + 16).toFixed(1)}" text-anchor="middle" font-size="${fs}">${t}</text>`;
       }
     }
   }
+  const felt = abs(0, A, hitAtStart ? kbStart : kbStart + Kk - 5, 5);
+  keys = `<g clip-path="url(#${pre}FlKb)">${keys}${blacks}</g>${R(felt, 'felt')}/>`; blacks = '';
   const bloom = horiz ? abs(0, A, rec ? hit - 26 : hit, 26) : abs(0, A, rec ? hit : hit - 26, 26);
   const line = horiz ? `<line class="play" x1="${hit}" x2="${hit}" y1="0" y2="${A}"/>` : `<line class="play" x1="0" x2="${A}" y1="${hit}" y2="${hit}"/>`;
   const svg = `<svg viewBox="0 0 ${horiz ? W : A} ${H}" role="img" aria-label="${o.tag}"><defs>${defs}</defs>${stat}<g clip-path="url(#${pre}FlClip)"><g id="${pre}Hw" data-hw="1">${dyn}</g></g>` +

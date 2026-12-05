@@ -180,7 +180,7 @@ function pwBuildRoll(W) {
   // falling notes onto a keyboard (falling-roll.js): a note starts on its own beat
   const p = PE.plan, tl = p.tl, beat = 60000 / PE.bpm;
   const gh = ppGhosts(), all = tl.concat(...gh.map(g => g.tl)), own = []; gh.forEach((g, k) => g.tl.forEach(() => own.push(k)));   // the other ticked parts fall too, one colour each
-  const fr = fallBuild({ tl: all, ppm: FL_PPB / beat * plZoom(), W, pre: 'pw', onsetMs: i => pwBeatAt(all, i) * beat, grid: { stepMs: beat, count: pwBeats() }, name: i => i < tl.length ? pwNoteName(i) : all[i].noteName, sharp: pwSharp, hands: p.inst === 'chromatic' && !gh.length, color: i => i < tl.length ? '' : PW_PART_COLORS[own[i - tl.length] % PW_PART_COLORS.length], tag: `Piano roll: ${all.length} notes` });
+  const fr = fallBuild({ tl: all, ppm: FL_PPB / beat * plZoom(), W, H: $('pzRoll').clientHeight > 150 ? $('pzRoll').clientHeight : undefined, pre: 'pw', onsetMs: i => pwBeatAt(all, i) * beat, grid: { stepMs: beat, count: pwBeats() }, name: i => i < tl.length ? pwNoteName(i) : all[i].noteName, sharp: pwSharp, hands: p.inst === 'chromatic' && !gh.length, color: i => i < tl.length ? '' : PW_PART_COLORS[own[i - tl.length] % PW_PART_COLORS.length], tag: `Piano roll: ${all.length} notes` });
   PW.fall = fallMount($('pzRoll'), fr); PW.hw = $('pzRoll').querySelector('#pwHw');
   PW.hwNodes = [...$('pzRoll').querySelectorAll('g.hn')].reduce((a, g) => (a[+g.dataset.i] = g, a), []);
 }
@@ -292,7 +292,7 @@ function pwRender() {
   if (v === 'staff' && !eng && PW.staffKey !== base) { PW.staffKey = base; pwBuildStaff(W); }
   if (eng) pgRender('pz', W, pgPieceSource());
   const nk = base + '|' + v + '|' + $('pzShow').value + '|' + ($('pzNeck').clientHeight || 0); if ((v === 'board' || (v === 'staff' && PW.showNeck)) && PW.neckKey !== nk) { PW.neckKey = nk; pwBuildNeck(W, v === 'board'); }
-  const hk = base + '|' + v + '|' + PE.bpm + '|' + fallOrient() + '|' + plZoom() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
+  const hk = base + '|' + ($('pzRoll').clientHeight || 0) + '|' + v + '|' + PE.bpm + '|' + fallOrient() + '|' + plZoom() + '|' + plTabDir(); if ((v === 'tab' || v === 'roll') && PW.hwKey !== hk) { PW.hwKey = hk; (v === 'tab' ? pwBuildTab : pwBuildRoll)(W); PW.hwCur = 0; }
   pwPaint(); if (!PE.running && PE.demo < 0) pwProgress(0);
   if (!PW.raf && (PE.running || PE.demo >= 0 || ((v === 'tab' || v === 'roll') && PW.hw))) PW.raf = requestAnimationFrame(pwFrame);
   else if (v === 'staff' && !PE.running && PE.demo < 0 && PW.curEl) { PW.curEl.style.display = 'none'; PW.bandEl.style.display = 'none'; }
