@@ -281,4 +281,17 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   ok(ch.size === 1 && ch.get(runs[4]).join() === 'bowing', 'histSetupChanges: a new bowing is marked on the run that changed it');
   ok(lib.histSetupChanges([mk(0, 60, 70), mk(1, 60, 70, { root: 2, bow: 'slur4' })]).size === 0, 'histSetupChanges: a different scale is not a change');
 }
+// ---- notes on the fingerboard
+{
+  const V = [55, 62, 69, 76], mkS = (m, name, ok, tries, missed = 0) => ({ m, name, tries, played: tries - missed, missed, inTune: tries - missed ? ok / (tries - missed) : null, bias: 0, abs: 5, series: [] });
+  const b = lib.histBoard([mkS(55, 'G3', 9, 10), mkS(64, 'E4', 2, 10), mkS(69, 'A4', 9, 10), mkS(66, 'F#4', 3, 10)], 'violin', V);
+  const g3 = b.dots.find(d => d.m === 55), e4 = b.dots.find(d => d.m === 64);
+  ok(g3.open && g3.finger === '0' && g3.row === 3, 'histBoard: the open G is on the lowest string, no finger');
+  ok(e4.row === 2 && e4.finger === '1', 'histBoard: E4 is the first finger on the D string in first position');
+  ok(b.byString.length === 3 && b.byFinger.some(f => f.key === '0') && Math.abs(b.byString.find(s => s.label === 'D string').share - 0.25) < 1e-9, 'histBoard: figures per string and per finger (misses count against the share)');
+  ok(b.weak && /1st finger on the D string/.test(b.weak.label) && b.weak.share < 0.7, 'histBoard: the weakest finger and string together is named');
+  ok(lib.histBoard([mkS(60, 'C4', 9, 10)], 'chromatic', V) === null, 'histBoard: nothing for an instrument without fingering');
+  const g = lib.histBoard([mkS(40, 'E2', 8, 10), mkS(45, 'A2', 8, 10), mkS(52, 'E3', 1, 10)], 'guitar', [40, 45, 50, 55, 59, 64]);
+  ok(g.dots.length === 3 && g.byString.length >= 2 && g.byFinger.every(f => /string|Frets/.test(f.label)), 'histBoard: guitar notes are grouped by string and fret zone');
+}
 console.log(fail ? `${fail} FAILED` : 'all evaluation tests passed'); process.exit(fail ? 1 : 0);

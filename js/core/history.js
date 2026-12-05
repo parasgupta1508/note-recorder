@@ -230,3 +230,29 @@ function histSetupChanges(runs) {
   }
   return out;
 }
+
+// ---- where the notes sit on the instrument (pure) ----
+// stats: histNoteStats() of one instrument. strings: open-string MIDI notes, lowest first. Each note gets its string and finger (violin) or string and fret zone (guitar, ukulele)
+// from fingerHint(), so a weak finger or string shows up. Returns { dots, byString, byFinger, weak } or null when the instrument has no fingering.
+function histBoard(stats, inst, strings) {
+  const fretted = ruleFor(inst).fingering === 'fretted';
+  if (!ruleFor(inst).fingering || !strings || !strings.length) return null;
+  const sum = () => ({ tries: 0, played: 0, ok: 0, missed: 0, abs: 0 });
+  const add = (o, s) => { o.tries += s.tries; o.played += s.played; o.missed += s.missed; o.ok += (s.inTune || 0) * s.played; o.abs += (s.abs || 0) * s.played; };
+  const dots = [], str = new Map(), fin = new Map(), combo = new Map();
+  const FIN = { '0': 'Open string', '1': '1st finger', '2': '2nd finger', '3': '3rd finger', '4': '4th finger', '': 'Higher positions' };
+  const zone = o => o === 0 ? ['0', 'Open string'] : o <= 4 ? ['1', 'Frets 1 to 4'] : o <= 9 ? ['2', 'Frets 5 to 9'] : ['3', 'Frets 10 and up'];
+  for (const s of stats) {
+    const h = fingerHint(inst, s.m, strings, fretted ? 'auto' : '1'), p = h && visPlace(h, strings, s.m);
+    if (!p) continue;
+    const sn = h.string, sName = PC_LETTER[strings[strings.length - sn] % 12], fk = fretted ? zone(p.offset) : [p.finger, FIN[p.finger] || FIN['']];
+    dots.push({ m: s.m, name: s.name, row: p.row, offset: p.offset, finger: p.finger, open: p.open, stat: s });
+    const a = str.get(sn) || Object.assign(sum(), { key: sn, label: sName + ' string' }); add(a, s); str.set(sn, a);
+    const b = fin.get(fk[0]) || Object.assign(sum(), { key: fk[0], label: fk[1] }); add(b, s); fin.set(fk[0], b);
+    const ck = sn + '|' + fk[0], c = combo.get(ck) || Object.assign(sum(), { label: (fretted ? '' : fk[1] + ' on the ') + sName + ' string' + (fretted ? ', ' + fk[1].toLowerCase() : '') }); add(c, s); combo.set(ck, c);
+  }
+  const share = o => o.tries ? o.ok / o.tries : null;
+  const fin2 = o => Object.assign(o, { share: share(o) });
+  const weakC = [...combo.values()].filter(c => c.tries >= 8 && share(c) < 0.7).sort((a, b) => share(a) - share(b))[0];
+  return { dots, byString: [...str.values()].sort((a, b) => b.key - a.key).map(fin2), byFinger: [...fin.values()].sort((a, b) => +a.key - +b.key).map(fin2), weak: weakC ? { label: weakC.label, share: share(weakC), tries: weakC.tries } : null };
+}

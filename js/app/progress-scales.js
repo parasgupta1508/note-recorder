@@ -68,12 +68,46 @@ const runsChart = (runs, best) => smoothChart(runs.slice(-60).map(r => ({ t: r.t
 
 const pgChips = (id, items, cur) => `<div class="pg-chips" id="${id}" role="group">${items.map(([v, l]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
 
-function pgNoteCell(s, sel, inst) {
-  const lvl = s.played === 0 ? 'none' : s.abs <= 8 && s.missed / s.tries < 0.25 ? 'ok' : s.abs <= 15 && s.missed / s.tries < 0.25 ? 'warn' : 'bad';
-  const lean = s.played === 0 ? 'not heard' : Math.abs(s.bias) < 5 ? 'centred' : `${pgSigned(s.bias)} ${s.bias > 0 ? 'sharp' : 'flat'}`;
-  return `<button type="button" class="pn ${lvl}${sel ? ' sel' : ''}" data-m="${s.m}" data-i="${esc(inst)}" aria-pressed="${sel}" title="${pgName(s.name)}: tap to see how it moved from run to run">
-    <b>${esc(pgName(s.name))}</b><span class="pn-l">${lean}</span><i class="pn-bar"><u style="width:${s.inTune == null ? 0 : Math.round(s.inTune * 100)}%"></u></i>
-    <small>${s.inTune == null ? '' : Math.round(s.inTune * 100) + '% in tune · '}${s.tries}×${s.missed ? ` · missed ${s.missed}` : ''}</small></button>`;
+// How a note is doing: colour from its average distance from centre and how often it was missed.
+const pgLevel = s => s.played === 0 ? 'none' : s.abs <= 8 && s.missed / s.tries < 0.25 ? 'ok' : s.abs <= 15 && s.missed / s.tries < 0.25 ? 'warn' : 'bad';
+const pgShareLvl = v => v == null ? 'none' : v >= 0.85 ? 'ok' : v >= 0.65 ? 'warn' : 'bad';
+const pgTitle = s => `${pgName(s.name)}: ${s.played ? `${Math.round(s.inTune * 100)}% in tune, ${Math.abs(s.bias) < 5 ? 'centred' : pgSigned(s.bias) + (s.bias > 0 ? ' sharp' : ' flat')}, heard ${s.played} of ${s.tries} times` : 'not heard'}. Tap to follow it.`;
+const PG_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const pgBare = n => pgName(n).replace(/-?\d+$/, '');
+// One small cell: the note, a ▲ (sharp) or ▼ (flat) when it leans 5 cents or more, and the share of times it was in tune.
+function pgCell(s, sel, inst) {
+  const arrow = s.played && s.bias >= 5 ? ' ▲' : s.played && s.bias <= -5 ? ' ▼' : '';
+  return `<button type="button" class="pn ${pgLevel(s)}${sel ? ' sel' : ''}" data-m="${s.m}" data-i="${esc(inst)}" aria-pressed="${sel}" title="${esc(pgTitle(s))}"><b>${esc(pgBare(s.name))}${arrow}</b><span>${s.inTune == null ? '–' : Math.round(s.inTune * 100) + '%'}</span></button>`;
+}
+// One row per octave, the twelve notes of the octave in columns (C to B), so a weak note is found by its place.
+function pgOctaves(stats, inst) {
+  if (!stats.length) return '';
+  const byM = new Map(stats.map(s => [s.m, s])), o0 = Math.floor(stats[0].m / 12), o1 = Math.floor(stats[stats.length - 1].m / 12);
+  let h = `<div class="pg-oct"><div class="pg-orow pg-ohead"><span></span>${PG_NAMES.map(n => `<i>${n}</i>`).join('')}</div>`;
+  for (let o = o0; o <= o1; o++) {
+    h += `<div class="pg-orow"><span class="pg-olab">Oct ${o - 1}</span>`;
+    for (let pc = 0; pc < 12; pc++) { const st = byM.get(o * 12 + pc); h += st ? pgCell(st, st.m === RH.note && inst === RH.noteInst, inst) : `<em class="pc-none${PG_NAMES[pc].length > 1 ? ' sh' : ''}"></em>`; }
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+// The fingerboard (violin, guitar, ukulele): every note you have played sits where it is played, coloured like its cell. Strings run low to high from left to right.
+function pgBoard(inst, B, strings) {
+  if (!B || !B.dots.length) return '';
+  const n = strings.length, fretted = ruleFor(inst).fingering === 'fretted', W = 270, padL = 34, padR = 14, y0 = 44, H = 430, maxOff = Math.max(...B.dots.map(d => d.offset));
+  const total = fretted ? Math.max(5, maxOff + 1) : Math.min(26, Math.max(14, maxOff + 2)), span = H - y0 - 14;
+  const yAt = off => y0 + visFretX(off, total) * span, yOf = d => d.open ? y0 - 20 : yAt(d.offset - (fretted ? 0.5 : 0));
+  const x = row => padL + (W - padL - padR) * ((n - 1 - row) + 0.5) / n;
+  const line = y => `<line class="bd-fret" x1="${padL - 4}" x2="${W - padR + 4}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+  let g = '';
+  if (fretted) { for (let k = 1; k <= total; k++) g += line(yAt(k)) + ([1, 3, 5, 7, 9, 12, 15].includes(k) ? `<text class="bd-lab" x="${padL - 8}" y="${(yAt(k) - 4).toFixed(1)}" text-anchor="end">${k}</text>` : ''); }
+  else for (const [p, def] of Object.entries(VIOLIN_POSITIONS)) g += line(yAt(def[1].f1)) + `<text class="bd-lab" x="${padL - 8}" y="${(yAt(def[1].f1) + 4).toFixed(1)}" text-anchor="end">${p}${['', 'st', 'nd', 'rd'][p] || 'th'}</text>`;
+  g += `<line class="bd-nut" x1="${padL - 4}" x2="${W - padR + 4}" y1="${y0}" y2="${y0}"/>`;
+  for (let r = 0; r < n; r++) g += `<line class="bd-str" x1="${x(r).toFixed(1)}" x2="${x(r).toFixed(1)}" y1="${y0 - 28}" y2="${H - 8}"/><text class="bd-sn" x="${x(r).toFixed(1)}" y="12" text-anchor="middle">${PC_LETTER[strings[n - 1 - r] % 12].replace('#', '♯')}</text>`;
+  for (const d of B.dots) { const sel = d.m === RH.note && inst === RH.noteInst, cx = x(d.row).toFixed(1), cy = yOf(d); g += `<g class="bd-dot ${pgLevel(d.stat)}${sel ? ' sel' : ''}" data-m="${d.m}" data-i="${esc(inst)}"><title>${esc(pgTitle(d.stat))}</title><circle cx="${cx}" cy="${cy.toFixed(1)}" r="13"/><text x="${cx}" y="${(cy + 4).toFixed(1)}" text-anchor="middle">${esc(pgBare(d.name))}</text></g>`; }
+  const pill = o => `<span class="pg-pill ${pgShareLvl(o.share)}" title="${o.tries} tries">${esc(o.label.replace(' string', ''))} <b>${o.share == null ? '–' : Math.round(o.share * 100) + '%'}</b></span>`;
+  return `<div class="pg-board"><svg class="pg-fb" viewBox="0 0 ${W} ${H}" role="img" aria-label="${fretted ? 'Fretboard' : 'Violin fingerboard'} with each note coloured by how often it is in tune">${g}</svg>
+    <div class="pg-sum"><span>Strings</span>${B.byString.map(pill).join('')}</div><div class="pg-sum"><span>${fretted ? 'Where' : 'Fingers'}</span>${B.byFinger.map(pill).join('')}</div></div>`;
 }
 
 // "clean at 70 BPM of 100" with a bar toward the Trainer's goal tempo.
@@ -129,12 +163,13 @@ function renderRunHistory() {
   }
   const chartCard = `<section class="pg-card pg-chartcard"><h3>${ctitle}${sel ? ' <button type="button" class="pg-x" id="pgNoteX">Show all runs ✕</button>' : ''}</h3>${chart}<p class="mut pg-legend">${legend}</p></section>`;
 
-  // notes, one block per instrument (an instrument's notes are never mixed with another's)
-  const notesCard = `<section class="pg-card"><h3>Notes <small>low to high · tap a note to follow it</small></h3>${noteSets.map(({ inst, stats }) => {
-    const weak = histWeakNotes(stats), wtxt = weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}`}`).join(' · ') : 'No note is consistently out. Every note averages within 10¢.';
-    return `<div class="pg-ninst">${noteSets.length > 1 ? `<h4>${esc(instLabel(inst))}</h4>` : ''}<p class="pg-weak">${wtxt}</p><div class="pg-notes">${stats.map(s => pgNoteCell(s, s.m === RH.note && inst === RH.noteInst, inst)).join('')}</div></div>`;
+  // notes, one block per instrument: a row per octave, and on the right the fingerboard with the same colours
+  const notesCard = `<section class="pg-card"><h3>Notes <small>by octave · tap a note to follow it · ▲ sharp ▼ flat · % in tune</small></h3>${noteSets.map(({ inst, stats }) => {
+    const weak = histWeakNotes(stats), strings = typeof stringsOf === 'function' ? stringsOf(inst) : [], B = histBoard(stats, inst, strings);
+    const wtxt = (B && B.weak ? `Weak spot: <b>${esc(B.weak.label)}</b> (${Math.round(B.weak.share * 100)}% in tune). ` : '') + (weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}`}`).join(' · ') : 'No note is consistently out.');
+    return `<div class="pg-ninst">${noteSets.length > 1 ? `<h4>${esc(instLabel(inst))}</h4>` : ''}<p class="pg-weak">${wtxt}</p><div class="pg-nbody">${pgOctaves(stats, inst)}${pgBoard(inst, B, strings)}</div></div>`;
   }).join('')}
-    <div class="nm-key"><span class="ok">within 8¢ on average</span><span class="warn">8 to 15¢</span><span class="bad">over 15¢ or often missed</span></div></section>`;
+    <div class="nm-key"><span class="ok">in tune (within 8¢ on average)</span><span class="warn">8 to 15¢</span><span class="bad">over 15¢ or often missed</span></div></section>`;
 
   // scales
   const tempo = histTempo(ofInst), goalBpm = typeof TR !== 'undefined' && TR.cfg ? TR.cfg.goal : 0;
@@ -155,7 +190,7 @@ function renderRunHistory() {
   const foot = `<div class="pg-foot"><button type="button" id="rhCsv" class="sec">Export CSV</button><button type="button" id="rhClear" class="sec">Clear history</button>
     <span class="mut">Score = 50% pitch, 30% fluency and pulse, 20% tone. Distinction 87+, Merit 75+, Pass 60+. Kept on this device and in the backup file.</span></div>`;
   body.innerHTML = `<div class="pg-page"><div class="card2 pg-card pg-top"><h3 style="color:${PCOLOR[profile] || 'inherit'}">${esc(profile || 'Scale progress')}</h3>${filters}${tiles}</div>
-    ${chartCard}<div class="pg-cols"><div class="pg-main">${notesCard}${recentCard}</div><div class="pg-side">${scalesCard}${calCard}</div></div>${foot}</div>`;
+    ${chartCard}${notesCard}<div class="pg-cols"><div class="pg-main">${recentCard}</div><div class="pg-side">${scalesCard}${calCard}</div></div>${foot}</div>`;
   pgBind();
 }
 
@@ -165,7 +200,7 @@ function pgBind() {
   chips('pgRange', v => { RH.range = +v; });
   chips('pgMeasure', v => { RH.measure = v; RH.note = null; });
   const s = $('pgScale'); if (s) s.onchange = () => { RH.scale = s.value; renderRunHistory(); };
-  b.querySelectorAll('.pn').forEach(n => n.onclick = () => { const m = +n.dataset.m, i = n.dataset.i, same = RH.note === m && RH.noteInst === i; RH.note = same ? null : m; RH.noteInst = same ? null : i; renderRunHistory(); });
+  b.querySelectorAll('.pn, .bd-dot').forEach(n => n.onclick = () => { const m = +n.dataset.m, i = n.dataset.i, same = RH.note === m && RH.noteInst === i; RH.note = same ? null : m; RH.noteInst = same ? null : i; renderRunHistory(); });
   b.querySelectorAll('.pg-sr').forEach(n => n.onclick = () => { RH.scale = RH.scale === n.dataset.k ? 'all' : n.dataset.k; renderRunHistory(); });
   const x = $('pgNoteX'); if (x) x.onclick = () => { RH.note = null; renderRunHistory(); };
   const c = $('rhCsv'); if (c) c.onclick = () => download(`scale-scores-${stamp()}.csv`, ['date,instrument,scale,bpm,mode,total,band,pitch,fluency,tone,pulse,lag_ms,up_bias_c,down_bias_c,wrong,skipped',
