@@ -318,7 +318,7 @@
   .optbar select,.optbar input{padding:4px 6px;font-size:13px;min-height:32px;width:auto;max-width:150px}
   .optbar input#recBpm{width:64px}
   .optbar .seg.sm{padding:2px;gap:1px;min-height:0} .optbar .seg.sm button{padding:5px 9px;font-size:12.5px;min-height:30px;flex:0 0 auto;border-radius:8px}
-  .optnotes{display:grid;gap:2px} .optnotes .hint2{font-size:12px;margin:0} .optnotes .hint2:empty{display:none}
+  .optnotes{display:none} .optnotes .hint2{font-size:12px;margin:0} .optnotes .hint2:empty{display:none}
   #tab-rec.fs .optbar,#tab-rec.fs .optnotes{display:none}
   /* Free record: Record, the views and every option in ONE compact row (wraps on a phone). Full screen keeps its own layout. */
   #tab-rec:not(.fs) .toolrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px}
