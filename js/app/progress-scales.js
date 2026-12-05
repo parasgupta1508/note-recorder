@@ -68,16 +68,16 @@ const runsChart = (runs, best) => smoothChart(runs.slice(-60).map(r => ({ t: r.t
 
 const pgChips = (id, items, cur) => `<div class="pg-chips" id="${id}" role="group">${items.map(([v, l]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
 
-// How a note is doing: colour from its average distance from centre and how often it was missed.
-const pgLevel = s => s.missed / s.tries >= 0.25 ? 'bad' : s.played === 0 ? 'none' : s.abs <= HIST_INTUNE ? 'ok' : s.abs <= HIST_NEAR ? 'warn' : 'bad';
-const pgShareLvl = v => v == null ? 'none' : v >= 0.85 ? 'ok' : v >= 0.65 ? 'warn' : 'bad';
-const pgTitle = s => `${pgName(s.name)}: ${s.played ? `${Math.round(s.inTune * 100)}% in tune, ${Math.round(s.abs)}¢ off on average (${Math.abs(s.bias) < 5 ? 'no lean' : 'leans ' + pgSigned(s.bias) + (s.bias > 0 ? ' sharp' : ' flat')}), heard ${s.played} of ${s.tries} times` : `not heard in ${s.tries} tries`}. Tap to follow it.`;
+// How a note is doing: its colour is the share of its tries that were in tune.
+const pgShareLvl = v => v == null ? 'none' : v >= HIST_GOOD ? 'ok' : v >= HIST_WEAK ? 'warn' : 'bad';
+const pgLevel = s => pgShareLvl(s.share);   // the same yardstick as the strings, the fingers and the weak spot: the share of tries in tune (a miss counts against)
+const pgTitle = s => `${pgName(s.name)}: ${Math.round((s.share || 0) * 100)}% of ${s.tries} tries in tune. ${s.played ? `Heard ${s.played} of ${s.tries}${s.missed ? ` (${s.missed} not heard)` : ''}; the heard ones averaged ${Math.round(s.abs)}¢ off (${Math.abs(s.bias) < 5 ? 'no lean' : 'leans ' + pgSigned(s.bias) + (s.bias > 0 ? ' sharp' : ' flat')}).` : 'Never heard.'} Tap to follow it.`;
 const PG_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const pgBare = n => pgName(n).replace(/-?\d+$/, '');
 // One small cell: the note, a ▲ (sharp) or ▼ (flat) when it leans 5 cents or more, and the share of times it was in tune.
 function pgCell(s, sel, inst) {
   const arrow = s.played && s.bias >= 5 ? '▲' : s.played && s.bias <= -5 ? '▼' : '';
-  return `<button type="button" class="pn ${pgLevel(s)}${sel ? ' sel' : ''}" data-m="${s.m}" data-i="${esc(inst)}" aria-pressed="${sel}" title="${esc(pgTitle(s))}"><b>${esc(pgBare(s.name))}<i class="ar">${arrow}</i></b><span>${s.inTune == null ? '–' : Math.round(s.inTune * 100) + '%'}</span></button>`;
+  return `<button type="button" class="pn ${pgLevel(s)}${sel ? ' sel' : ''}" data-m="${s.m}" data-i="${esc(inst)}" aria-pressed="${sel}" title="${esc(pgTitle(s))}"><b>${esc(pgBare(s.name))}<i class="ar">${arrow}</i></b><span>${s.share == null ? '–' : Math.round(s.share * 100) + '%'}</span></button>`;
 }
 // One row per octave, the twelve notes of the octave in columns (C to B), so a weak note is found by its place. Twelve columns at any width.
 function pgOctaves(stats, inst) {
@@ -167,15 +167,15 @@ function renderRunHistory() {
   const chartCard = `<section class="pg-card pg-chartcard"><h3>${ctitle}${sel ? ' <button type="button" class="pg-x" id="pgNoteX">Show all runs ✕</button>' : ''}</h3>${chart}<p class="mut pg-legend">${legend}</p></section>`;
 
   // notes, one block per instrument: fingerboard on the left, strings and fingers in the middle, a row per octave on the right
-  const notesCard = `<section class="pg-card"><h3>Notes <small>tap a note, a cell or a dot to follow it · ▲ sharp ▼ flat · % in tune</small></h3>${noteSets.map(({ inst, runs: iruns, stats }) => {
+  const notesCard = `<section class="pg-card"><h3>Notes <small>tap a note, a cell or a dot to follow it · ▲ sharp ▼ flat · % of tries in tune</small></h3>${noteSets.map(({ inst, runs: iruns, stats }) => {
     const weak = histWeakNotes(stats), strings = typeof stringsOf === 'function' ? stringsOf(inst) : [], B0 = histBoardRuns(iruns, inst, strings), B = B0 && B0.dots.length ? B0 : null, fretted = ruleFor(inst).fingering === 'fretted';
     const off = histOffset(iruns), offTxt = off && Math.abs(off.median) >= 5 ? ` Overall your scales sit ${Math.round(Math.abs(off.median))}¢ ${off.median > 0 ? 'sharp' : 'flat'} (middle of ${off.n} runs). The drill takes up to 12¢ of a steady offset out before marking, so the notes here show what is left. If it is always the same, check your tuning or your first note.` : '';
-    const wtxt = (weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}`}`).join(' · ') + '.' : 'No note is consistently out.') + offTxt;
+    const wtxt = (weak.length ? 'Needs work: ' + weak.map(w => `<b>${esc(pgName(w.name))}</b> ${w.missed / w.tries >= 0.25 ? `missed ${w.missed} of ${w.tries}` : Math.abs(w.bias) >= 5 ? `${pgSigned(w.bias)} ${w.bias > 0 ? 'sharp' : 'flat'}` : `${Math.round(w.share * 100)}% in tune, unsteady`}`).join(' · ') + '.' : 'No note is consistently out.') + offTxt;
     return `<div class="pg-ninst">${noteSets.length > 1 ? `<h4 class="pg-ih">${esc(instLabel(inst))}</h4>` : ''}<div class="pg-nbody${B ? '' : ' nob'}">
       ${B ? `<div class="pg-sec pg-sec-fb"><h5>${fretted ? 'Fretboard' : 'Fingerboard'}</h5>${pgBoard(inst, B, strings)}</div><div class="pg-sec pg-sec-fi">${pgFingers(B, fretted)}</div>` : ''}
       <div class="pg-sec pg-sec-oct"><h5>Notes by octave</h5><p class="pg-weak">${wtxt}</p>${pgOctaves(stats, inst)}</div></div></div>`;
   }).join('')}
-    <div class="nm-key"><span class="ok">in tune (within ${HIST_INTUNE}¢ on average)</span><span class="warn">${HIST_INTUNE} to ${HIST_NEAR}¢</span><span class="bad">over ${HIST_NEAR}¢ or often missed</span></div></section>`;
+    <div class="nm-key"><span class="ok">${Math.round(HIST_GOOD * 100)}% or more of tries in tune</span><span class="warn">${Math.round(HIST_WEAK * 100)} to ${Math.round(HIST_GOOD * 100)}%</span><span class="bad">under ${Math.round(HIST_WEAK * 100)}%</span><span class="mut">a note not heard counts as not in tune · in tune = within ${HIST_INTUNE}¢</span></div></section>`;
 
   // scales
   const tempo = histTempo(ofInst), goalBpm = typeof TR !== 'undefined' && TR.cfg ? TR.cfg.goal : 0;
