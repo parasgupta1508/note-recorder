@@ -36,8 +36,7 @@
 /* ---------- result card ---------- */
 .result{background:var(--surface2);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:12px;font-size:17px;line-height:1.45}
 .result[hidden]{display:none}
-.res-grid{display:grid;gap:18px 28px;grid-template-columns:1fr}
-@media (min-width:900px){.res-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)} .res-h{grid-column:1/-1}}
+.res-grid{display:grid;gap:18px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))} .res-h{grid-column:1/-1}
 .res-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .res-score{display:flex;align-items:baseline;gap:3px} .res-score b{font-size:68px;line-height:1;font-weight:750} .res-score small{color:var(--mut);font-size:22px}
 .res-sub{font-size:15.5px;margin-top:6px} .res-vs{font-size:16.5px;margin-top:6px}
@@ -48,8 +47,8 @@
 .band.pass{color:#fde8a6;background:#52410f;border-color:var(--warn)} .band.below{color:#fecaca;background:#552222;border-color:var(--bad)}
 .pbadge{display:inline-block;color:#1b1500;background:var(--warn);border-radius:999px;padding:3px 12px;font-size:15px;font-weight:700}
 .res-bars{display:grid;gap:10px;margin:14px 0 8px}
-.rb{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 36px 52px;gap:10px;align-items:center;font-size:16.5px} .rb small{color:var(--mut)}
-.rb-t{height:12px;border-radius:6px;background:var(--raise);overflow:hidden} .rb-t i{display:block;height:100%;background:var(--acc);border-radius:6px} .rb b{text-align:right}
+.rb{display:grid;grid-template-columns:1fr auto auto;gap:5px 12px;align-items:baseline;font-size:17px} .rb small{color:var(--mut)}
+.rb-t{order:9;grid-column:1/-1;height:12px;border-radius:6px;background:var(--raise);overflow:hidden} .rb-t i{display:block;height:100%;background:var(--acc);border-radius:6px} .rb b{text-align:right}
 .res-dir{font-size:15.5px;margin-top:4px}
 .result h4{margin:0 0 6px;font-size:18px} .result h4 small{font-weight:400;font-size:14px;color:var(--mut);margin-left:6px}
 .result ul{margin:2px 0 0;padding-left:22px} .result li{margin:6px 0}
