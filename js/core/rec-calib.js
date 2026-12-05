@@ -25,7 +25,8 @@ function recCalibSolve(quiet, played, o = {}) {
   const midis = pitched.map(p => 69 + 12 * Math.log2(p.f / a4)).sort((x, y) => x - y);
   const mLo = midis[Math.floor(midis.length * 0.03)], mHi = midis[Math.min(midis.length - 1, Math.floor(midis.length * 0.97))];
   const hz = m => a4 * Math.pow(2, (m - 69) / 12);
-  const fmin = clamp(Math.round(hz(mLo - 3)), 55, 1000), fmax = clamp(Math.round(hz(mHi + 7)), 400, 2500);
+  // generous: a note above or below what was played during calibration must still be heard (a high note lost is worse than a little extra searching)
+  const fmin = clamp(Math.round(hz(mLo - 5)), 55, 1000), fmax = clamp(Math.round(hz(mHi + 12)), 1000, 2500);
   const snr = db(p90) - db(noise), rating = snr >= 30 ? 'Excellent' : snr >= 20 ? 'Good' : snr >= 12 ? 'Fair' : 'Poor';
   const noisy = db(nz) > -40;
   const advice = clip ? 'Your sound was clipping, so the input was lowered. Move the microphone a little further away and run it again.'

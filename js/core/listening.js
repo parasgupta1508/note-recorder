@@ -63,7 +63,7 @@ function analyseSamples(x, sr, opts = {}) {
   const rmsAt = f => { let s = 0, o = f * hop + win - 1024; for (let i = 0; i < 1024; i++) s += x[o + i] * x[o + i]; return Math.sqrt(s / 1024); };
   const lv = new Float32Array(n); for (let f = 0; f < n; f++) lv[f] = rmsAt(f);
   const sorted = Array.from(lv).sort((a, b) => a - b), q = p => sorted[Math.min(n - 1, Math.floor(n * p))] || 0;
-  const gate = Math.max(0.002, q(0.1) * 3, q(0.95) * 0.06);             // adaptive: a quiet file and a loud file both work
+  const gate = opts.gate != null ? opts.gate : Math.max(0.002, q(0.1) * 3, q(0.95) * 0.06);             // adaptive: a quiet file and a loud file both work
   let f = 0;
   const step = lim => {
     for (; f < n && f < lim; f++) {
