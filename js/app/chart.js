@@ -90,7 +90,7 @@ function drawSheet() {
   const dTop = Math.max(topLine, none ? 0 : maxD + 4), dBot = Math.min(botLine, none ? 99 : minD - 3);
   const K = uiK(), bandH = sp => { const st = sp / 2, staffH = (dTop - dBot) * st; return 14 + staffH + 14 + 26 + 6 + (bpm > 0 ? 44 : 26); };
   let sp = Math.round(Math.min(26, Math.max(12, Wc / 46)) * K / 1.1 * (FS() ? 1.15 : 1));
-  const maxH = FS() ? innerHeight - chromeH() : Math.max(300, innerHeight * 0.62); while (sp > 11 && bandH(sp) > maxH) sp--;
+  const maxH = FS() ? innerHeight - chromeH() : Math.max(300, innerHeight * 0.72); while (sp > 11 && bandH(sp) > maxH) sp--;
   const st = sp / 2, padTop = 14, labBot = 14, laneH = 26, rulerH = bpm > 0 ? 44 : 26;
   const staffH = (dTop - dBot) * st, laneTop = padTop + staffH + labBot, rulerTop = laneTop + laneH + 6, H = rulerTop + rulerH;
   lay = { rulerTop };
@@ -210,7 +210,7 @@ function drawSheet() {
 const fb = $('fallBox'); let FR = { sig: '', h: null, nodes: [], act: '', all: [] };
 function drawFall() {
   const Wc = cv.clientWidth, live = liveEvent(), all = live ? events.concat([live]) : events, len = recLen(), bpm = bpmVal();
-  const H = FS() ? Math.max(200, innerHeight - chromeH()) : Math.round(Math.min(760, Math.max(320, Math.min(Wc * 0.9, innerHeight * 0.62)))) ;
+  const H = FS() ? Math.max(200, innerHeight - chromeH()) : Math.round(Math.min(860, Math.max(320, Math.min(Wc * 0.9, innerHeight * 0.72)))) ;
   sizeCanvas(Wc, H);                                                        // the canvas only holds the space; the shared roll sits on top of it
   const now = recording ? len : pbPos(), fps = view.fps, o = fallOrient(), tick = recording ? Math.floor(performance.now() / 90) : 0;
   const sig = [events.length, events.length ? events[events.length - 1].start + events[events.length - 1].dur : 0, live ? 1 : 0, tick, Wc, H, fps | 0, o, recording ? 1 : 0, recSel, $('recColor').value, $('tol').value].join();
@@ -248,7 +248,7 @@ function tabPlace(midi, strings, bowed) {                    // -> { row, label 
 function drawTab() {
   const Wc = cv.clientWidth, box = $('rcTab'), strings = tabStrings(), fing = ruleFor(prof.k).fingering;
   const live = liveEvent(), all = live ? events.concat([live]) : events, len = recLen(), now = recording ? len : pbPos();
-  const H = FS() ? Math.max(200, innerHeight - chromeH()) : Math.round(Math.min(760, Math.max(320, Math.min(Wc * 0.9, innerHeight * 0.62))));
+  const H = FS() ? Math.max(200, innerHeight - chromeH()) : Math.round(Math.min(860, Math.max(320, Math.min(Wc * 0.9, innerHeight * 0.72))));
   sizeCanvas(Wc, H); lay = { rulerTop: 1e9 };
   if (!fing || !strings.length) { if (TB.sig !== 'none') { TB.sig = 'none'; TB.h = null; TB.nodes = []; box.innerHTML = '<div class="rcmsg">Tab shows where each note is played on a violin, guitar or ukulele. Choose one of those instruments in the player menu.</div>'; } syncCtl(now, len); return; }
   const bowed = fing === 'bowed', o = fallOrient(), vertical = o !== 'h', fps = view.fps, tick = recording ? Math.floor(performance.now() / 90) : 0;

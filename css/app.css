@@ -320,6 +320,15 @@
   .optbar .seg.sm{padding:2px;gap:1px;min-height:0} .optbar .seg.sm button{padding:5px 9px;font-size:12.5px;min-height:30px;flex:0 0 auto;border-radius:8px}
   .optnotes{display:grid;gap:2px} .optnotes .hint2{font-size:12px;margin:0} .optnotes .hint2:empty{display:none}
   #tab-rec.fs .optbar,#tab-rec.fs .optnotes{display:none}
+  /* Free record: Record, the views and every option in ONE compact row (wraps on a phone). Full screen keeps its own layout. */
+  #tab-rec:not(.fs) .toolrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px}
+  #tab-rec:not(.fs) .toolrow>.rbar,#tab-rec:not(.fs) .toolrow>.optbar{display:contents}
+  #tab-rec:not(.fs) .toolrow #rec{order:0;min-height:36px;padding:6px 14px;font-size:14px;align-self:flex-end}
+  #tab-rec:not(.fs) .toolrow #recInfo{order:1;flex:1 1 130px;min-width:110px;font-size:12.5px;align-self:center}
+  #tab-rec:not(.fs) .toolrow .segc{order:2;width:auto;grid-template-columns:repeat(3,auto);padding:2px;align-self:flex-end} #tab-rec:not(.fs) .toolrow .segc button{padding:5px 10px;font-size:13px;min-height:30px}
+  #tab-rec:not(.fs) .toolrow .ob{order:3} #tab-rec:not(.fs) .toolrow #clear{order:4;min-height:36px;padding:6px 12px;font-size:13px;align-self:flex-end}
+  #tab-rec:not(.fs){padding:8px} #tab-rec.stack:not(.fs)>*+*{margin-top:6px}
+  @media (min-width:720px){ #tab-rec:not(.fs){padding:12px} #tab-rec.stack:not(.fs)>*+*{margin-top:8px} }
   .ropts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
   .ropts .top,.ropts .full{grid-column:1/-1}
   .ropts select,.ropts input{padding:7px 9px;font-size:14px;width:100%;min-height:40px}
