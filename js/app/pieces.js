@@ -158,15 +158,40 @@ function pcRenderQueue() {
       return `<div class="pc-card">${head}<p class="hint2">${pcEsc(pcInfo(q.piece))}</p><p class="hint2">Will be saved as <b>${pcEsc((DRV_INSTS[inst] || 'Other') + ' / ' + tidyTitle(q.piece.title) + '.' + ext)}</b>${[keyName(q.piece.key), q.piece.timeSig && q.piece.timeSig.join('/') + ' time', q.piece.bpm && Math.round(q.piece.bpm) + ' BPM'].filter(Boolean).map(x => ' · ' + pcEsc(x)).join('')}</p>${warn.length ? `<p class="hint2 bad-t">Check: ${pcEsc(warn.join(' and '))}.</p>` : ''}${bad ? `<p class="hint2 bad-t" role="alert">Cannot be saved to Google Drive: ${pcEsc(bad)}.</p>` : ''}
         <div class="row"><button type="button" data-act="hear" data-i="${i}">Hear</button>${xml ? `<button type="button" data-act="practise" data-i="${i}">Practise now</button>` : ''}<button type="button" class="sec" data-act="drive" data-i="${i}"${drive && !bad ? '' : ' disabled'}>Save to Google Drive</button>${rm}</div>${drive ? '' : '<p class="hint2">Sign in under Settings > Google Drive to save pieces.</p>'}</div>`;
     }
+    if (q.link) return pcYtCard(q, i, head, rm);
     return `<div class="pc-card">${head}<div class="row"><button type="button" data-act="lab" data-i="${i}">Open in Lab</button>${rm}</div><p class="hint2">The Lab turns ${q.link ? 'the video' : 'the recording'} into notes.${q.det.needs === 'helper' ? ' It needs the helper running on your computer.' : ''}</p></div>`;
   }).join('');
 }
+// ----- a YouTube link: fetch the audio only (the helper on this computer does it; no video is kept) -----
+function pcYtCard(q, i, head, rm) {
+  const y = q.yt || (q.yt = { start: 0, len: 60, busy: false, msg: '', bad: false, res: null }), lab = `<button type="button" class="sec" data-act="lab" data-i="${i}">Open in Lab</button>`;
+  if (y.res) return `<div class="pc-card">${head}<p class="hint2">Audio ready: <b>${pcEsc(y.res.title || q.name)}</b> · ${Math.round(y.res.len || y.len)} s from ${Math.round(y.res.start || 0)} s</p><audio controls preload="none" src="${pcEsc(labBase() + '/api/item/' + y.res.id + '/audio')}"></audio>
+    <p class="hint2">Audio only; the video is not kept. Turning it into notes comes in the next step.</p><div class="row"><button type="button" class="sec" data-act="ytagain" data-i="${i}">Choose another part</button>${lab}${rm}</div></div>`;
+  return `<div class="pc-card">${head}<div class="row"><label>Start (s) <input type="number" min="0" max="1200" value="${y.start}" data-yt="start" data-i="${i}" style="width:5em"></label><label>Length (s) <input type="number" min="5" max="300" value="${y.len}" data-yt="len" data-i="${i}" style="width:5em"></label>
+    <button type="button" data-act="ytget" data-i="${i}"${y.busy ? ' disabled' : ''}>${y.busy ? 'Working…' : 'Get audio only'}</button>${lab}${rm}</div>
+    <p class="hint2${y.bad ? ' bad-t' : ''}"${y.bad ? ' role="alert"' : ''}>${pcEsc(y.msg || 'Takes the sound only, never the video. Needs the helper running on this computer.')}</p></div>`;
+}
+async function pcYtGet(q) {
+  const y = q.yt; y.busy = true; y.bad = false; y.msg = 'Checking the helper…'; pcRenderQueue();
+  try {
+    let st; try { st = await labFetchJson('/api/status?fresh=1'); } catch { throw new Error('The helper is not running. In a terminal in the project folder run: node tools/lab/server.js (first time: node tools/lab/setup.js), then try again.'); }
+    if (!st.tools.ytdlp) throw new Error('yt-dlp is not set up. Run: node tools/lab/setup.js'); if (!st.tools.ffmpeg) throw new Error('ffmpeg is missing on this computer.');
+    const start = Math.min(1200, Math.max(0, +y.start || 0)), len = Math.min(300, Math.max(5, +y.len || 60));
+    const { job } = await labFetchJson('/api/fetch', { url: q.link, start, len });
+    y.res = await labWait(job, u => { y.msg = (u.log || []).slice(-1)[0] || 'Working…'; pcRenderQueue(); });
+    if (!y.res || !y.res.id) throw new Error('The helper did not return any audio.'); y.res.start = start; y.res.len = y.res.len || len; y.msg = '';
+  } catch (err) { y.bad = true; y.msg = err.message; }
+  y.busy = false; pcRenderQueue();
+}
+$('pcQueue').addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.yt, q = f && PC.adding[+e.target.dataset.i]; if (q && q.yt) q.yt[f] = +e.target.value; });
 $('pcQueue').addEventListener('click', async e => {
-  const rm = e.target.closest('[data-rm]'); if (rm) { PC.adding.splice(+rm.dataset.rm, 1); pcRenderQueue(); return; }
+  const rm =e.target.closest('[data-rm]'); if (rm) { PC.adding.splice(+rm.dataset.rm, 1); pcRenderQueue(); return; }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const q = PC.adding[+b.dataset.i]; if (!q) return;
   if (b.dataset.act === 'hear') { const p = q.piece; p.id = 'add:' + p.id.replace(/^add:/, ''); Object.assign(p, { categoryPath: ['Just added'], builtin: false, favourite: false, verified: true, pack: null }); PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pvOpen(p.id, true); }   // plays the notes, nothing else is needed
   else if (b.dataset.act === 'practise') { const ok = await ppOpenBytes(new Uint8Array(await q.file.arrayBuffer()), q.name, 'file'); if (ok !== false) { showTab('piece'); PC.adding.splice(PC.adding.indexOf(q), 1); pcRenderQueue(); } }
   else if (b.dataset.act === 'drive') { b.disabled = true; try { const done = await driveUpload([q]); PC.adding = PC.adding.filter(x => !done.includes(x)); } finally { pcRenderQueue(); } }
+  else if (b.dataset.act === 'ytget') { if (!q.yt.busy) pcYtGet(q); }
+  else if (b.dataset.act === 'ytagain') { q.yt.res = null; q.yt.msg = ''; pcRenderQueue(); }
   else if (b.dataset.act === 'lab') { showTab('lab'); if (q.link) $('labYt').value = q.link; else if (typeof labFileChosen === 'function') labFileChosen(q.file); PC.adding.splice(PC.adding.indexOf(q), 1); pcRenderQueue(); }
 });
 
