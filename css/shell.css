@@ -111,6 +111,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
   #tab-scale,#tab-piece{display:flex;flex-direction:column;min-height:calc(100dvh - var(--bar-h))}
   #tab-scale.hide,#tab-piece.hide{display:none}
   #tab-scale>.sc-grid,#tab-piece>.sc-grid,#tab-scale>.sc-grid>.stack:first-child,#tab-piece>.sc-grid>.stack:first-child{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  #tab-scale>.sc-grid,#tab-piece>.sc-grid{align-items:stretch}
+  #tab-scale>.sc-grid>.stack:first-child,#tab-piece>.sc-grid>.stack:first-child{width:100%;align-self:stretch}
   #scPlayer,#pzPlayer{flex:1 1 auto;display:flex;flex-direction:column;gap:10px}
   #scPlayer>.visual,#pzPlayer>.visual{flex:1 1 auto;min-height:clamp(220px,38vh,560px);align-content:center}
 }
@@ -182,7 +184,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--acc)}
 @media (min-width:720px){
   #tab-scale,#tab-piece{--stage:clamp(340px,calc(100dvh - 250px),700px)}
   #scPlayer:not(.fs):not(:fullscreen)>.visual,#pzPlayer:not(.fs):not(:fullscreen)>.visual{flex:none;height:var(--stage);min-height:0;overflow:hidden;align-content:center}
-  #scRoll,#pzRoll,#scNeck,#pzNeck{height:100%}
+  #scRoll,#pzRoll{height:100%}
+  #scPlayer:not(.fs):not(:fullscreen) #scNeck,#pzPlayer:not(.fs):not(:fullscreen) #pzNeck{height:calc((var(--stage) - 16px) / var(--z,1))}
   #scRoll>svg,#pzRoll>svg{width:100%;height:100%} #scNeck>svg,#pzNeck>svg{width:100%;max-height:var(--stage)}
 }
 
