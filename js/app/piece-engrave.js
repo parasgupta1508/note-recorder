@@ -91,3 +91,23 @@ function pgCursor(pre, f) {
   const top = sys.top - bx.top;   // keep the system in view
   if (top < 0 || top + sys.height > box.clientHeight) box.scrollTo({ top: box.scrollTop + top - 20, behavior: 'smooth' });
 }
+// Ghost heads (Scale drills): a copy of each drawn notehead, shifted by what the player did and coloured by its grade. fn(i) -> { c: cents, e: ms or null, cls } or null; beatMs turns a timing error into a share of the note spacing.
+// The copy is put beside the note, not inside it (the cursor measures the note). Shifts are in the drawing's own units: a staff space is the notehead's height; 50 cents = one space, the whole note spacing = 0.9 of a beat.
+function pgGhosts(pre, fn, beatMs) {
+  const st = pgS(pre); st.gh = st.gh || [];
+  st.els.forEach((note, i) => {
+    if (!note) return; const a = fn(i); let g = st.gh[i];
+    if (g && !g.el.isConnected) g = st.gh[i] = null;   // the staff was redrawn
+    if (!a) { if (g) g.el.style.display = 'none'; return; }
+    if (!g) {
+      const nh = note.querySelector('.notehead'); if (!nh || !note.parentNode) return;
+      const rect = nh.getBoundingClientRect(), bb = nh.getBBox(); if (!rect.height || !bb.height) return;
+      const el = nh.cloneNode(true); el.removeAttribute('id'); el.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); el.classList.add('pg-gh'); note.parentNode.appendChild(el);
+      const k = bb.height / rect.height, ra = note.getBoundingClientRect(), other = st.els[i + 1] || st.els[i - 1], ro = other ? other.getBoundingClientRect() : null;
+      const px = ro && Math.abs(ro.top - ra.top) < rect.height * 4 ? Math.abs(ro.left - ra.left) : rect.width * 4;   // the note spacing on screen
+      g = st.gh[i] = { el, h: bb.height, sp: px * k };
+    }
+    const dx = a.e == null ? 0 : Math.max(-0.45, Math.min(0.45, a.e / beatMs)) * g.sp, dy = -Math.max(-1.4, Math.min(1.4, a.c / 50)) * g.h;
+    g.el.setAttribute('transform', `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`); g.el.setAttribute('class', 'notehead pg-gh pg-gh-' + a.cls); g.el.style.display = '';
+  });
+}
