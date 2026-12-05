@@ -284,6 +284,18 @@
     <button id="clear" class="sec">Clear</button>
   </div>
 
+  <div class="optbar" aria-label="Recording options">
+    <div class="ob" id="engWrap"><span>Analysis</span><div class="seg sm" id="engSeg" role="group" aria-label="Analysis mode"><button data-e="live" class="on">Instant</button><button data-e="det">Careful (slower)</button></div></div>
+    <div class="ob hide" id="showWrap"><span>Showing</span><div class="seg sm" id="showSeg" role="group" aria-label="Which result to show"><button data-s="live" class="on">Instant result</button><button data-s="det">Careful result</button></div></div>
+    <label class="ob" title="This sets how certain the app must be before it records a note.&#10;• Notes missing? Choose Fast tempo or Soft &amp; quiet.&#10;• Notes that you didn't play? Choose Standard or Noisy room."><span>Listening</span><select id="recMode"><option value="auto" selected>Auto</option><option value="fast">Fast tempo</option><option value="normal">Standard</option><option value="relaxed">Soft &amp; quiet</option><option value="strict">Noisy room</option></select></label>
+    <label class="ob"><span>Replay sound</span><select id="pbMode"><option value="audio">Recorded sound</option><option value="notes">Detected notes</option></select></label>
+    <label class="ob"><span>Speed</span><select id="pbSpeed" disabled><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select></label>
+    <label class="ob"><span>Colours</span><select id="recColor"><option value="acc" selected>By accuracy</option><option value="note">By note name</option></select></label>
+    <label class="ob"><span>Tempo</span><input id="recBpm" type="number" min="0" max="300" value="0" inputmode="numeric"></label>
+    <label class="ob"><span>Size</span><select id="dispSize" title="How big the notes and text are on the chart"><option value="auto" selected>Auto</option><option value="large">Large</option><option value="xl">Extra large</option></select></label>
+  </div>
+  <div class="optnotes"><div class="hint2" id="engHint"></div><div class="hint2" id="recModeDesc"></div></div>
+
   <div class="rwrap"><canvas id="roll" aria-label="Recorded notes"></canvas><div id="fallBox" class="rollbox" hidden></div><div id="rcTab" class="tabbox" hidden></div><button id="msBtn" aria-pressed="false" title="Show note lengths in the bars" aria-label="Show note lengths">ms</button><button id="fsBtn" aria-pressed="false" title="Full screen (Esc to exit)" aria-label="Full screen">⛶</button></div>
   <div id="noteInfo" class="mut"></div>
   <div class="row" id="recSaveRow"><button id="recSave" class="sec" disabled>Save to Google Drive</button><label class="mut"><input type="checkbox" id="recSaveWav" checked> with the sound</label><span id="recSaveMsg" class="hint2" role="status"></span></div>
@@ -306,26 +318,7 @@
     </div>
   </div>
 
-  <div class="ropts">
-    <div class="field top" id="engWrap"><span>Analysis</span>
-      <div class="seg" id="engSeg" role="group" aria-label="Analysis mode"><button data-e="live" class="on">Instant</button><button data-e="det">Careful (slower)</button></div>
-      <div class="hint2" id="engHint"></div></div>
-    <div class="field full hide" id="showWrap"><span>Showing</span>
-      <div class="seg" id="showSeg" role="group" aria-label="Which result to show"><button data-s="live" class="on">Instant result</button><button data-s="det">Careful result</button></div></div>
-  </div>
 
-  <details class="more" id="recMore">
-    <summary>More options</summary>
-    <div class="ropts">
-    <label class="field top" title="This sets how certain the app must be before it records a note.&#10;• Notes missing? Choose Fast tempo or Soft &amp; quiet.&#10;• Notes that you didn't play? Choose Standard or Noisy room."><span>Listening</span><select id="recMode"><option value="auto" selected>Auto</option><option value="fast">Fast tempo</option><option value="normal">Standard</option><option value="relaxed">Soft &amp; quiet</option><option value="strict">Noisy room</option></select><div class="hint2" id="recModeDesc"></div></label>
-    
-    <label class="field"><span>Replay sound</span><select id="pbMode"><option value="audio">Recorded sound</option><option value="notes">Detected notes</option></select></label>
-    <label class="field"><span>Speed</span><select id="pbSpeed" disabled><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select></label>
-    <label class="field"><span>Colours</span><select id="recColor"><option value="acc" selected>By accuracy</option><option value="note">By note name</option></select></label>
-    <label class="field"><span>Tempo (0 = off)</span><input id="recBpm" type="number" min="0" max="300" value="0" inputmode="numeric"></label>
-    <label class="field last"><span>Display size</span><select id="dispSize" title="How big the notes and text are on the chart"><option value="auto" selected>Auto</option><option value="large">Large</option><option value="xl">Extra large</option></select></label>
-    </div>
-  </details>
 
   <details class="more">
     <summary>Stats, note list &amp; export</summary>

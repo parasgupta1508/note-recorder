@@ -310,6 +310,16 @@
   button.ic{padding:0;width:36px;height:36px;border-radius:10px;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
   .zm button.on{background:var(--acc);color:#fff}
   #tab-rec[data-view="fall"] #rvLive,#tab-rec[data-view="tab"] #rvLive{display:none}
+  /* Free record options: one compact bar above the chart, every control small */
+  .optbar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:flex-end}
+  .optbar .ob{display:grid;gap:2px;font-size:11.5px;color:var(--mut);min-width:0}
+  .optbar .ob.hide{display:none}
+  .optbar .ob>span{line-height:1.1}
+  .optbar select,.optbar input{padding:4px 6px;font-size:13px;min-height:32px;width:auto;max-width:150px}
+  .optbar input#recBpm{width:64px}
+  .optbar .seg.sm{padding:2px;gap:1px;min-height:0} .optbar .seg.sm button{padding:5px 9px;font-size:12.5px;min-height:30px;flex:0 0 auto;border-radius:8px}
+  .optnotes{display:grid;gap:2px} .optnotes .hint2{font-size:12px;margin:0} .optnotes .hint2:empty{display:none}
+  #tab-rec.fs .optbar,#tab-rec.fs .optnotes{display:none}
   .ropts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
   .ropts .top,.ropts .full{grid-column:1/-1}
   .ropts select,.ropts input{padding:7px 9px;font-size:14px;width:100%;min-height:40px}
