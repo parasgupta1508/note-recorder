@@ -12,7 +12,8 @@ function writeMidi(notes, opts = {}) {
   const body = [];
   const vlq = v => { const b = [v & 127]; while ((v >>= 7) > 0) b.unshift((v & 127) | 128); return b; };
   const name = Array.from(String(opts.name || 'notes')).map(c => c.charCodeAt(0) & 127);
-  body.push(0, 0xff, 0x03, ...vlq(name.length), ...name, 0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20);   // track name, tempo 500000 us/beat
+  const us = Math.round(6e7 / Math.max(20, Math.min(400, opts.bpm || 120)));   // opts.bpm only labels the tempo: note times stay on the 120 bpm timeline (0.5 s a beat)
+  body.push(0, 0xff, 0x03, ...vlq(name.length), ...name, 0, 0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255);   // track name, tempo (500000 us/beat by default)
   let last = 0;
   for (const e of ev) { body.push(...vlq(e.t - last), ...e.d); last = e.t; }
   body.push(0, 0xff, 0x2f, 0);

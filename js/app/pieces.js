@@ -165,11 +165,51 @@ function pcRenderQueue() {
 // ----- a YouTube link: fetch the audio only (the helper on this computer does it; no video is kept) -----
 function pcYtCard(q, i, head, rm) {
   const y = q.yt || (q.yt = { start: 0, len: 60, busy: false, msg: '', bad: false, res: null }), lab = `<button type="button" class="sec" data-act="lab" data-i="${i}">Open in Lab</button>`;
-  if (y.res) return `<div class="pc-card">${head}<p class="hint2">Audio ready: <b>${pcEsc(y.res.title || q.name)}</b> · ${Math.round(y.res.len || y.len)} s from ${Math.round(y.res.start || 0)} s</p><audio controls preload="none" src="${pcEsc(labBase() + '/api/item/' + y.res.id + '/audio')}"></audio>
-    <p class="hint2">Audio only; the video is not kept. Turning it into notes comes in the next step.</p><div class="row"><button type="button" class="sec" data-act="ytagain" data-i="${i}">Choose another part</button>${lab}${rm}</div></div>`;
+  if (y.res) return pcYtMelodyCard(q, i, head, rm, lab);
   return `<div class="pc-card">${head}<div class="row"><label>Start (s) <input type="number" min="0" max="1200" value="${y.start}" data-yt="start" data-i="${i}" style="width:5em"></label><label>Length (s) <input type="number" min="5" max="300" value="${y.len}" data-yt="len" data-i="${i}" style="width:5em"></label>
     <button type="button" data-act="ytget" data-i="${i}"${y.busy ? ' disabled' : ''}>${y.busy ? 'Working…' : 'Get audio only'}</button>${lab}${rm}</div>
     <p class="hint2${y.bad ? ' bad-t' : ''}"${y.bad ? ' role="alert"' : ''}>${pcEsc(y.msg || 'Takes the sound only, never the video. Needs the helper running on this computer.')}</p></div>`;
+}
+// ----- from the audio to a written line, checked here before anything is added -----
+function pcYtRoll(r) {                                                 // a small picture of the notes found: time across, pitch up
+  const ns = r.notes; if (!ns.length) return ''; const W = 640, H = 120, end = Math.max(...ns.map(n => n.startBeats + n.durBeats)), lo = Math.min(...ns.map(n => n.midi)) - 1, hi = Math.max(...ns.map(n => n.midi)) + 1, per = r.timeSig[0] * 4 / r.timeSig[1];
+  let g = ''; for (let b = 0; b <= end; b += per) g += `<line x1="${(b / end * W).toFixed(1)}" x2="${(b / end * W).toFixed(1)}" y1="0" y2="${H}" stroke="currentColor" opacity=".18"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="The notes found, time across and pitch up" style="background:rgba(127,127,127,.08);border-radius:6px">${g}${ns.map(n => `<rect x="${(n.startBeats / end * W).toFixed(1)}" y="${(H - (n.midi - lo) / (hi - lo) * (H - 6) - 6).toFixed(1)}" width="${Math.max(2, n.durBeats / end * W - 1).toFixed(1)}" height="5" rx="2" fill="#34d399"/>`).join('')}</svg>`;
+}
+function pcYtMelodyCard(q, i, head, rm, lab) {
+  const y = q.yt, m = y.mel, busy = y.busy ? ' disabled' : '';
+  const audio = `<p class="hint2">Audio ready: <b>${pcEsc(y.res.title || q.name)}</b> · ${Math.round(y.res.len || y.len)} s from ${Math.round(y.res.start || 0)} s</p><audio controls preload="none" src="${pcEsc(labBase() + '/api/item/' + y.res.id + '/audio')}"></audio>`;
+  if (!m) return `<div class="pc-card">${head}${audio}<div class="row"><label class="lab-check"><input type="checkbox" data-yt="band" data-i="${i}"${y.band === false ? '' : ' checked'}> Other instruments play too (separate them first; slower)</label><label>Skip the first (s) <input type="number" min="0" max="300" value="${y.skip || 0}" data-yt="skip" data-i="${i}" style="width:5em"></label></div>
+    <div class="row"><button type="button" data-act="ytmel" data-i="${i}"${busy}>${y.busy ? 'Working…' : 'Find the melody'}</button><button type="button" class="sec" data-act="ytagain" data-i="${i}"${busy}>Choose another part</button>${lab}${rm}</div>
+    <p class="hint2${y.bad ? ' bad-t' : ''}"${y.bad ? ' role="alert"' : ''}>${pcEsc(y.msg || 'Listens to the sound and writes down the tune. Nothing is saved until you press Add to pieces.')}</p></div>`;
+  const r = m.score, bars = r.notes.length ? Math.max(...r.notes.map(n => n.bar)) : 0;
+  return `<div class="pc-card">${head}${audio}<p><b>Check before adding:</b> ${r.notes.length} notes · ${bars} bars · ${Math.round(r.bpm)} BPM</p>${pcYtRoll(r)}
+    ${r.warnings.map(w => `<p class="hint2 bad-t">${pcEsc(w)}</p>`).join('')}
+    <div class="row"><label>Skip the first (s) <input type="number" min="0" max="300" value="${y.skip || 0}" data-yt="skip" data-i="${i}" style="width:5em"></label><label>BPM <input type="number" min="30" max="240" value="${Math.round(r.bpm)}" data-yt="bpm" data-i="${i}" style="width:5em"></label>
+      <button type="button" class="sec" data-act="ytbpm" data-f="0.5" data-i="${i}">÷ 2</button><button type="button" class="sec" data-act="ytbpm" data-f="2" data-i="${i}">× 2</button><button type="button" class="sec" data-act="ytbpm" data-f="1" data-i="${i}">Apply</button></div>
+    <div class="row"><button type="button" data-act="ythear" data-i="${i}">Hear it</button><button type="button" data-act="ytview" data-i="${i}">Staff, roll and tab</button><button type="button" data-act="ytadd" data-i="${i}">Add to pieces</button><button type="button" class="sec" data-act="ytagain" data-i="${i}">Choose another part</button>${rm}</div>
+    <p class="hint2${y.bad ? ' bad-t' : ''}">${pcEsc(y.msg || 'Compare with the audio above. Wrong tempo? Use ÷ 2 or × 2, or type the BPM. Notes before the tune starts? Raise Skip.')}</p></div>`;
+}
+async function pcYtMelody(q) {                                         // the helper separates (optional) and listens; here: pick the tune and write it out
+  const y = q.yt; y.busy = true; y.bad = false; y.msg = 'Listening…'; pcRenderQueue();
+  try {
+    const stem = y.band === false ? '' : 'other', body = { id: y.res.id, engine: 'basicpitch' }; if (stem) body.stem = stem;
+    const { job } = await labFetchJson('/api/midi', body);
+    await labWait(job, u => { y.msg = (u.log || []).slice(-1)[0] || 'Working…'; pcRenderQueue(); });
+    const j = await labFetchJson('/api/item/' + y.res.id + '/basicpitch' + (stem ? '.' + stem : '') + '.json');
+    y.heard = (j.notes || []).map(n => ({ ...n, amp: (n.vel || 80) / 127 }));
+    y.msg = ''; pcYtScore(q);
+  } catch (err) { y.bad = true; y.msg = err.message; }
+  y.busy = false; pcRenderQueue();
+}
+function pcYtScore(q, bpm) {                                           // quick: runs again whenever the skip or the tempo changes
+  const y = q.yt, from = Math.max(0, +y.skip || 0), line = melodyLine((y.heard || []).filter(n => n.start >= from), { lo: 55, hi: 100 });
+  if (line.length < 4) { y.mel = null; y.bad = true; y.msg = 'No clear single melody was found in this part. Try another part, or switch the separating on or off.'; return; }
+  y.bad = false; y.mel = { line, score: audioToScore(line, bpm ? { bpm } : {}) }; y.bpm = y.mel.score.bpm;
+}
+function pcYtXml(q) {
+  const r = q.yt.mel.score, title = tidyTitle(q.yt.res.title || 'YouTube piece');
+  return { title, xml: midiToMusicXml(writeMidi(r.midiNotes, { bpm: r.bpm, name: title }), { title }) };
 }
 async function pcYtGet(q) {
   const y = q.yt; y.busy = true; y.bad = false; y.msg = 'Checking the helper…'; pcRenderQueue();
@@ -183,7 +223,7 @@ async function pcYtGet(q) {
   } catch (err) { y.bad = true; y.msg = err.message; }
   y.busy = false; pcRenderQueue();
 }
-$('pcQueue').addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.yt, q = f && PC.adding[+e.target.dataset.i]; if (q && q.yt) q.yt[f] = +e.target.value; });
+$('pcQueue').addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.yt, q = f && PC.adding[+e.target.dataset.i]; if (q && q.yt) q.yt[f] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; });
 $('pcQueue').addEventListener('click', async e => {
   const rm =e.target.closest('[data-rm]'); if (rm) { PC.adding.splice(+rm.dataset.rm, 1); pcRenderQueue(); return; }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const q = PC.adding[+b.dataset.i]; if (!q) return;
@@ -191,7 +231,12 @@ $('pcQueue').addEventListener('click', async e => {
   else if (b.dataset.act === 'practise') { const ok = await ppOpenBytes(new Uint8Array(await q.file.arrayBuffer()), q.name, 'file'); if (ok !== false) { showTab('piece'); PC.adding.splice(PC.adding.indexOf(q), 1); pcRenderQueue(); } }
   else if (b.dataset.act === 'drive') { b.disabled = true; try { const done = await driveUpload([q]); PC.adding = PC.adding.filter(x => !done.includes(x)); } finally { pcRenderQueue(); } }
   else if (b.dataset.act === 'ytget') { if (!q.yt.busy) pcYtGet(q); }
-  else if (b.dataset.act === 'ytagain') { q.yt.res = null; q.yt.msg = ''; pcRenderQueue(); }
+  else if (b.dataset.act === 'ytagain') { q.yt.res = null; q.yt.mel = null; q.yt.heard = null; q.yt.msg = ''; pcRenderQueue(); }
+  else if (b.dataset.act === 'ytmel') { if (!q.yt.busy) pcYtMelody(q); }
+  else if (b.dataset.act === 'ytbpm') { const y = q.yt, f = +b.dataset.f, cur = f === 1 ? +y.bpm : y.mel.score.bpm * f; y.msg = ''; pcYtScore(q, Math.max(30, Math.min(240, cur))); pcRenderQueue(); }
+  else if (b.dataset.act === 'ythear') { try { const { title, xml } = pcYtXml(q), p = pieceFromMusicXml(xml, { name: title + '.musicxml', instrument: 'violin' }); p.title = title; p.id = 'add:yt-' + q.yt.res.id; Object.assign(p, { categoryPath: ['Just added'], builtin: false, favourite: false, verified: true, pack: null }); PC.lib = PC.lib.filter(x => x.id !== p.id).concat(p); pvOpen(p.id, true); } catch (err) { q.yt.bad = true; q.yt.msg = err.message; pcRenderQueue(); } }
+  else if (b.dataset.act === 'ytview') { const { title, xml } = pcYtXml(q), ok = await ppOpenBytes(new TextEncoder().encode(xml), title + '.musicxml', 'file'); if (ok !== false) showTab('piece'); }
+  else if (b.dataset.act === 'ytadd') { const { title, xml } = pcYtXml(q), f = new File([xml], title + '.musicxml', { type: 'application/vnd.recordare.musicxml+xml' }); PC.adding.splice(PC.adding.indexOf(q), 1); await pcAddFiles([f]); }
   else if (b.dataset.act === 'lab') { showTab('lab'); if (q.link) $('labYt').value = q.link; else if (typeof labFileChosen === 'function') labFileChosen(q.file); PC.adding.splice(PC.adding.indexOf(q), 1); pcRenderQueue(); }
 });
 
