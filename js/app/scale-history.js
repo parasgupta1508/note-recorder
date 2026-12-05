@@ -99,8 +99,8 @@ function renderResult() {
   const r = L.rec, c = L.cmp || {}, H = L.habits || { stats: {}, tips: [] }, list = a => `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const vs = c.prev ? `${resDelta(c.dPrev)} vs your last run (${c.prev.total})` : 'First run of this scale. It becomes your baseline.';
   const spark = c.series && c.series.length > 1 ? `<div class="res-spark" title="Your last runs of this scale">${c.series.map((v, i) => `<i class="${i === c.series.length - 1 ? 'now' : ''}" style="height:${Math.max(8, v)}%" title="${v}"></i>`).join('')}</div>` : '';
-  const spots = L.spots && L.spots.length ? `<ul class="spots">${L.spots.map(x => `<li><b>${esc(String(x.name).replace('#', '♯'))}</b> ${x.miss ? `was not played (${x.dir})` : `${Math.abs(x.c).toFixed(0)}¢ ${x.c > 0 ? 'sharp' : 'flat'} (${x.dir}): aim the finger a touch ${x.c > 0 ? 'lower' : 'higher'}`}</li>`).join('')}</ul>` : '<p class="mut">No note was more than 10¢ out. Clean.</p>';
-  const hs = H.stats || {};
+  const spots = L.spots && L.spots.length ? `<ul class="spots">${L.spots.map(x => `<li><b>${esc(String(x.name).replace('#', '♯'))}</b> ${x.miss ? `was not played (${x.dir})` : `${Math.abs(x.c).toFixed(0)}¢ ${x.c > 0 ? 'sharp' : 'flat'} (${x.dir}): ${esc(histFixWord(r.inst, x.c > 0))}`}</li>`).join('')}</ul>` : '<p class="mut">No note was more than 10¢ out. Clean.</p>';
+  const hs = H.stats || {}, hint = histSetupHint(r);
   el.innerHTML = `<div class="res-grid">
   <section class="res-a">
     <div class="res-head"><div class="res-score"><b>${r.total}</b><small>/100</small></div>
@@ -110,13 +110,13 @@ function renderResult() {
     ${r.cov != null && r.cov < 0.6 ? `<div class="warn-t res-sub">The microphone heard only ${Math.round(r.cov * 100)}% of each note. Move it closer, quiet the room, or raise the input level: this score may be lower than your playing deserves.</div>` : ''}
     ${r.off != null && Math.abs(r.off) >= 8 ? `<div class="mut res-sub">Your whole scale sat ${Math.abs(r.off).toFixed(0)}¢ ${r.off > 0 ? 'sharp' : 'flat'}. Up to 12¢ of that is forgiven in the score${Math.abs(r.off) > 12 ? ' and the rest counts against you' : ''}, so check your tuning or your first note.</div>` : ''}
     <div class="res-bars">${resBar('Pitch &amp; intonation', 50, r.pitch, c.dPitch)}${resBar('Fluency &amp; pulse', 30, r.fluency, c.dFluency)}${resBar('Tone &amp; steadiness', 20, r.tone, c.dTone)}</div>
-    ${c.n ? `<div class="mut res-sub">Changes are against the average of your last ${Math.min(5, c.n)} runs of this scale.</div>` : ''}
+    ${c.n ? `<div class="mut res-sub">Changes are against the average of your last ${Math.min(5, c.n)} runs of this scale${c.mixed ? `. You changed the ${c.changed.join(' and ') || 'settings'} since then, so this is not a like-for-like comparison` : ' with the same bowing and position'}.</div>` : ''}
     <div class="mut res-dir">${[resDir('Going up', r.up), resDir('Coming down', r.down)].filter(Boolean).join(' · ')}</div>
   </section>
   <section class="res-b">
     <h4>Note by note <small>cents from the centre of each note</small></h4>${resMap(r)}
     <div class="nm-key"><span class="ok">within 10¢</span><span class="warn">10 to 20¢</span><span class="bad">over 20¢</span><span class="miss">missed</span></div>
-    <h4 class="h-fix">Where to improve</h4>${spots}
+    <h4 class="h-fix">Where to improve</h4>${spots}${hint ? `<p class="res-hint">${esc(hint)}</p>` : ''}
   </section>
   <section class="res-c"><h4 class="h-ok">What you're doing well</h4>${list(L.coach.strengths)}</section>
   <section class="res-c"><h4 class="h-fix">What to work on next</h4>${list(L.coach.focus)}</section>

@@ -240,4 +240,14 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   ok(lib.histHabits(many, many[5], now).tips.some(x => /raise the tempo/.test(x)), 'histHabits: same tempo and good scores suggests a faster tempo');
 }
 
+{
+  const now = Date.now(), mk = (i, total, e = {}) => Object.assign({ t: now - (20 - i) * 60000, inst: 'violin', type: 'major', root: 7, span: 1, label: 'G major · 1 oct', bpm: 60, mode: 'tempo', bow: 'separate', pos: '1', total, pitch: total, fluency: total, tone: total, notes: [] }, e);
+  const prior = [mk(0, 80), mk(1, 82), mk(2, 84)], slur = mk(3, 60, { bow: 'slur4' });
+  const c = lib.histCompare(prior, slur);
+  ok(c.mixed && c.changed.join() === 'bowing' && c.n === 3, 'histCompare: a new bowing is flagged and compared with all runs of the scale');
+  const same = lib.histCompare(prior.concat([mk(3, 70, { bow: 'slur4' }), mk(4, 72, { bow: 'slur4' })]), mk(5, 75, { bow: 'slur4' }));
+  ok(!same.mixed && same.n === 2 && same.dPrev === 3, 'histCompare: with 2 runs of the same bowing only those are used');
+  ok(/lower/.test(lib.histFixWord('violin', true)) && /fret/.test(lib.histFixWord('guitar', true)) && /fret/.test(lib.histFixWord('ukulele', false)), 'histFixWord is worded per instrument');
+  ok(/slur/.test(lib.histSetupHint(mk(0, 60, { bow: 'slur4', skipped: 2, fluency: 60 }))) && lib.histSetupHint(mk(0, 90, { bow: 'slur4' })) === null && lib.histSetupHint(mk(0, 60, { inst: 'guitar', bow: 'slur4', skipped: 3, fluency: 50 })) === null, 'histSetupHint: slur hint only for violin with lost notes');
+}
 console.log(fail ? `${fail} FAILED` : 'all evaluation tests passed'); process.exit(fail ? 1 : 0);

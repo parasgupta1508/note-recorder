@@ -49,12 +49,16 @@ function histDayStreak(runs, now = Date.now()) {
 // ---- result-card insights (pure) ----
 // How this run compares with the earlier runs of the same scale on the same instrument.
 function histCompare(prior, rec) {
-  const same = prior.filter(r => r.inst === rec.inst && histScaleKey(r) === histScaleKey(rec) && r.t < rec.t).sort((a, b) => a.t - b.t);
+  const loose = prior.filter(r => r.inst === rec.inst && histScaleKey(r) === histScaleKey(rec) && r.t < rec.t).sort((a, b) => a.t - b.t);
+  // Same bowing and position first: a new option is harder, so a lower score is not a decline. Fewer than 2 such runs: use all runs of the scale and say so.
+  const exact = loose.filter(r => (r.bow || '') === (rec.bow || '') && (r.pos || '') === (rec.pos || ''));
+  const same = exact.length >= 2 || !loose.length ? exact : loose, mixed = same !== exact;
+  const changed = mixed ? [(loose[loose.length - 1].bow || '') !== (rec.bow || '') ? 'bowing' : '', (loose[loose.length - 1].pos || '') !== (rec.pos || '') ? 'position' : ''].filter(Boolean) : [];
   const avg = (a, k) => { const v = a.map(r => r[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   const recent = same.slice(-5), prev = same[same.length - 1] || null;
   const d = (k, from) => from == null || rec[k] == null ? null : Math.round(rec[k] - from);
   return {
-    n: same.length, prev, best: histBest(same),
+    n: same.length, prev, best: histBest(same), mixed, changed,
     dPrev: prev ? rec.total - prev.total : null,
     dAvg: recent.length ? d('total', avg(recent, 'total')) : null,
     dPitch: recent.length ? d('pitch', avg(recent, 'pitch')) : null,
@@ -99,7 +103,7 @@ function histHabits(runs, rec, now = Date.now()) {
   }
   // tempo habit on this scale
   if (rec) {
-    const same = all.filter(r => r.inst === rec.inst && histScaleKey(r) === histScaleKey(rec)).slice(-8);
+    const same = all.filter(r => r.inst === rec.inst && histScaleKey(r) === histScaleKey(rec) && (r.bow || '') === (rec.bow || '') && (r.pos || '') === (rec.pos || '')).slice(-8);
     if (same.length >= 5 && same.every(r => r.bpm === same[0].bpm) && same.slice(-3).every(r => r.total >= 80))
       tips.push(`The last ${same.length} runs of this scale were all at ${same[0].bpm} BPM and scoring well. Time to raise the tempo.`);
     else if (same.length >= 5 && same.slice(-5).every(r => r.total < 70)) tips.push(`Five runs of this scale in a row under 70. Slow down 10 to 15 BPM and aim for clean, not fast.`);
@@ -125,3 +129,17 @@ function histHabits(runs, rec, now = Date.now()) {
   return { stats, tips };
 }
 const scaleShort0 = r => `${r.label || ''}`.split(' · ').slice(0, 2).join(' · ') || `${r.root} ${r.type}`;
+
+// What to do about a sharp or flat note, in the words of the instrument.
+function histFixWord(inst, sharp) {
+  if (inst === 'guitar' || inst === 'ukulele') return sharp ? 'press closer behind the fret and ease the pressure' : 'press nearer the fret wire, fingertip just behind it';
+  if (inst === 'violin') return sharp ? 'place the finger a touch lower (nearer the scroll)' : 'place the finger a touch higher (nearer the bridge)';
+  return sharp ? 'lower the pitch a little' : 'raise the pitch a little';
+}
+// A bowing or position hint when the run's own figures point at it. Violin only; null when nothing stands out.
+function histSetupHint(rec) {
+  const lost = (rec.skipped || 0) + (rec.retries || 0);
+  if (rec.inst === 'violin' && /^slur[0-9]/.test(rec.bow || '') && lost >= 2 && (rec.fluency == null || rec.fluency < 75)) return 'Notes were lost under the slur. Practise this scale with fewer notes to a bow (two, then four) before going back.';
+  if (rec.inst === 'violin' && rec.pos && !/^(1|first|1st)$/i.test(rec.pos) && rec.pitch != null && rec.pitch < 70) return 'In a higher position the pitch drops first. Play the scale in first position to hear the intervals, then return and fix the hand frame with the first note.';
+  return null;
+}

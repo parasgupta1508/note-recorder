@@ -60,6 +60,7 @@
 .nc.ok{border-color:var(--ok)} .nc.warn{border-color:var(--warn)} .nc.bad{border-color:var(--bad);background:#3a1a1a} .nc.miss{border-style:dashed;border-color:var(--bad);opacity:.85}
 .nm-key{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:14px;color:var(--mut)} .nm-key span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;border:2px solid;margin-right:5px;vertical-align:-1px}
 .nm-key .ok::before{border-color:var(--ok)} .nm-key .warn::before{border-color:var(--warn)} .nm-key .bad::before{border-color:var(--bad)} .nm-key .miss::before{border-color:var(--bad);border-style:dashed}
+.res-hint{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--warn);background:var(--raise);border-radius:6px;font-size:16px}
 .hab-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:8px}
 .hab-tiles div{background:var(--raise);border-radius:10px;padding:10px 12px} .hab-tiles b{display:block;font-size:28px;line-height:1.1} .hab-tiles b small{font-size:15px;color:var(--mut)} .hab-tiles span{font-size:14.5px;color:var(--mut)}
 
