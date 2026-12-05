@@ -13,10 +13,17 @@ function applyLimits() {
   // Only offer what this instrument can play: roots that fit at least one octave, and spans that fit from this root and position.
   const pos = $('scPos').value, rootSel = $('scRoot'), spanSel = $('scSpan');
   const hideOpt = (o, bad) => { o.disabled = bad; o.hidden = bad; };
-  for (const o of rootSel.options) hideOpt(o, planScale(inst, +o.value, 1, pos).fits === false);
+  const posSel = $('scPos');
+  if (c.position) {   // positions: hide those where not even one octave fits from this root
+    const rp = +rootSel.value;
+    for (const o of posSel.options) hideOpt(o, planScale(inst, rp, 1, o.value).fits === false);
+    if (posSel.selectedOptions[0] && posSel.selectedOptions[0].disabled) { const ok = [...posSel.options].find(o => !o.disabled); if (ok) posSel.value = ok.value; }
+  }
+  const pos2 = posSel.value;
+  for (const o of rootSel.options) hideOpt(o, planScale(inst, +o.value, 1, pos2).fits === false);
   if (rootSel.selectedOptions[0] && rootSel.selectedOptions[0].disabled) { const ok = [...rootSel.options].find(o => !o.disabled); if (ok) rootSel.value = ok.value; }
   const rootPc = +rootSel.value;
-  for (const o of spanSel.options) hideOpt(o, planScale(inst, rootPc, +o.value, pos).clamped);
+  for (const o of spanSel.options) hideOpt(o, planScale(inst, rootPc, +o.value, posSel.value).clamped);
   if (spanSel.selectedOptions[0] && spanSel.selectedOptions[0].disabled) { const ok = [...spanSel.options].filter(o => !o.disabled).pop(); if (ok) spanSel.value = ok.value; }
   const p = planNow(), nm = n => spellNote(n, false);
   $('instRange').innerHTML = p.warnings.map(w => `<span class="warn-t">${w}</span>`).join(' ');
