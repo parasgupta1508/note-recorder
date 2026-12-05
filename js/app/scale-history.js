@@ -128,51 +128,5 @@ function renderResult() {
 }
 if ($('scResBtn')) $('scResBtn').onclick = () => { resOpen = !resOpen; syncResBtn(); if (resOpen) $('scResult').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 
-// ---- the "Scale scores" view of the Progress tab
-const RH = { inst: 'all', scale: 'all' };
-const instLabel = k => (PRACTICE_INSTRUMENTS.find(x => x[0] === k) || [k, k])[1];
-const scaleShort = r => r.label.split(' · ').slice(0, 2).join(' · ');
-function runsChart(runs, best) {
-  const pts = runs.slice(-40), W = 420, H = 240, L = 30, R = 12, T = 12, B = 26, x = i => pts.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1), lo = Math.max(0, Math.min(50, Math.floor((Math.min(...pts.map(p => p.total)) - 8) / 10) * 10)), y = v => T + (H - T - B) * (1 - (v - lo) / (100 - lo));   // the bottom of the chart follows the lowest score
-  let o = '';
-  for (const [v, name] of [[87, 'Distinction'], [75, 'Merit'], [60, 'Pass']].filter(b => b[0] > lo)) o += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="gt" x="${W - R}" y="${y(v) - 3}" text-anchor="end">${name} ${v}</text>`;
-  for (const v of [lo, Math.round((lo + 100) / 2), 100]) o += `<text class="gt" x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
-  o += `<polyline class="ln" points="${pts.map((p, i) => `${x(i).toFixed(1)},${y(p.total).toFixed(1)}`).join(' ')}"/>`;
-  pts.forEach((p, i) => { o += `<circle class="pt ${BAND_CLS[p.band]}${p === best ? ' pb' : ''}" cx="${x(i).toFixed(1)}" cy="${y(p.total).toFixed(1)}" r="${p === best ? 6 : 4}"><title>${dateOf(p.t)} · ${p.total} ${p.band} · ${esc(scaleShort(p))} · ${esc(instLabel(p.inst))}</title></circle>`; });
-  o += `<text class="gt" x="${L}" y="${H - 6}">${dateOf(pts[0].t)}</text><text class="gt" x="${W - R}" y="${H - 6}" text-anchor="end">${dateOf(pts[pts.length - 1].t)}</text>`;
-  return `<svg class="runchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score for each run, ${pts.length} runs">${o}</svg>`;
-}
-function renderRunHistory() {
-  const mine = runsOf(profile), insts = [...new Set(mine.map(r => r.inst))];
-  if (RH.inst !== 'all' && !insts.includes(RH.inst)) RH.inst = 'all';
-  const ofInst = histFilter(mine, { inst: RH.inst }), scales = [...new Map(ofInst.map(r => [histScaleKey(r), scaleShort(r)]))];
-  if (RH.scale !== 'all' && !scales.some(s => s[0] === RH.scale)) RH.scale = 'all';
-  const runs = histFilter(mine, { inst: RH.inst, scale: RH.scale }), best = histBest(runs), last = runs[runs.length - 1], streak = histDayStreak(mine);
-  const head = `<div class="card2"><h3 style="color:${PCOLOR[profile] || 'inherit'}">${esc(profile || 'Scale scores')}</h3>
-    <div class="rh-filters"><label class="field"><span>Instrument</span><select id="rhInst"><option value="all">All instruments</option>${insts.map(k => `<option value="${k}"${k === RH.inst ? ' selected' : ''}>${esc(instLabel(k))}</option>`).join('')}</select></label>
-    <label class="field"><span>Scale</span><select id="rhScale"><option value="all">All scales</option>${scales.map(([k, n]) => `<option value="${k}"${k === RH.scale ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`;
-  if (!runs.length) { $('anBody').innerHTML = head + `<p class="mut" style="margin-top:12px">No scored runs yet${mine.length ? ' for this choice' : ''}. Finish a scale in Scale drills (one pass up and down) and it is scored out of 100 and saved here.</p></div>`; bindRunHistory(); return; }
-  const tile = (v, l) => `<div><b>${v}</b>${l}</div>`;
-  const tiles = `<div class="sum-big four">${tile(runs.length, 'Runs')}${tile(`${best.total}<small class="band ${BAND_CLS[best.band]}">${best.band}</small>`, `Personal best · ${dateOf(best.t)}`)}${tile(last.total, 'Latest · ' + last.band)}${tile(streak, streak === 1 ? 'day streak' : 'days streak')}</div>`;
-  const spark = k => { const v = runs.slice(-10).map(r => r[k]); const lo = Math.min(...v), hi = Math.max(...v); return v.map(y => SPARK[hi === lo ? 3 : Math.round((y - lo) / (hi - lo) * 7)]).join(''); };
-  const subs = `<div class="rh-subs">${[['pitch', 'Pitch'], ['fluency', 'Fluency'], ['tone', 'Tone']].map(([k, n]) => `<div><span>${n}</span><b>${last[k]}</b><i>${spark(k)}</i></div>`).join('')}</div>`;
-  const rows = runs.slice(-10).reverse().map(r => {
-    const weak = r.notes.filter(n => n.k && typeof n.c === 'number').sort((a, b) => Math.abs(b.c) - Math.abs(a.c)).slice(0, 3).map(n => `${svSharp(n.n)} ${n.d === 'u' ? '↑' : '↓'} ${n.c >= 0 ? '+' : '−'}${Math.abs(n.c).toFixed(0)}¢`).join(', ');
-    const f = o => o.bias == null ? '–' : `${o.bias >= 0 ? '+' : '−'}${Math.abs(o.bias).toFixed(0)}¢`;
-    return `<details class="rh-run"><summary><span>${dateOf(r.t)}</span><span class="rh-n">${esc(scaleShort(r))} · ${esc(instLabel(r.inst))}</span><b>${r.total}</b><span class="band ${BAND_CLS[r.band]}">${r.band}</span>${r === best ? ' <span class="pbadge">★</span>' : ''}</summary>
-      <div class="mut rh-d">Pitch ${r.pitch} · Fluency ${r.fluency} · Tone ${r.tone} · ${r.bpm} BPM ${r.mode === 'wait' ? '(wait for note)' : ''}<br>Going up ${f(r.up)} · coming down ${f(r.down)} · ${r.wrong} wrong · ${r.skipped} skipped${weak ? `<br>Furthest from centre: ${weak}` : ''}</div></details>`;
-  }).join('');
-  $('anBody').innerHTML = head + `${tiles}${runsChart(runs, best)}${subs}<h4 style="margin:12px 0 4px">Recent runs</h4>${rows}
-    <div class="row" style="margin-top:10px"><button id="rhCsv" class="sec">Export CSV</button><button id="rhClear" class="sec">Clear history</button></div>
-    <div class="mut" style="font-size:13px;margin-top:6px">One run is one pass up and down. Score = 50% pitch &amp; intonation, 30% fluency &amp; pulse, 20% tone &amp; steadiness. Distinction 87+, Merit 75+, Pass 60+. Kept on this device and included in the backup file.</div></div>`;
-  bindRunHistory();
-}
-function bindRunHistory() {
-  const i = $('rhInst'), s = $('rhScale'); if (!i) return;
-  i.onchange = () => { RH.inst = i.value; RH.scale = 'all'; renderRunHistory(); };
-  s.onchange = () => { RH.scale = s.value; renderRunHistory(); };
-  const c = $('rhCsv'); if (c) c.onclick = () => download(`scale-scores-${stamp()}.csv`, ['date,instrument,scale,bpm,mode,total,band,pitch,fluency,tone,pulse,lag_ms,up_bias_c,down_bias_c,wrong,skipped',
-    ...runsOf(profile).map(r => [new Date(r.t).toISOString(), r.inst, `"${scaleShort(r)}"`, r.bpm, r.mode, r.total, r.band, r.pitch, r.fluency, r.tone, r.pulse == null ? '' : r.pulse, r.lag == null ? '' : r.lag, r.up.bias == null ? '' : r.up.bias, r.down.bias == null ? '' : r.down.bias, r.wrong, r.skipped].join(','))].join('\n'), 'text/csv');
-  const x = $('rhClear'); if (x) x.onclick = () => { if (confirm(`Delete all scored runs for ${profile}? This cannot be undone (a backup file can bring them back).`)) { runsDeleteFor(profile); renderRunHistory(); } };
-}
+// The Progress tab's Scales page is in js/app/progress-scales.js.
 runsLoad();

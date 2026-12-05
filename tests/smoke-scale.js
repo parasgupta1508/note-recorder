@@ -105,8 +105,8 @@ for(i=1;i<15;i++){t=quiet(t,10);t=play(t,sc.seq[i],i===3?-1:2,16)}
 t=quiet(t,10); ck('wait: whole scale completed with no timing score',sc.pos===15&&!sc.running&&summariseRun(sc.slots,{tol:10,beatMs:1000}).timing===null);
 ck('wait run is evaluated too: no pulse, fluency is continuity',!!sc.lastRun&&sc.lastRun.rec.mode==='wait'&&sc.lastRun.rec.pulse===null&&sc.lastRun.rec.fluency===sc.lastRun.rec.continuity&&sc.lastRun.rec.wrong>=1);
 listening=false; showTab('analysis'); document.querySelector('#anMode button[data-m=runs]').click();
-ck('Scale scores view: tiles, a chart and the run list',/Personal best/.test($('anBody').textContent)&&!!$('anBody').querySelector('svg.runchart')&&$('anBody').querySelectorAll('.rh-run').length>=2&&/Runs/.test($('anBody').textContent));
-document.querySelector('#anMode button[data-m=prog]').click(); showTab('scale'); listening=true; stream={getTracks:function(){return[]}};
+ck('Progress Scales page: tiles, a chart and the run list',/best/.test($('anBody').textContent)&&!!$('anBody').querySelector('svg.pg-chart')&&$('anBody').querySelectorAll('.pg-run').length>=2&&/runs/.test($('anBody').textContent));
+showTab('scale'); listening=true; stream={getTracks:function(){return[]}};
 ck('backup keeps runs and refuses junk',runsClean(runsOf(profile),profile).length===runsOf(profile).length&&runsClean([{},{t:1,total:5,notes:[],type:'nope'}],'x').length===0);
 ck('wait: octave glitch frames never move or fail the target',(function(){startScale();var p0=sc.pos;for(var k=0;k<30;k++){var tt=k/60,f=fq(sc.seq[0],1200);liveScaleFrame(f,tt)}return sc.pos===p0&&sc.wrong===0})());
 stopScale();

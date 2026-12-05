@@ -99,6 +99,10 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 - UI correction and pluggable engine registry (build this first, work packages UI0-UI6): `docs/ui-and-engines-plan.md`.
 - Practice Companion build plan (pieces, scoring against a reference score, tempo ladder, teacher report): `docs/practice-companion-plan.md`. Work one phase at a time and stop at each gate.
 
+## Progress tab (Scales page)
+
+- The Progress tab has three pages: **Scales** (default), **Pieces** and **Compare players**. The old per-note "Scales" view (`prog`) and the separate "Scale scores" list are one page now, `renderRunHistory` in `js/app/progress-scales.js`, built from the saved run records only. Filters (instrument chips, scale, period 7/30/90/all, measure Score/Pitch/Fluency/Tone) drive the summary tiles, the smooth chart, the notes grid (per pitch, with in-tune share and lean; tap one to chart its drift), the scales list (tap to filter), the 12-week practice calendar and the recent runs (each expands to the same note map as the result card). The figures are pure in `js/core/history.js` (`histNoteStats`, `histWeakNotes`, `histScaleStats`, `histPeriodChange`, `histSmooth`, `histCalendar`); `smoothChart` (monotone-curve SVG, hover card in plain CSS) also draws the Pieces page through `runsChart`. Styles: `css/progress.css`. The result card (`scale-history.js`) shows only the run just finished; trends live here, not there. Dead code to remove later: the `prog` branch of `renderAnalysis` in `analysis.js` is no longer reachable (Compare still uses `scopeData` and friends).
+
 ## Scale evaluation, history, coach and visuals
 
 - Pure code in `js/core/`: `evaluation.js` (Trinity-style 100-point rubric: 50% pitch, 30% fluency and pulse, 20% tone and steadiness; bands Distinction 87+, Merit 75+, Pass 60+), `history.js` (the compact record of a run, trend, personal best, day streak), `coach.js` (rule-based teacher feedback from the run plus earlier runs), `visual.js` (staff, key signature, ledger lines, slurs, neck and keyboard geometry). Tested by `node tests/evaluation.js`.
@@ -156,7 +160,7 @@ If a benchmark prints REGRESSION, fix the change or drop it. Do not commit it. W
 
 - `TODO.md` is the running list of pending work. When something is deferred ("later", "add to the to-do list"), a follow-up is spotted, or an item is finished, update it in the same change.
 
-- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v173`) so installed copies update.
+- When you change any cached file, bump `CACHE` in `sw.js` (currently `tuner-v174`) so installed copies update.
 - Netlify is no longer used. GitHub Pages is the only host.
 
 ## Audit reports (token-efficient)

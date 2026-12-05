@@ -250,4 +250,24 @@ ok(kb.units === 8 && kb.keys.filter(k => !k.black).length === 8 && kb.keys.filte
   ok(/lower/.test(lib.histFixWord('violin', true)) && /fret/.test(lib.histFixWord('guitar', true)) && /fret/.test(lib.histFixWord('ukulele', false)), 'histFixWord is worded per instrument');
   ok(/slur/.test(lib.histSetupHint(mk(0, 60, { bow: 'slur4', skipped: 2, fluency: 60 }))) && lib.histSetupHint(mk(0, 90, { bow: 'slur4' })) === null && lib.histSetupHint(mk(0, 60, { inst: 'guitar', bow: 'slur4', skipped: 3, fluency: 50 })) === null, 'histSetupHint: slur hint only for violin with lost notes');
 }
+// ---- Progress page figures
+{
+  const now = new Date(2026, 5, 17, 15).getTime(), DAY = 86400000;
+  const mk = (daysAgo, total, notes, e = {}) => Object.assign({ t: now - daysAgo * DAY, inst: 'violin', type: 'major', root: 7, span: 1, label: 'G major · 1 oct', bpm: 60, mode: 'tempo', total, notes }, e);
+  const nt = (m, c, k = 1) => ({ n: 'N' + m, m, d: 'u', k, c: k ? c : null });
+  const runs = [mk(10, 60, [nt(60, 20), nt(62, 2), nt(64, 0, 0)]), mk(5, 70, [nt(60, 16), nt(62, -3), nt(64, 0, 0)]), mk(1, 80, [nt(60, 18), nt(62, 1), nt(64, 4)]), mk(0, 82, [nt(60, 14), nt(62, 0), nt(64, 3)])];
+  ok(lib.histInRange(runs, 7, now).length === 3 && lib.histInRange(runs, 0, now).length === 4, 'histInRange: by days, 0 = all');
+  const ns = lib.histNoteStats(runs), n60 = ns.find(x => x.m === 60), n64 = ns.find(x => x.m === 64);
+  ok(ns.map(x => x.m).join() === '60,62,64' && n60.tries === 4 && n60.played === 4 && Math.abs(n60.bias - 17) < 1e-9 && n60.inTune === 0 && n60.series.length === 4, 'histNoteStats: per note, low to high, bias and in-tune share');
+  ok(n64.tries === 4 && n64.missed === 2 && n64.played === 2 && n64.inTune === 1, 'histNoteStats: a missed note counts as an attempt, not as a pitch');
+  const weak = lib.histWeakNotes(ns);
+  ok(weak[0].m === 64 && weak[1].m === 60 && weak.every(x => x.m !== 62), 'histWeakNotes: often-missed or furthest from centre first, in-tune notes left out');
+  const sc = lib.histScaleStats(runs.concat([mk(2, 50, [], { root: 2, label: 'D major · 1 oct' })]));
+  ok(sc.length === 2 && sc.find(x => x.label === 'G major · 1 oct').runs === 4 && sc.find(x => x.label === 'G major · 1 oct').best === 82 && sc.find(x => x.label === 'G major · 1 oct').change === 16, 'histScaleStats: one row per scale, best and change');
+  ok(lib.histPeriodChange(runs, 20, now) === null && lib.histPeriodChange(runs, 0, now) === null && lib.histPeriodChange(runs, 6, now) === 17, 'histPeriodChange: this period against the one before, null when either is empty');
+  const sm = lib.histSmooth([10, 20, 30, 40], 2);
+  ok(sm.join() === '10,15,25,35', 'histSmooth: moving average that reaches the first point');
+  const cal = lib.histCalendar(runs, 4, now);
+  ok(cal.cells.length === 28 && cal.days === 4 && cal.cells.filter(c => c.n).length === 4, 'histCalendar: 4 weeks of cells, one per practice day');
+}
 console.log(fail ? `${fail} FAILED` : 'all evaluation tests passed'); process.exit(fail ? 1 : 0);

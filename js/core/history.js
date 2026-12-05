@@ -143,3 +143,60 @@ function histSetupHint(rec) {
   if (rec.inst === 'violin' && rec.pos && !/^(1|first|1st)$/i.test(rec.pos) && rec.pitch != null && rec.pitch < 70) return 'In a higher position the pitch drops first. Play the scale in first position to hear the intervals, then return and fix the hand frame with the first note.';
   return null;
 }
+
+// ---- Progress page figures (pure) ----
+const HIST_DAY = 86400000;
+// Runs inside the last `days` days (0 = all of them).
+const histInRange = (runs, days, now = Date.now()) => days ? runs.filter(r => now - r.t < days * HIST_DAY) : runs;
+
+// Every note of the scale across the runs, low to high: attempts, how often it was in tune (10 cents or less), the average lean and the
+// run-by-run distance from centre. `runs` are the runs to include (already filtered by instrument, scale and period).
+function histNoteStats(runs) {
+  const by = new Map();
+  for (const r of runs.slice().sort((a, b) => a.t - b.t)) {
+    const seen = new Map();   // one run can play a note twice (up and down): average them for the run-by-run line
+    for (const x of r.notes || []) {
+      if (typeof x.m !== 'number') continue;
+      const o = by.get(x.m) || { m: x.m, name: x.n, tries: 0, played: 0, ok: 0, sum: 0, abs: 0, series: [] };
+      o.name = x.n; o.tries++;
+      if (x.k && typeof x.c === 'number') { o.played++; o.sum += x.c; o.abs += Math.abs(x.c); if (Math.abs(x.c) <= 10) o.ok++; (seen.get(x.m) || seen.set(x.m, []).get(x.m)).push(x.c); }
+      by.set(x.m, o);
+    }
+    for (const [m, cs] of seen) by.get(m).series.push({ t: r.t, c: cs.reduce((s, v) => s + v, 0) / cs.length });
+  }
+  return [...by.values()].map(o => ({ m: o.m, name: o.name, tries: o.tries, played: o.played, missed: o.tries - o.played,
+    inTune: o.played ? o.ok / o.played : null, bias: o.played ? o.sum / o.played : null, abs: o.played ? o.abs / o.played : null, series: o.series })).sort((a, b) => a.m - b.m);
+}
+// The notes that need the most work: furthest from centre on average (or often missed), worst first. Needs 3 attempts.
+const histWeakNotes = (stats, max = 3) => stats.filter(s => s.tries >= 3 && s.played && (s.abs >= 10 || s.missed / s.tries >= 0.25))
+  .sort((a, b) => (b.abs + 40 * b.missed / b.tries) - (a.abs + 40 * a.missed / a.tries)).slice(0, max);
+
+// One row per scale (root, type and span) with its runs: best, latest and the change from the first runs to the latest ones.
+function histScaleStats(runs) {
+  const by = new Map();
+  for (const r of runs.slice().sort((a, b) => a.t - b.t)) { const k = histScaleKey(r); (by.get(k) || by.set(k, []).get(k)).push(r); }
+  const avg = a => a.reduce((s, r) => s + r.total, 0) / a.length;
+  return [...by.entries()].map(([key, rs]) => {
+    const k = Math.min(3, Math.floor(rs.length / 2));
+    return { key, label: `${rs[rs.length - 1].label || ''}`.split(' · ').slice(0, 2).join(' · ') || key, runs: rs.length, best: Math.max(...rs.map(r => r.total)), latest: rs[rs.length - 1].total,
+      t: rs[rs.length - 1].t, change: k ? Math.round(avg(rs.slice(-k)) - avg(rs.slice(0, k))) : null };
+  }).sort((a, b) => b.t - a.t);
+}
+// Average total of the period against the same length just before it, for the "up or down" figure. Null when either side is empty.
+function histPeriodChange(runs, days, now = Date.now()) {
+  if (!days) return null;
+  const cur = runs.filter(r => now - r.t < days * HIST_DAY), prev = runs.filter(r => now - r.t >= days * HIST_DAY && now - r.t < 2 * days * HIST_DAY);
+  if (!cur.length || !prev.length) return null;
+  const a = x => x.reduce((s, r) => s + r.total, 0) / x.length;
+  return Math.round(a(cur) - a(prev));
+}
+// Moving average with a window that shrinks at the start, so the line reaches the first point.
+const histSmooth = (v, win = 5) => v.map((_, i) => { const a = v.slice(Math.max(0, i - win + 1), i + 1); return a.reduce((s, x) => s + x, 0) / a.length; });
+// Practice calendar: one cell per day for `weeks` weeks ending today, oldest first, Monday-first columns. n = runs that day.
+function histCalendar(runs, weeks = 12, now = Date.now()) {
+  const mid = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();   // local midnight, so a daylight-saving change cannot shift a day
+  const cnt = new Map(); runs.forEach(r => { const k = mid(new Date(r.t)); cnt.set(k, (cnt.get(k) || 0) + 1); });
+  const nd = new Date(now), todayK = mid(nd), dow = (nd.getDay() + 6) % 7, back = dow + (weeks - 1) * 7, cells = [];
+  for (let i = 0; i < weeks * 7; i++) { const d = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() - back + i), k = d.getTime(); cells.push({ t: k + 12 * 3600000, n: cnt.get(k) || 0, future: k > todayK }); }
+  return { cells, days: cells.filter(c => c.n).length };
+}

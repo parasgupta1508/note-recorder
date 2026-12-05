@@ -9,7 +9,7 @@ const METRICS = {
   err: { label: 'Pitch offset (¢, lower is better)', short: 'pitch offset', unit: '¢', max: null, f: s => Math.abs(s.bias) }
 };
 sortSt.scl = { k: 'net', d: -1 }; sortSt.cmpS = { k: 'name', d: 1 };
-let anMode = 'prog'; const anHidden = new Set();
+let anMode = 'runs'; const anHidden = new Set();
 const noteColor = (i, n) => `hsl(${Math.round(i * 360 / Math.max(n, 1))},70%,62%)`;
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 const dayKey = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
