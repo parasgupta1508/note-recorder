@@ -3,7 +3,7 @@
 //
 //   A bank: { inst, kind: 'bowed'|'plucked'|'struck', sr, notes: [{ midi, layer: 'f'|'p'|null, cents, rms, peak, vib: { hz, depth } | null, dur, data: Float32Array, onset }] }
 //     cents  how far the recording's own pitch is from the equal-tempered pitch of its key (measured when the bank was built, with yin()), so it can be played exactly in tune
-//     onset  seconds into the recording where the sound clearly starts (found by smOnset), so a note can be placed so that its audible start is on the beat
+//     onset  seconds into the recording where the sound clearly starts (found by smOnset: 8% of the peak for bowed, 25% for plucked and struck), so a note can be placed so that its audible start is on the beat
 //   smPick(bank, midi, layer)          the recording to play for a note
 //   smPlan(bank, o)                    how to play one note: the recording, the playback rate, the gain, where to start, the loop
 //   smVoice(bank)                      a function (out, sr, o, rnd) that mixes one note into a buffer: the voice perf-synth.js can use instead of its own synthesis
@@ -12,16 +12,17 @@
 
 const SM_TARGET = 0.1;             // the level a bowed note is brought to (rms); plucked and struck notes are set by their peak
 
-// The time the sound clearly starts: the first moment the level passes 8% of the loudest point of the first 1.5 seconds.
-function smOnset(data, sr) {
+// The time the sound clearly starts: the first moment the level passes a share (frac) of the loudest point of the first 1.5 seconds.
+// A bowed note uses 8%. A plucked or struck note uses 25%: its recording often opens with a quiet touch of the finger or pick (low guitar notes were heard up to 40 ms late with 8%).
+function smOnset(data, sr, frac = 0.08) {
   const n = Math.min(data.length, Math.floor(sr * 1.5)); let pk = 0; for (let i = 0; i < n; i++) { const a = Math.abs(data[i]); if (a > pk) pk = a; }
-  const th = 0.08 * pk; for (let i = 0; i < n; i++) if (Math.abs(data[i]) > th) return i / sr;
+  const th = frac * pk; for (let i = 0; i < n; i++) if (Math.abs(data[i]) > th) return i / sr;
   return 0;
 }
 // bank files: the index.json 'files' entries, each with its decoded samples as `data` (and `sr`)
 function smMakeBank(index, decoded) {
   return { inst: index.inst, kind: index.kind, sr: index.sr, license: index.license, credit: index.credit,
-    notes: index.files.map((f, i) => ({ midi: f.midi, layer: f.layer, cents: f.cents, rms: f.rms, peak: f.peak, vib: f.vib, dur: f.dur, data: decoded[i].data, sr: decoded[i].sr || index.sr, onset: smOnset(decoded[i].data, decoded[i].sr || index.sr) })) };
+    notes: index.files.map((f, i) => ({ midi: f.midi, layer: f.layer, cents: f.cents, rms: f.rms, peak: f.peak, vib: f.vib, dur: f.dur, data: decoded[i].data, sr: decoded[i].sr || index.sr, onset: smOnset(decoded[i].data, decoded[i].sr || index.sr, index.kind === 'bowed' ? 0.08 : 0.25) })) };
 }
 function smPick(bank, midi, layer) {
   let pool = bank.notes; if (layer) { const l = pool.filter(n => n.layer === layer); if (l.length) pool = l; }
