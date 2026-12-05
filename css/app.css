@@ -311,9 +311,12 @@
   .zm button.on{background:var(--acc);color:#fff}
   #tab-rec[data-view="fall"] #rvLive,#tab-rec[data-view="tab"] #rvLive{display:none}
   .ropts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
-  .ropts .top,.ropts .full,.ropts .last{grid-column:1/-1}
+  .ropts .top,.ropts .full{grid-column:1/-1}
   .ropts select,.ropts input{padding:7px 9px;font-size:14px;width:100%;min-height:40px}
   .ropts .top{align-content:start} .ropts .seg{min-height:40px} .ropts .seg button{flex:1}
+  .ropts .field{align-content:start} .ropts .hint2{margin-top:2px}
+  #recSaveRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px} #recSaveRow .hint2{flex:1 1 220px;min-width:0}
+  #recListBox{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:0} #recListBox .pc-card{margin:0}
   .more>summary{padding:6px 2px;justify-content:center}
   .more[open]>summary{margin-bottom:8px}
   .rstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
@@ -327,7 +330,7 @@
   @media (min-width:720px){
     #tab-rec{padding:18px} #tab-rec.stack>*+*{margin-top:14px}
     .rbar{grid-template-columns:auto minmax(0,1fr) 230px auto;grid-template-areas:"rec info view clear"}
-    .ropts{grid-template-columns:repeat(10,minmax(0,1fr))} .ropts .top{grid-column:span 5} .ropts .full{grid-column:1/-1} .ropts .last{grid-column:auto} .ropts .field:not(.top):not(.full){grid-column:span 2}
+    .ropts{grid-template-columns:repeat(3,minmax(0,1fr))}
     .tport{grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
     .tr1 #pbTime{margin-left:8px}
   }
