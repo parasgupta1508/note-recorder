@@ -63,7 +63,7 @@ ok(lib.planScale('violin', 0, 9).requestedSpan === 3 && lib.planScale('violin', 
 
 // ---- instrument controls
 const vt = lib.controls('violin'), gt = lib.controls('guitarDropD'), ct = lib.controls('chromatic'), ut = lib.controls('ukulele');
-ok(vt.bowing.options.map(o => o.value).join() === 'separate,slur2,slur4,slur8', 'violin gets Bowing: Separate, Slur 2, 4, 8');
+ok(vt.bowing.options.map(o => o.value).join() === 'separate,slur2,slur3,slur4,slur6,slur8', 'violin gets Bowing: Separate, Slur 2, 3, 4, 6, 8');
 ok(vt.position.options.map(o => o.value).join() === '1,2,3,4,5' && vt.position.def === '1', 'violin also gets Position: 1st to 5th');
 ok(gt.bowing === null && gt.position.options.map(o => o.value).join() === 'open,mid,auto' && gt.position.def === 'open' && ut.position.def === 'open', 'guitar and ukulele get Position only: Open/1st, Mid neck, Auto');
 ok(ct.bowing === null && ct.position === null && lib.slurSize('guitar', 'slur4') === 1 && lib.slurSize('violin', 'slur4') === 4, 'piano has no control; slurs only apply to bowed strings');

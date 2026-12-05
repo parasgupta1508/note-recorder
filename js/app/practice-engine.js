@@ -25,6 +25,12 @@ function applyLimits() {
   const rootPc = +rootSel.value;
   for (const o of spanSel.options) hideOpt(o, planScale(inst, rootPc, +o.value, posSel.value).clamped);
   if (spanSel.selectedOptions[0] && spanSel.selectedOptions[0].disabled) { const ok = [...spanSel.options].filter(o => !o.disabled).pop(); if (ok) spanSel.value = ok.value; }
+  const bowSel = $('scBow');   // bowing: hide slurs longer than the notes going up (an arpeggio of four notes cannot take a slur of eight)
+  if (c.bowing) {
+    const nUp = planNow().tl.filter(n => n.direction === 'up').length;
+    for (const o of bowSel.options) hideOpt(o, slurSize(inst, o.value) > Math.max(1, nUp));
+    if (bowSel.selectedOptions[0] && bowSel.selectedOptions[0].disabled) { const ok = [...bowSel.options].filter(o => !o.disabled).pop(); if (ok) bowSel.value = ok.value; }
+  }
   const p = planNow(), nm = n => spellNote(n, false);
   $('instRange').innerHTML = p.warnings.map(w => `<span class="warn-t">${w}</span>`).join(' ');
 }

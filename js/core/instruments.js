@@ -4,14 +4,14 @@
 // range      playable sounding range [low, high] in MIDI (violin G3-G7: three octaves from F#4 reach F#7)
 // startLow   the lowest comfortable first note: a scale starts on the lowest note at or above it with the chosen root
 //            (violin 55 = G3, so G..B start in octave 3 and C..F# in octave 4)
-// bowing     true for bowed strings: Separate / Slur 2 / 4 / 8
+// bowing     true for bowed strings: Separate / Slur 2 / 3 / 4 / 6 / 8
 // positions  which position set the instrument offers: 'violin' (1st to 5th) or 'fretted' (Open/1st, Mid neck, Auto), null for none
 // wobble     pitch wobble (std-dev in cents) that earns zero steadiness credit; bowed strings forgive vibrato
 // smooth     median window (frames) used to smooth the live meter and a held note: wide for vibrato, narrow for frets
 // holdFrames frames of steady in-tune sound that Wait-for-note mode needs before it moves on
 // fingering  how a hint is derived: 'bowed' (string + finger) or 'fretted' (string + fret) or null
 
-const BOWINGS = { separate: ['Separate', 1], slur2: ['Slur 2', 2], slur4: ['Slur 4', 4], slur8: ['Slur 8', 8] };
+const BOWINGS = { separate: ['Separate', 1], slur2: ['Slur 2', 2], slur3: ['Slur 3', 3], slur4: ['Slur 4', 4], slur6: ['Slur 6', 6], slur8: ['Slur 8', 8] };
 // Violin positions. f1 = semitones from the open string to the first finger in that position (the first finger sits on the
 // 2nd, 3rd, 4th ... degree of the major ladder above the open string: G string 1st position A, 2nd B, 3rd C, 4th D, 5th E).
 // low = the lowest note of the position on the G string (first finger, low placement), the lowest comfortable scale start.
